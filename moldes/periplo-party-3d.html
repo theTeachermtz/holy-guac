@@ -1,0 +1,2459 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Periplo Party 3D</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  :root { --ink: #1f2937; --sun: #ffd166; }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #a9e4ff; touch-action: none;
+               font-family: 'Fredoka', system-ui, sans-serif; color: var(--ink); user-select: none; -webkit-user-select: none; }
+  canvas#scene { display: block; }
+  .hidden { display: none !important; }
+  #top { position: fixed; top: 0; left: 0; right: 0; padding: max(10px, calc(env(safe-area-inset-top, 0px) + 20px)) 12px 0; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
+  .players { display: flex; gap: 6px; flex-wrap: wrap; padding-right: 150px; }
+  .pl { background: #fff; border: 3px solid var(--ink); border-radius: 14px; padding: 3px 8px; font-weight: 700; font-size: 14px;
+        box-shadow: 0 3px 0 var(--ink); display: flex; align-items: center; gap: 5px; opacity: .75; }
+  .pl.turn { opacity: 1; transform: translateY(-2px); }
+  .pl .sw { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--ink); }
+  #turn { align-self: flex-start; background: var(--sun); border: 3px solid var(--ink); border-radius: 16px; padding: 5px 12px; font-weight: 700;
+          font-size: 18px; box-shadow: 0 4px 0 var(--ink); }
+  #turn small { font-size: 13px; font-weight: 500; }
+  #mini { position: fixed; top: max(10px, calc(env(safe-area-inset-top, 0px) + 20px)); right: 12px; width: 140px; height: 120px; border: 3px solid var(--ink);
+          border-radius: 14px; background: #74c69d; box-shadow: 0 4px 0 var(--ink); cursor: pointer; transition: all .25s; z-index: 5; }
+  #mini.big { top: 50%; left: 50%; right: auto; width: min(92vw, 560px); height: min(78vw, 480px); transform: translate(-50%, -50%); }
+  #miniHint { position: fixed; top: calc(max(10px, calc(env(safe-area-inset-top, 0px) + 20px)) + 124px); right: 12px; width: 140px; text-align: center; font-size: 11px;
+              font-weight: 700; color: #fff; text-shadow: 0 1px 3px #000; pointer-events: none; }
+  #shade { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: none; z-index: 4; }
+  #shade.on { display: block; }
+  #toast { position: fixed; left: 50%; top: 32%; transform: translateX(-50%); max-width: 90%; text-align: center; background: #fff; border: 3px solid var(--ink);
+           border-radius: 18px; padding: 10px 16px; font-weight: 700; font-size: 18px; box-shadow: 0 5px 0 var(--ink); opacity: 0; transition: opacity .25s; pointer-events: none; z-index: 6; }
+  #toast.show { opacity: 1; }
+  #toast small { display: block; font-weight: 500; font-size: 15px; font-style: italic; margin-top: 4px; }
+  #bottom { position: fixed; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; align-items: center; gap: 10px;
+            padding: 0 16px max(16px, env(safe-area-inset-bottom)); }
+  #prompt { font-weight: 700; font-size: 17px; color: #fff; text-shadow: 0 2px 4px rgba(0,0,0,.6); text-align: center; }
+  .btn { border: 3px solid var(--ink); border-radius: 20px; font-family: inherit; font-weight: 700; font-size: 20px; padding: 14px 22px; cursor: pointer;
+         box-shadow: 0 5px 0 var(--ink); background: var(--sun); color: var(--ink); }
+  .btn:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--ink); }
+  .btn:disabled { opacity: .45; cursor: default; }
+  #diceRow { display: flex; gap: 12px; align-items: flex-end; }
+  #dice { width: 96px; height: 96px; font-size: 44px; padding: 0; border-radius: 26px; }
+  #dice.rolling { animation: wob .12s infinite alternate; }
+  #itemRow { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+  #itemRow:empty { display: none; }
+  .ibtn { height: 72px; min-width: 92px; font-size: 26px; padding: 0 10px; border-radius: 20px; background: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1; }
+  .ibtn small { font-size: 12px; font-weight: 700; }
+  #shopList, #pickList { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
+  .item { display: flex; align-items: center; gap: 10px; text-align: left; border: 3px solid var(--ink); border-radius: 16px; background: #fff; font-family: inherit; padding: 6px 10px; cursor: pointer; box-shadow: 0 3px 0 var(--ink); }
+  .item:disabled { opacity: .4; cursor: default; }
+  .item .ie { font-size: 26px; min-width: 40px; text-align: center; }
+  .item .it { flex: 1; } .item .it b { display: block; font-size: 15px; } .item .it small { font-size: 12px; color: #4b5563; }
+  .item .ip { font-weight: 700; font-size: 16px; white-space: nowrap; }
+  .item.atk { background: #fff1f2; } .item.pw { background: #f0fdf4; } .item.gd { background: #eff6ff; }
+  #shopList { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  #shopList .item { flex-direction: column; align-items: center; text-align: center; gap: 2px; padding: 6px 6px 8px; }
+  #shopList .item .ie { min-width: 0; font-size: 24px; } #shopList .item .it b { font-size: 14px; } #shopList .item .it small { font-size: 11px; line-height: 1.2; display: block; }
+  #shopList .item .ip { font-size: 15px; }
+  #shopPanel .panel { padding-bottom: 0; }
+  #shopDone { position: sticky; bottom: 0; margin: 8px 0 0; box-shadow: 0 -10px 12px #fff, 0 5px 0 var(--ink); }
+  #shopPanel .panel::after { content: ''; display: block; height: 14px; }
+  #pickNums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 8px; }
+  #pickNums button { font-size: 30px; padding: 10px 0; }
+  @keyframes wob { from { transform: rotate(-8deg); } to { transform: rotate(8deg); } }
+  #steps { font-size: 34px; font-weight: 700; color: #fff; -webkit-text-stroke: 2px var(--ink); text-shadow: 0 3px 0 var(--ink); }
+  #choices { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+  .choice { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 110px; background: #fff; font-size: 16px; padding: 10px 12px; }
+  .choice .ar { font-size: 30px; line-height: 1; display: inline-block; }
+  .choice small { font-size: 12px; font-weight: 500; opacity: .75; }
+  .choice.sel { outline: 4px solid #22c55e; outline-offset: 2px; transform: translateY(-4px); }
+  #go { width: 100%; max-width: 360px; background: #22c55e; color: #fff; font-size: 22px; }
+  #go small { display: block; font-size: 13px; font-weight: 500; opacity: .9; }
+  #lookHint { font-size: 12px; font-weight: 700; color: #fff; text-shadow: 0 1px 3px #000; }
+  .overlay { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(31,41,55,.35); backdrop-filter: blur(3px); z-index: 10; }
+  .panel { width: 100%; max-width: 400px; max-height: 92dvh; overflow: auto; background: #fff; border: 4px solid var(--ink); border-radius: 28px; box-shadow: 0 8px 0 var(--ink); padding: 20px 18px 18px; text-align: center; }
+  .panel .big { font-size: 48px; }
+  .panel h1 { font-size: 25px; margin: 6px 0 12px; }
+  .panel p { margin-bottom: 12px; }
+  .rows { display: flex; flex-direction: column; gap: 8px; text-align: left; margin-bottom: 14px; }
+  .rows div { background: #f1f4ff; border-radius: 14px; padding: 9px 12px; font-weight: 500; font-size: 15px; display: flex; gap: 10px; align-items: center; }
+  .rows span { font-size: 22px; }
+  .panel .btn { width: 100%; margin-top: 8px; }
+  .panel a { display: block; margin-top: 12px; font-weight: 700; color: #e85d04; }
+  table { width: 100%; border-collapse: collapse; margin: 4px 0 8px; font-size: 16px; }
+  td { padding: 6px 4px; border-bottom: 2px solid #eef2ff; text-align: left; }
+  td.n { text-align: right; font-weight: 700; }
+  .codebox { background: #fff7e0; border: 3px dashed var(--ink); border-radius: 18px; padding: 8px; margin-bottom: 10px; }
+  .codebox small { display: block; font-size: 12px; font-weight: 700; color: #6b7280; }
+  .codebox b { font-size: 46px; letter-spacing: .18em; }
+  .seats { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; text-align: left; }
+  .seat { display: flex; align-items: center; gap: 8px; border: 3px solid var(--ink); border-radius: 14px; padding: 6px 10px; font-weight: 700; }
+  .seat.empty { border-style: dashed; color: #9ca3af; }
+  .seat .off { margin-left: auto; font-size: 12px; color: #ef4444; }
+  .lbl { display: block; text-align: left; font-weight: 700; font-size: 14px; margin: 4px 0 6px; }
+  .seg { display: flex; gap: 6px; margin-bottom: 4px; }
+  .seg button { flex: 1; border: 3px solid var(--ink); border-radius: 14px; background: #fff; font-family: inherit; font-weight: 700; font-size: 15px; padding: 8px 4px; cursor: pointer; }
+  .seg button.on { background: #22c55e; color: #fff; }
+  .pl.mine { outline: 3px solid var(--sun); }
+  tr.mine td { background: #fff7e0; }
+  #joinRoot:empty { display: none; }
+  .mon { margin-top: 4px; font-weight: 500; }
+  .mon small { display: block; color: #6b7280; font-size: 13px; }
+  .mon div { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 3px; }
+  .mon span { border: 2px solid var(--ink); border-radius: 8px; padding: 0 6px; font-size: 14px; font-weight: 700; }
+  .mon .tot { border: none; color: #6b7280; }
+  .mon .ok { background: #b7e4c7; } .mon .bad { background: #ff8fa3; } .mon .todo { background: #f1f5f9; color: #94a3b8; min-width: 22px; text-align: center; }
+  .bigcode { background: #fff4e6; border: 3px dashed var(--ink); border-radius: 16px; padding: 8px; margin: 0 0 10px; font-weight: 700; font-size: 14px; }
+  .bigcode b { display: block; font-size: 40px; letter-spacing: .15em; line-height: 1.1; }
+  #optBtn { pointer-events: auto; border: 3px solid var(--ink); border-radius: 14px; background: #fff; font-size: 18px; padding: 4px 8px; box-shadow: 0 4px 0 var(--ink); cursor: pointer; min-height: 40px; }
+  #seatBtn { pointer-events: auto; border: 3px solid var(--ink); border-radius: 14px; background: #fff; font-size: 18px; padding: 4px 9px; box-shadow: 0 4px 0 var(--ink); cursor: pointer; min-height: 40px; }
+  #logBtn { pointer-events: auto; border: 3px solid var(--ink); border-radius: 14px; background: #fff; font-size: 18px; padding: 4px 8px; box-shadow: 0 4px 0 var(--ink); cursor: pointer; min-height: 40px; }
+  /* Party hablado */
+  #reto .panel, #retoLog .panel { max-width: 460px; }
+  .rcard { background: #f5efff; border: 3px solid var(--ink); border-radius: 16px; padding: 8px 12px; margin: 8px 0; text-align: left; font-size: 17px; }
+  .rcard p { margin: 6px 0; }
+  .rs { margin: 6px 0; }
+  .rs .en, .en { font-weight: 700; color: #5a189a; }
+  .re { color: #1b7f74; font-size: 15px; }
+  .big2 { font-size: 24px; font-weight: 700; text-align: center; }
+  .grades { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 6px 0; }
+  .grades.g4 { grid-template-columns: repeat(4, 1fr); }
+  .gb { border: 3px solid var(--ink); border-radius: 14px; background: #fff; font-family: inherit; font-weight: 700; font-size: 15px; padding: 8px 4px; cursor: pointer; box-shadow: 0 3px 0 var(--ink); }
+  .gb small { display: block; font-weight: 600; font-size: 13px; }
+  .gb.on { background: var(--sun); }
+  .g4 .gb { font-size: 12px; padding: 6px 2px; }
+  .lrow { text-align: left; border-bottom: 2px dashed #ddd; padding: 6px 0; font-size: 15px; font-weight: 600; }
+  .sbtn { border: 3px solid var(--ink); border-radius: 12px; background: #fff7e0; font-family: inherit; font-weight: 700; font-size: 13px; padding: 6px 8px; cursor: pointer; white-space: nowrap; }
+  #botted { position: fixed; left: 50%; bottom: calc(max(16px, env(safe-area-inset-bottom)) + 150px); transform: translateX(-50%); z-index: 46; background: #e0f2fe; border: 3px solid var(--ink); border-radius: 16px; padding: 8px 12px; font-weight: 700; box-shadow: 0 4px 0 var(--ink); white-space: nowrap; }
+  #botted button { margin-left: 6px; border: 3px solid var(--ink); border-radius: 12px; background: #22c55e; color: #fff; font-family: inherit; font-weight: 700; padding: 4px 10px; cursor: pointer; }
+  /* durante un minijuego el aviso baja junto a la barra de abajo: arriba tapaba la pregunta y los puestos */
+  body.in-mg #hostOff { top: auto; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 92px); font-size: 13px; padding: 5px 10px; }
+  #hostOff { position: fixed; left: 50%; top: calc(max(10px, calc(env(safe-area-inset-top, 0px) + 20px)) + 96px); transform: translateX(-50%); z-index: 45; background: #fef3c7; border: 3px solid var(--ink); border-radius: 16px; padding: 8px 14px; font-weight: 700; box-shadow: 0 4px 0 var(--ink); white-space: nowrap; }
+  #joinRoot { position: fixed; inset: 0; z-index: 60; overflow: auto; }
+  .panel .sub { font-size: 14px; font-weight: 700; color: #6b7280; margin: -6px 0 12px; }
+  .panel .note { font-size: 13px; color: #6b7280; margin: -4px 0 12px; }
+  body.in-mg #top, body.in-mg #bottom, body.in-mg #mini, body.in-mg #miniHint, body.in-mg #toast, body.in-mg #shade { display: none !important; }
+  #loading { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; z-index: 50; background: #a9e4ff; font-weight: 700; font-size: 20px; }
+</style>
+</head>
+<body>
+<canvas id="scene"></canvas>
+<div id="top" class="hidden">
+  <div class="players" id="players"></div>
+  <div style="display:flex;gap:6px;align-items:center"><div id="turn"></div><button id="seatBtn" class="hidden">👥</button><button id="logBtn" class="hidden" title="Calificaciones de los retos">📋</button><button id="optBtn" title="Opciones">⚙️</button></div>
+</div>
+<div id="shade"></div>
+<canvas id="mini" width="420" height="360"></canvas>
+<div id="miniHint">toca el mapa</div>
+<div id="toast"></div>
+<div id="bottom" class="hidden">
+  <div id="prompt"></div>
+  <div id="lookHint" class="hidden">↔ arrastra para mirar alrededor</div>
+  <div id="steps"></div>
+  <div id="diceRow">
+    <button class="btn" id="dice">🎲</button>
+  </div>
+  <div id="itemRow"></div>
+  <div id="choices"></div>
+</div>
+
+<div class="overlay" id="welcome">
+  <div class="panel">
+    <div class="big">⛪🎲🌵</div>
+    <h1>Instrucciones de la dinámica</h1>
+    <p class="sub" id="partyTitle"></p>
+    <div class="rows">
+      <div><span>🎲</span>Tira el dado y recorre San Periplo. Al pasar por la 🛒 Tiendita compras objetos para avanzar más o fastidiar al que va ganando.</div>
+      <div><span>🔀</span>En los cruces la cámara te enseña los caminos. Escoge: corto y peligroso, o largo y generoso.</div>
+      <div id="wStar"><span>⭐</span>Compra la estrella por 30 🪙 al pasar por ella. Gana quien tenga más estrellas en 10 rondas.</div>
+      <div><span>👻</span>La Llorona y el Charro te atrapan con solo pasar por su casilla. Cuídate con un 📿 amuleto.</div>
+      <div id="wMg"><span>🌋</span>Al final de cada ronda hay un minijuego en inglés para todos. Ahí se ganan las monedas.</div>
+    </div>
+    <p class="note" id="partyNote"></p>
+    <button class="btn" id="startBtn">Entendido, ¡A jugar!</button>
+  </div>
+</div>
+<div id="loading">Cargando la partida…</div>
+<!-- host: la sala antes de empezar -->
+<div class="overlay hidden" id="lobby">
+  <div class="panel">
+    <div class="big">🎲</div>
+    <h1>Sala del Party 3D</h1>
+    <p class="sub" id="lobbyParty"></p>
+    <div class="codebox"><small>Código de la sala</small><b id="roomCode">····</b></div>
+    <p class="note">Tus alumnos entran desde su portal → <b>En Clase</b> → <b>Party 3D</b>, y escriben este código.</p>
+    <div class="seats" id="seats"></div>
+    <label class="lbl">Dificultad de los bots (rellenan los lugares vacíos)</label>
+    <div class="seg" id="lobbyLvl"><button data-v="easy">Fácil</button><button data-v="normal" class="on">Normal</button><button data-v="hard">Difícil</button></div>
+    <label class="lbl" style="display:flex;gap:8px;align-items:center;justify-content:center;cursor:pointer"><input type="checkbox" id="lobbyTour" style="width:20px;height:20px"> 🍾 Recorrido para nuevos (~30 s, lo guía Don Hipólito)</label>
+    <button class="btn" id="lobbyStart" disabled>Creando sala…</button>
+  </div>
+</div>
+<!-- alumno: ya entró, espera al profe -->
+<div class="overlay hidden" id="waitRoom">
+  <div class="panel">
+    <div class="big">✋</div>
+    <h1>¡Ya estás en la sala!</h1>
+    <p class="sub" id="waitCode"></p>
+    <div class="seats" id="waitSeats"></div>
+    <p class="note">Espera a que tu profe empiece la partida.</p>
+  </div>
+</div>
+<div id="joinRoot"></div>
+<!-- host: había una partida abierta -->
+<div class="overlay hidden" id="resume">
+  <div class="panel">
+    <div class="big">🔄</div>
+    <h1>Tienes una partida abierta</h1>
+    <p class="sub" id="resumeInfo"></p>
+    <button class="btn" id="resumeGo">Continuar partida</button>
+    <a href="#" id="resumeNew">Abrir una sala nueva</a>
+  </div>
+</div>
+<!-- host: administrar los lugares durante la partida -->
+<div class="overlay hidden" id="seatPanel">
+  <div class="panel">
+    <div class="big">👥</div>
+    <h1>Jugadores</h1>
+    <div class="bigcode">Código de la sala<b id="seatCode"></b></div>
+    <p class="note">¿Alguien llegó tarde? Abre el lugar de un bot 🚪 y dale este código: entra desde su portal y se queda con lo que el bot lleve. Si a alguien se le descompone el dispositivo, pásalo a bot y la partida sigue.</p>
+    <div class="seats" id="seatList"></div>
+    <button class="btn" id="seatClose">Listo</button>
+  </div>
+</div>
+<!-- La Tiendita: se abre en el dispositivo del que pasa por ella (y en el del profe) -->
+<div class="overlay hidden" id="shopPanel">
+  <div class="panel">
+    <div class="big">🛒</div>
+    <h1>La Tiendita</h1>
+    <p class="sub" id="shopInfo"></p>
+    <div id="shopList"></div>
+    <button class="btn" id="shopDone">Listo, seguir</button>
+  </div>
+</div>
+<!-- usar un objeto: escoger rival o número -->
+<div class="overlay hidden" id="pickPanel">
+  <div class="panel">
+    <div class="big" id="pickIcon"></div>
+    <h1 id="pickTitle"></h1>
+    <div id="pickList"></div>
+    <div id="pickNums"></div>
+    <a href="#" id="pickCancel">Cancelar</a>
+  </div>
+</div>
+<!-- opciones (cualquiera): modo ligero para cels lentos -->
+<div class="overlay hidden" id="optPanel">
+  <div class="panel">
+    <div class="big">⚙️</div>
+    <h1>Opciones</h1>
+    <p class="note">¿Tu cel va lento, se calienta o se traba? Prende el modo ligero: se ve un poco menos nítido pero pide mucho menos. La página se recarga y regresas a tu lugar.</p>
+    <button class="btn" id="optLow"></button>
+    <button class="btn" id="optClose" style="background:#fff">Cerrar</button>
+  </div>
+</div>
+<!-- alumno: el profe pasó su lugar a bot -->
+<div id="botted" class="hidden">🤖 Un bot está jugando tu lugar <button id="reclaim">Volver a jugar</button></div>
+<div id="hostOff" class="hidden">⏳ El profe se desconectó… espera un momento</div>
+<div class="overlay hidden" id="minigame">
+  <div class="panel">
+    <div class="big" id="mgIcon">🌋</div>
+    <h1 id="mgTitle">Minijuego · El Volcán</h1>
+    <p id="mgText">Todos juegan al mismo tiempo: 5 preguntas, 4 plataformas.</p>
+    <table id="mgTable" class="hidden"></table>
+    <button class="btn" id="mgBtn">🌋 ¡A jugar!</button>
+    <a href="#" id="mgSim">o simular el resultado</a>
+  </div>
+</div>
+<!-- Party hablado: el reto de la casilla, el Reto del Chamuco y la tabla de calificaciones del profe -->
+<div class="overlay hidden" id="reto"><div class="panel"></div></div>
+<div class="overlay hidden" id="chamuco"><div class="panel"></div></div>
+<div class="overlay hidden" id="retoLog">
+  <div class="panel">
+    <div class="big">📋</div>
+    <h1>Calificaciones</h1>
+    <p class="note">Toca otra medida para cambiarla: se devuelven las monedas de antes y se dan las nuevas.</p>
+    <div id="logRows"></div>
+    <button class="btn" id="logClose">Cerrar</button>
+  </div>
+</div>
+<div class="overlay hidden" id="final">
+  <div class="panel">
+    <div class="big">🏆</div>
+    <h1>¡Fin de la partida!</h1>
+    <table id="finalTable"></table>
+    <p class="note" id="finalNote"></p>
+    <button class="btn" id="againBtn">Jugar de nuevo</button>
+  </div>
+</div>
+
+<script src="periplo-config.js"></script>
+<script src="periplo-audio.js"></script>
+<script src="periplo-party-board.js"></script>
+<script src="periplo-join.js"></script>
+<script type="importmap">
+{ "imports": {
+  "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+  "firebase/app": "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js",
+  "firebase/firestore": "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js",
+  "firebase/database": "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js"
+} }
+</script>
+<script type="module">
+// =====================================================================
+// Periplo Party 3D — tablero San Periplo + minijuegos 3D en la misma página
+//   periplo-party-3d.html?id=<doc PARTY3D>&uid=<teacher>
+//   Sin ?id= juega con el contenido de ejemplo de cada minijuego.
+//   Los minijuegos viven en party3d/ (motor + un módulo por juego) y se
+//   prueban sueltos en party3d-lab.html.
+// =====================================================================
+import * as THREE from 'three';
+import { createRenderer, shuffle, seeded, LOW_POWER, setLowPower } from './party3d/engine.js';
+import { MINIGAMES as ALL_MINIGAMES, RANK_BONUS, loadMinigame, loadParty } from './party3d/registry.js';
+import { createTour } from './party3d/tour.js';
+import { createSfx } from './party3d/sfx.js';
+import { now, write, patch, read, listen, createRoom, joinRoom, seatsArr, CID, saveSession, loadSession, saveHostSession, loadHostSession, clearSession, rejoinRoom, retakeHost, reclaimSeat } from './party3d/net.js';
+
+/* ---------- La partida (doc PARTY3D de Firestore) ---------- */
+const URLQ = new URLSearchParams(location.search);
+const PARTY_ID = URLQ.get('id');
+const TEACHER_UID = URLQ.get('uid') || 'teacher_builder_001';
+// Modos:
+//   host   = el teacher abre la partida desde el hub (?id=…): crea la sala, ve el tablero, es el árbitro
+//   player = el alumno (?student=true o sin id): entra con código desde su dispositivo
+//   local  = ?demo=1 → todo en una sola pantalla, contra bots (para probar)
+const MODE = URLQ.get('demo') ? 'local' : (URLQ.get('student') === 'true' || !PARTY_ID) ? 'player' : 'host';
+const IS_HOST = MODE === 'host', IS_PLAYER = MODE === 'player';
+let ROOM = null;          // código de la sala
+let MY_SLOT = -1;         // lugar del alumno en este dispositivo (-1 = host o local)
+let SEATS = [];           // [{ name, e, kind }] ×4
+let PARTY = null;
+if (PARTY_ID && !IS_PLAYER) {
+  try { PARTY = await loadParty(PARTY_ID, TEACHER_UID); }
+  catch (e) { console.warn('No se pudo leer la partida; uso el contenido de ejemplo', e); }
+}
+document.getElementById('partyTitle').textContent = PARTY?.title || (PARTY_ID ? 'No se encontró la partida · contenido de ejemplo' : 'Partida de ejemplo');
+document.getElementById('partyNote').textContent = PARTY ? '' : 'Este tablero trae preguntas de muestra. Para jugar una partida real, ábrela desde la biblioteca.';
+document.getElementById('loading').remove();
+if (!MODE.startsWith('local')) document.getElementById('welcome').classList.add('hidden');
+// cuántas veces ha salido cada minijuego: escoge el siguiente set de contenido
+const mgPlays = {};
+// el orden de los sets se baraja en cada partida (que la segunda no sea copia de la primera)
+let setOrder = {};
+function setIndex(id, k) {
+  const sets = PARTY?.content?.[id], n = Array.isArray(sets) ? sets.length : 0;
+  if (!n) return 0;
+  if (!setOrder[id] || setOrder[id].length !== n) setOrder[id] = shuffle([...Array(n).keys()]);
+  return setOrder[id][k % n];
+}
+// y dentro de cada set: preguntas, dulces, frases y opciones en otro orden.
+// Con la misma semilla sale igual en todos los dispositivos de la sala.
+function mixContent(set, seed) {
+  if (!set) return set;
+  const r = seeded(seed), c = JSON.parse(JSON.stringify(set));
+  if (Array.isArray(c.questions)) c.questions = shuffle(c.questions, r).map(q => {
+    if (!Array.isArray(q.options)) return q;
+    const order = shuffle(q.options.map((_, i) => i), r);
+    return { ...q, options: order.map(i => q.options[i]), answer: order.indexOf(q.answer) };
+  });
+  for (const k of ['items', 'pairs']) if (Array.isArray(c[k])) c[k] = shuffle(c[k], r);
+  return c;
+}
+function contentFor(id) {
+  const sets = PARTY?.content?.[id];
+  if (!Array.isArray(sets) || !sets.length) return null;
+  const k = mgPlays[id] || 0; mgPlays[id] = k + 1;
+  return mixContent(sets[setIndex(id, k)], 1 + Math.floor(Math.random() * 2 ** 30));
+}
+
+/* =====================================================================
+   DATOS — tablero "San Periplo" (periplo-party-board.js)
+   ===================================================================== */
+const BOARD = window.PERIPLO_PARTY_BOARD;
+const N = BOARD.nodes, RULES = BOARD.rules;
+// Party hablado (motores/party-hablado.md): si la partida trae content.retos, las moradas se vuelven
+// reto, las rojas reto difícil y el minijuego de fin de ronda es el Reto del Chamuco.
+// Para probarlo sin partida: ?demo=1&hablado=1 (usa los ejemplos de la ficha).
+const SAMPLE_RETOS = {
+  morada: [
+    { tipo: 'preguntar', pasos: [
+      { pide: '¿Tu mamá hace yoga los sábados?', answer: ['Does your mom do yoga on Saturdays?'], responde: "No, she doesn't." },
+      { pide: '¿Qué hace los sábados?', answer: ['What does she do on Saturdays?'], responde: 'She works.' },
+    ] },
+    { tipo: 'roleplay', personaje: 'Rosa', texto: 'Me llamo Rosa, soy de Monterrey, soy mesera (waiter).',
+      preguntas: [{ es: 'Pregúntale de dónde es', en: 'Where are you from?', answer: "I'm from Monterrey." }] },
+    { tipo: 'escuchar', texto: 'Beto works at a bank.', pregunta: '¿Dónde trabaja Beto?', answer: ['En un banco'] },
+  ],
+  roja: [{ tipo: 'definicion', texto: 'You go to a store and buy something. You are a…', answer: ['customer'] }],
+  chamuco: [{ formato: 'contra-lider', castiga: true, texto: 'Ejemplo de la ficha: el profe pone el reto.' }, { formato: 'todos-roleplay', castiga: false, texto: 'Ejemplo de la ficha: el profe pone el reto.' }],
+};
+let HABLADO = !!PARTY?.content?.retos || (MODE === 'local' && URLQ.get('hablado') === '1');
+const RETOS = PARTY?.content?.retos || (HABLADO ? SAMPLE_RETOS : null);
+// Holy Guac (Israel, 12-dic-2026, solo esta vez): con content.idioma = 'es' los retos se dicen en ESPAÑOL;
+// las tarjetas cambian "en inglés" ↔ "en español". El host lo manda en la foto del tablero (idioma).
+let IDIOMA = PARTY?.content?.idioma === 'es' ? 'es' : 'en';
+const lang = h => IDIOMA !== 'es' ? h : h.replace(/en (inglés|español)/g, (m, w) => w === 'inglés' ? 'en español' : 'en inglés');
+const HR = RULES.hablado;
+let STAR = HABLADO ? HR.starCost : RULES.starCost;
+if (HABLADO) {   // Party hablado: otras instrucciones
+  document.getElementById('wStar').innerHTML = `<span>⭐</span>Compra la estrella por ${HR.starCost} 🪙 al pasar por ella. Gana quien tenga más estrellas en ${RULES.rounds} rondas.`;
+  document.getElementById('wMg').innerHTML = (IDIOMA === 'es' ? s => s.replace('en inglés', 'en español') : s => s)('<span>💬</span>En la casilla morada te toca un reto en inglés, en voz alta; en la roja, uno difícil. Otro jugador te lo pone y te califica. Al final de cada ronda, el Reto del Chamuco 😈 para todos.');
+}
+// reto = el que está en juego ({ kind, card, retado, guia, resp, guiaReto, grades, log, seq }); -1 = el profe
+let reto = null, retoResolve = null, chamuco = null;
+let retoOrder = { morada: [], roja: [] }, retoPos = { morada: 0, roja: 0 }, chamucoUsed = [], retoLog = [];
+const hill = (x, z) => 2.6 * Math.exp(-((x / 5) ** 2 + ((z + 1) / 5.5) ** 2));   // el cerro del centro
+const TOP = 0.24;                                                                 // alto de una casilla
+const tilePos = id => { const n = N[id]; return new THREE.Vector3(n.x, hill(n.x, n.z), n.z); };
+const isTunnelHop = (a, b) => N[a].tunnel && N[b].tunnel;
+
+const CHARACTERS = {
+  alux:        { name: 'El Alux', e: '🗿', lines: ['A little offering, traveler… 5 coins for my tunnel.', 'Pay me and pass under the hill.'] },
+  charro:      { name: 'El Charro Negro', e: '🤠', lines: ["Let's roll, amigo. Higher number wins.", 'A little duel… are you feeling lucky?'] },
+  llorona:     { name: 'La Llorona', e: '👻', lines: ['¡Ay, mis hijos!… I will steal something for you.', "I don't care who wins… I just want company."] },
+  chupacabras: { name: 'Chupacabras', e: '👹', lines: ["I'm the king of this hill! Pay me!", 'BWAHAHA! Your coins look delicious!'] },
+  shop:        { name: 'La Tiendita', e: '🛒', lines: [] },
+};
+const PLAYERS = [
+  { name: 'Ana',   e: '🦊', color: 0xff7b54 },
+  { name: 'Marco', e: '🐼', color: 0x4d96ff },
+  { name: 'Sofia', e: '🦄', color: 0xc77dff },
+  { name: 'Lee',   e: '🐸', color: 0x52b788 },
+].map((p, i) => ({ ...p, slot: i, bot: false, coins: 10, stars: 0, at: BOARD.start, prev: null, heading: new THREE.Vector3(0, 0, -1) }));
+
+/* =====================================================================
+   ESCENA
+   ===================================================================== */
+const SKY = 0xa9e4ff;
+const renderer = createRenderer(document.getElementById('scene'));   // lo comparten tablero y minijuegos
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(SKY);
+scene.fog = new THREE.Fog(SKY, 38, 90);
+const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 300);
+function fit() {
+  camera.aspect = innerWidth / innerHeight;
+  camera.fov = camera.aspect < 0.8 ? 68 : 55;
+  camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight);
+}
+fit(); addEventListener('resize', fit);
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0x7fb069, 1.0));
+const sun = new THREE.DirectionalLight(0xffffff, 1.8);
+sun.castShadow = true; sun.shadow.mapSize.set(LOW_POWER ? 1024 : 2048, LOW_POWER ? 1024 : 2048);
+Object.assign(sun.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16, near: 1, far: 70 });
+scene.add(sun, sun.target);
+
+const grad = new THREE.DataTexture(new Uint8Array([120,120,120,255, 200,200,200,255, 255,255,255,255]), 3, 1);
+grad.minFilter = grad.magFilter = THREE.NearestFilter; grad.needsUpdate = true;
+const toon = (c, extra = {}) => new THREE.MeshToonMaterial({ color: c, gradientMap: grad, ...extra });
+const OUTLINE = new THREE.MeshBasicMaterial({ color: 0x1f2937, side: THREE.BackSide });
+function mesh(geo, mat, { outline = 0, shadow = true } = {}) {
+  const m = new THREE.Mesh(geo, typeof mat === 'number' ? toon(mat) : mat);
+  m.castShadow = shadow; m.receiveShadow = true;
+  if (outline) { const o = new THREE.Mesh(geo, OUTLINE); o.scale.setScalar(outline); m.add(o); }
+  return m;
+}
+const at = (m, x, y, z) => { m.position.set(x, y, z); return m; };
+const onGround = (m, x, z, dy = 0) => { m.position.set(x, hill(x, z) + dy, z); return m; };
+const keepOut = [];          // círculos donde no van árboles: [x, z, r]
+
+/* ---------- Suelo con el cerro ---------- */
+{
+  const g = new THREE.PlaneGeometry(110, 110, 110, 110); g.rotateX(-Math.PI / 2);
+  const pa = g.attributes.position.array;
+  const col = [], low = new THREE.Color(0x95d5b2), high = new THREE.Color(0xb7a26b), c = new THREE.Color();
+  for (let i = 0; i < pa.length; i += 3) { const h = hill(pa[i], pa[i + 2]); pa[i + 1] = h - 0.02; c.copy(low).lerp(high, Math.min(1, h / 2.2)); col.push(c.r, c.g, c.b); }
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.computeVertexNormals();
+  scene.add(mesh(g, toon(0xffffff, { vertexColors: true }), { shadow: false }));
+}
+
+/* ---------- Caminos y casillas ---------- */
+const TILE_COLORS = {
+  start: 0x52b788, blue: 0x4d96ff, red: 0xff6b6b, star: 0xf4a261, purple: 0x9b5de5,
+  alux: 0x9a8c98, charro: 0x343a40, llorona: 0x9d4edd, chupacabras: 0x9b2226, shop: 0x2a9d8f,
+};
+const TILE_ICON = { start: '🏁', blue: '+3', red: '−3', star: '☆', shop: '🛒' };
+const tileGeo = new THREE.CylinderGeometry(0.82, 0.88, TOP, 24);
+const dirtMat = toon(0xe9c46a);
+const arrowGeo = (() => { const s = new THREE.Shape(); s.moveTo(0, 0.2); s.lineTo(-0.15, -0.08); s.lineTo(0.15, -0.08); s.closePath(); const g = new THREE.ShapeGeometry(s); g.rotateX(-Math.PI / 2); return g; })();
+const arrowMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9 });
+function iconTexture(text) {
+  const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.font = /[+−☆]/.test(text) ? '700 64px Fredoka, sans-serif' : '72px serif';
+  g.fillStyle = 'rgba(255,255,255,.95)'; g.fillText(text, 64, 70);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+const iconMats = {}, tileMesh = {}, tileIcon = {};
+for (const n of Object.values(N)) {
+  const p = tilePos(n.id);
+  const t = mesh(tileGeo, TILE_COLORS[n.type] || 0x4d96ff, { outline: 1.05 });
+  t.position.set(p.x, p.y + TOP / 2, p.z); scene.add(t); tileMesh[n.id] = t;
+  keepOut.push([p.x, p.z, 1.7]);
+  const icon = TILE_ICON[n.type];
+  if (icon) {
+    iconMats[icon] = iconMats[icon] || new THREE.MeshBasicMaterial({ map: iconTexture(icon), transparent: true, depthWrite: false });
+    const pl = new THREE.Mesh(new THREE.PlaneGeometry(0.85, 0.85), iconMats[icon]); pl.rotation.x = -Math.PI / 2; pl.position.set(p.x, p.y + TOP + 0.01, p.z); scene.add(pl);
+    tileIcon[n.id] = pl;
+  }
+  for (const m of n.next) {
+    if (isTunnelHop(n.id, m)) continue;
+    const q = tilePos(m), d = q.distanceTo(p);
+    const strip = mesh(new THREE.BoxGeometry(0.7, 0.1, d), dirtMat, { shadow: false });
+    strip.position.copy(p).add(q).multiplyScalar(0.5); strip.position.y += 0.05; strip.lookAt(q.x, q.y + 0.05, q.z); scene.add(strip);
+    // flechita que dice hacia dónde se avanza
+    const a = new THREE.Mesh(arrowGeo, arrowMat);
+    a.position.copy(p).lerp(q, 0.5); a.position.y += 0.12; a.rotation.y = Math.atan2(-(q.x - p.x), -(q.z - p.z)); scene.add(a);
+    for (let k = 1; k < 4; k++) { const s = p.clone().lerp(q, k / 4); keepOut.push([s.x, s.z, 1.3]); }
+  }
+}
+// Party hablado: las M del tablero se vuelven moradas (💬 reto) y las rojas reto difícil (🔥).
+// El host lo sabe al abrir; el alumno, cuando la foto del tablero dice hablado.
+function setTileIcon(id, icon) {
+  iconMats[icon] = iconMats[icon] || new THREE.MeshBasicMaterial({ map: iconTexture(icon), transparent: true, depthWrite: false });
+  if (tileIcon[id]) { tileIcon[id].material = iconMats[icon]; return; }
+  const p = tilePos(id), pl = new THREE.Mesh(new THREE.PlaneGeometry(0.85, 0.85), iconMats[icon]);
+  pl.rotation.x = -Math.PI / 2; pl.position.set(p.x, p.y + TOP + 0.01, p.z); scene.add(pl); tileIcon[id] = pl;
+}
+function paintHablado() {
+  STAR = HR.starCost;
+  for (const n of Object.values(N)) {
+    if (n.morada) { n.type = 'purple'; tileMesh[n.id].material = toon(TILE_COLORS.purple); setTileIcon(n.id, '💬'); }
+    else if (n.type === 'red') setTileIcon(n.id, '🔥');
+  }
+}
+if (HABLADO) paintHablado();
+
+/* ---------- Lugares del pueblo ---------- */
+function prism(w, h, d, color) { const s = new THREE.Shape(); s.moveTo(-w / 2, 0); s.lineTo(w / 2, 0); s.lineTo(0, h); s.closePath(); const g = new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: false }); g.translate(0, 0, -d / 2); return mesh(g, color, { outline: 1.03 }); }
+function place(group, x, z, rotY = 0, r = 3) { group.position.set(x, hill(x, z), z); group.rotation.y = rotY; scene.add(group); keepOut.push([x, z, r]); return group; }
+const faceCenter = (x, z) => Math.atan2(0 - x, -1 - z);   // girar hacia el centro del pueblo
+
+// La Plaza: kiosko y bancas
+{
+  const g = new THREE.Group();
+  g.add(at(mesh(new THREE.CylinderGeometry(2.0, 2.2, 0.4, 8), 0xf2e8cf, { outline: 1.03 }), 0, 0.2, 0));
+  for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; g.add(at(mesh(new THREE.CylinderGeometry(0.08, 0.08, 1.8, 6), 0xffffff, { outline: 1.15 }), Math.cos(a) * 1.7, 1.3, Math.sin(a) * 1.7)); }
+  g.add(at(mesh(new THREE.ConeGeometry(2.4, 1.3, 8), 0x2a9d8f, { outline: 1.03 }), 0, 2.85, 0));
+  g.add(at(mesh(new THREE.SphereGeometry(0.2, 10, 8), 0xffd166), 0, 3.6, 0));
+  place(g, -6, 14.6, 0, 3.4);
+  for (const [x, z] of [[4.5, 13.8], [7.5, 13.2]]) { const b = new THREE.Group(); b.add(at(mesh(new THREE.BoxGeometry(1.4, 0.15, 0.5), 0x9c6644, { outline: 1.05 }), 0, 0.45, 0)); b.add(at(mesh(new THREE.BoxGeometry(1.4, 0.5, 0.1), 0x9c6644, { outline: 1.05 }), 0, 0.75, 0.22)); place(b, x, z, 0, 1.2); }
+}
+// La Iglesia
+{
+  const g = new THREE.Group();
+  g.add(at(mesh(new THREE.BoxGeometry(3.0, 2.4, 4.0), 0xfff1d0, { outline: 1.03 }), 0, 1.2, 0));
+  g.add(at(prism(3.3, 1.3, 4.2, 0xd96c3d), 0, 2.4, 0));
+  g.add(at(mesh(new THREE.BoxGeometry(1.3, 4.6, 1.3), 0xffe8b0, { outline: 1.03 }), 0, 2.3, -2.4));
+  g.add(at(mesh(new THREE.ConeGeometry(0.95, 1.2, 4), 0xd96c3d, { outline: 1.04 }), 0, 5.2, -2.4).rotateY(Math.PI / 4));
+  g.add(at(mesh(new THREE.BoxGeometry(0.12, 0.8, 0.12), 0xffd166), 0, 6.1, -2.4)); g.add(at(mesh(new THREE.BoxGeometry(0.5, 0.12, 0.12), 0xffd166), 0, 6.2, -2.4));
+  g.add(at(mesh(new THREE.BoxGeometry(0.9, 1.4, 0.1), 0x6b3e26), 0, 0.7, 2.02));
+  g.add(at(mesh(new THREE.CircleGeometry(0.35, 16), 0x8ecae6, { shadow: false }), 0, 1.85, 2.03));
+  place(g, 17, 8.5, faceCenter(17, 8.5), 3.6);
+}
+// El Rancho: granero y cerca
+{
+  const g = new THREE.Group();
+  g.add(at(mesh(new THREE.BoxGeometry(3.2, 2.2, 2.8), 0xc1121f, { outline: 1.03 }), 0, 1.1, 0));
+  g.add(at(prism(3.6, 1.4, 3.0, 0x6d4c41), 0, 2.2, 0));
+  g.add(at(mesh(new THREE.BoxGeometry(1.2, 1.5, 0.1), 0xffffff), 0, 0.75, 1.42));
+  place(g, 18.5, -5, faceCenter(18.5, -5), 3.2);
+  for (let i = 0; i < 6; i++) { const post = mesh(new THREE.BoxGeometry(0.12, 0.7, 0.12), 0xe9d8a6, { outline: 1.1 }); onGround(post, 20.5, -9 + i * 0.9, 0.35); scene.add(post); }
+  const rail = mesh(new THREE.BoxGeometry(0.06, 0.08, 4.6), 0xe9d8a6); onGround(rail, 20.5, -6.75, 0.55); scene.add(rail);
+}
+// El Mercado: puestos con toldos
+[[-4.5, -16, 0xff70a6], [-1.6, -16.6, 0xffd166], [-7.2, -15.2, 0x4cc9f0]].forEach(([x, z, c], i) => {
+  const g = new THREE.Group();
+  g.add(at(mesh(new THREE.BoxGeometry(2.0, 0.8, 1.0), 0x9c6644, { outline: 1.04 }), 0, 0.4, 0));
+  for (const [px, pz] of [[-0.9, -0.45], [0.9, -0.45], [-0.9, 0.45], [0.9, 0.45]]) g.add(at(mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.9, 6), 0xffffff), px, 0.95, pz));
+  const aw = at(mesh(new THREE.BoxGeometry(2.3, 0.1, 1.5), c, { outline: 1.04 }), 0, 1.95, 0.1); aw.rotation.x = 0.25; g.add(aw);
+  for (let k = 0; k < 4; k++) g.add(at(mesh(new THREE.SphereGeometry(0.15, 8, 6), [0xff595e, 0xffca3a, 0x8ac926, 0xff924c][(k + i) % 4]), -0.6 + k * 0.4, 0.9, 0));
+  place(g, x, z, faceCenter(x, z), 1.8);
+});
+// El Panteón: tumbas, cruces y cempasúchil
+{
+  const tomb = (x, z, r) => {
+    const g = new THREE.Group();
+    g.add(at(mesh(new THREE.BoxGeometry(0.7, 0.7, 0.18), 0xadb5bd, { outline: 1.06 }), 0, 0.35, 0));
+    g.add(at(mesh(new THREE.CylinderGeometry(0.35, 0.35, 0.18, 12, 1, false, 0, Math.PI), 0xadb5bd, { outline: 1.06 }), 0, 0.7, 0).rotateX(Math.PI / 2).rotateY(Math.PI / 2));
+    for (let k = 0; k < 3; k++) g.add(at(mesh(new THREE.SphereGeometry(0.12, 8, 6), 0xff8c00, { shadow: false }), -0.25 + k * 0.25, 0.1, 0.32));
+    place(g, x, z, r, 0.8);
+  };
+  const cross = (x, z) => { const g = new THREE.Group(); g.add(at(mesh(new THREE.BoxGeometry(0.14, 1.1, 0.14), 0x6c757d, { outline: 1.08 }), 0, 0.55, 0)); g.add(at(mesh(new THREE.BoxGeometry(0.6, 0.14, 0.14), 0x6c757d, { outline: 1.08 }), 0, 0.8, 0)); place(g, x, z, 0.3, 0.6); };
+  [[-11.2, -0.4], [-10.6, 1.6], [-5.6, -2.4], [-4.6, 0.4], [-5.0, 3.6], [-12.4, 2.2], [-9.0, -5.2]].forEach(([x, z], i) => (i % 3 === 2 ? cross : tomb)(x, z, faceCenter(x, z) + 0.3));
+  const arch = new THREE.Group();
+  for (const sx of [-1.1, 1.1]) arch.add(at(mesh(new THREE.BoxGeometry(0.35, 2.2, 0.35), 0xe9ecef, { outline: 1.05 }), sx, 1.1, 0));
+  arch.add(at(mesh(new THREE.BoxGeometry(2.8, 0.4, 0.45), 0x7b2cbf, { outline: 1.04 }), 0, 2.35, 0));
+  place(arch, -16.8, -7.6, faceCenter(-16.8, -7.6), 1.6);
+}
+// El Cenote: poza turquesa junto a la entrada del túnel del Alux
+{
+  const g = new THREE.Group();
+  g.add(at(mesh(new THREE.CylinderGeometry(2.1, 2.1, 0.1, 28), toon(0x2ec4b6, { emissive: 0x0b7a75, emissiveIntensity: 0.4 }), { shadow: false }), 0, 0.03, 0));
+  for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2; const r = mesh(new THREE.DodecahedronGeometry(0.35 + (i % 3) * 0.12, 0), [0x8d8d8d, 0xa3a3a3, 0x6c6c6c][i % 3], { outline: 1.05 }); r.position.set(Math.cos(a) * 2.3, 0.2, Math.sin(a) * 2.3); g.add(r); }
+  place(g, -17.6, 11, 0, 3);
+}
+// Bocas del túnel
+function caveMouth(id, toward) {
+  const p = tilePos(id), q = tilePos(toward), dir = new THREE.Vector3(q.x - p.x, 0, q.z - p.z).normalize();
+  const g = new THREE.Group();
+  g.add(mesh(new THREE.TorusGeometry(1.1, 0.4, 8, 14, Math.PI), 0x7f5539, { outline: 1.04 }));
+  const hole = new THREE.Mesh(new THREE.CircleGeometry(1.0, 20, 0, Math.PI), new THREE.MeshBasicMaterial({ color: 0x14100c })); hole.position.z = -0.05; g.add(hole);
+  g.position.set(p.x - dir.x * 1.3, hill(p.x, p.z), p.z - dir.z * 1.3);
+  g.rotation.y = Math.atan2(dir.x, dir.z);
+  scene.add(g); keepOut.push([g.position.x, g.position.z, 2]);
+}
+caveMouth('tunel-1', 'cenote'); caveMouth('tunel-2', 'rancho');
+// Selva (palmeras) y camino (magueyes)
+function palm(x, z) {
+  const g = new THREE.Group(); const lean = (Math.random() - .5) * 0.3;
+  for (let k = 0; k < 5; k++) g.add(at(mesh(new THREE.CylinderGeometry(0.13, 0.16, 0.55, 7), 0xa47148), lean * k * 0.5, 0.27 + k * 0.5, 0));
+  for (let k = 0; k < 6; k++) { const l = mesh(new THREE.ConeGeometry(0.22, 1.7, 4), 0x2d6a4f, { outline: 1.04 }); l.position.set(lean * 2.5, 2.6, 0); l.rotation.set(0, k / 6 * Math.PI * 2, 1.25); l.translateY(0.75); g.add(l); }
+  place(g, x, z, Math.random() * 6, 1);
+}
+[[-19, -4], [-19.5, 1], [-18.6, 5.5], [-20.5, -1.5], [-17.8, -9.5], [-13.5, 13.5], [-21, 7.5]].forEach(([x, z]) => palm(x, z));
+function agave(x, z) { const g = new THREE.Group(); for (let k = 0; k < 9; k++) { const l = mesh(new THREE.ConeGeometry(0.12, 1.0, 4), 0x6a994e, { outline: 1.06 }); l.rotation.set(0, k / 9 * Math.PI * 2, 0.6 + (k % 2) * 0.3); l.translateY(0.45); g.add(l); } place(g, x, z, 0, 0.9); }
+[[9, -6.5], [6.5, -8], [11, -1.5], [4.5, -5.5], [8, 14], [12.5, 11.5], [5, 6.5], [-4.5, 6.5]].forEach(([x, z]) => agave(x, z));
+
+/* ---------- Personajes del folklore ---------- */
+function makeAlux() {
+  const g = new THREE.Group();
+  g.add(at(mesh(new THREE.CylinderGeometry(0.3, 0.38, 0.6, 10), 0x8d99ae, { outline: 1.06 }), 0, 0.3, 0));
+  g.add(at(mesh(new THREE.SphereGeometry(0.34, 14, 12), 0xb5a48b, { outline: 1.05 }), 0, 0.85, 0));
+  g.add(at(mesh(new THREE.ConeGeometry(0.42, 0.5, 8), 0x2d6a4f, { outline: 1.05 }), 0, 1.25, 0));
+  for (let i = 0; i < 6; i++) { const f = at(mesh(new THREE.ConeGeometry(0.08, 0.35, 5), 0x40916c), Math.cos(i) * 0.38, 1.05, Math.sin(i) * 0.38); f.rotation.z = Math.cos(i) * 0.9; f.rotation.x = -Math.sin(i) * 0.9; g.add(f); }
+  for (const sx of [-0.12, 0.12]) { g.add(at(mesh(new THREE.SphereGeometry(0.08, 8, 6), 0xffffff), sx, 0.9, 0.29)); g.add(at(mesh(new THREE.SphereGeometry(0.04, 6, 5), 0x111111), sx, 0.9, 0.36)); }
+  return g;
+}
+function makeCharro() {
+  const g = new THREE.Group();
+  g.add(at(mesh(new THREE.CylinderGeometry(0.32, 0.42, 1.0, 12), 0x111111, { outline: 1.05 }), 0, 0.5, 0));
+  for (let i = 0; i < 5; i++) g.add(at(mesh(new THREE.SphereGeometry(0.04, 6, 5), 0xe9ecef), 0.3, 0.2 + i * 0.17, 0.18));
+  g.add(at(mesh(new THREE.SphereGeometry(0.3, 14, 12), 0xd4a373, { outline: 1.05 }), 0, 1.25, 0));
+  g.add(at(mesh(new THREE.CylinderGeometry(0.85, 0.85, 0.06, 24), 0x111111, { outline: 1.03 }), 0, 1.45, 0));
+  g.add(at(mesh(new THREE.ConeGeometry(0.32, 0.55, 16), 0x111111, { outline: 1.04 }), 0, 1.72, 0));
+  g.add(at(mesh(new THREE.TorusGeometry(0.85, 0.035, 6, 32), 0xe9ecef), 0, 1.47, 0).rotateX(Math.PI / 2));
+  for (const sx of [-0.1, 0.1]) g.add(at(mesh(new THREE.SphereGeometry(0.05, 6, 5), 0xff3b3b), sx, 1.28, 0.27));
+  g.add(at(mesh(new THREE.BoxGeometry(0.34, 0.06, 0.05), 0x111111), 0, 1.15, 0.28));
+  return g;
+}
+function makeLlorona() {
+  const g = new THREE.Group();
+  const dress = toon(0xf8f9fa, { emissive: 0xbde0fe, emissiveIntensity: 0.4, transparent: true, opacity: 0.85 });
+  g.add(at(mesh(new THREE.ConeGeometry(0.55, 1.4, 16, 1, true), dress, { shadow: false }), 0, 0.85, 0));
+  g.add(at(mesh(new THREE.SphereGeometry(0.3, 14, 12), toon(0xe9ecef, { transparent: true, opacity: 0.9 }), { shadow: false }), 0, 1.7, 0));
+  g.add(at(mesh(new THREE.SphereGeometry(0.33, 14, 12, Math.PI / 2 + 0.7, Math.PI * 2 - 1.4, 0, Math.PI * 0.62), 0x111111), 0, 1.74, -0.03));
+  g.add(at(mesh(new THREE.BoxGeometry(0.5, 0.9, 0.12), 0x111111), 0, 1.3, -0.22));
+  for (const sx of [-0.1, 0.1]) { g.add(at(mesh(new THREE.SphereGeometry(0.05, 6, 5), 0x111111), sx, 1.72, 0.27)); g.add(at(mesh(new THREE.BoxGeometry(0.03, 0.2, 0.02), 0x8ecae6), sx, 1.58, 0.28)); }
+  g.userData.float = true;
+  return g;
+}
+function makeChupacabras() {
+  const g = new THREE.Group();
+  const body = at(mesh(new THREE.SphereGeometry(0.45, 14, 12), 0x6a994e, { outline: 1.05 }), 0, 0.75, 0); body.scale.set(0.9, 1.15, 0.8); g.add(body);
+  g.add(at(mesh(new THREE.SphereGeometry(0.32, 14, 12), 0x6a994e, { outline: 1.05 }), 0, 1.45, 0.1));
+  for (let i = 0; i < 5; i++) { const s = at(mesh(new THREE.ConeGeometry(0.08, 0.35, 6), 0x386641), 0, 1.6 - i * 0.22, -0.3 - Math.sin(i * 0.6) * 0.1); s.rotation.x = -0.7; g.add(s); }
+  for (const sx of [-0.13, 0.13]) g.add(at(mesh(new THREE.SphereGeometry(0.08, 8, 6), toon(0xff0000, { emissive: 0xff0000, emissiveIntensity: 0.6 })), sx, 1.5, 0.37));
+  for (const sx of [-0.07, 0.07]) g.add(at(mesh(new THREE.ConeGeometry(0.03, 0.12, 5), 0xffffff), sx, 1.3, 0.38).rotateX(Math.PI));
+  for (const sx of [-0.3, 0.3]) g.add(at(mesh(new THREE.CylinderGeometry(0.09, 0.07, 0.5, 8), 0x6a994e), sx, 0.25, 0));
+  return g;
+}
+function makeShop() {
+  const g = new THREE.Group();
+  g.add(at(mesh(new THREE.BoxGeometry(1.5, 0.7, 0.7), 0x9c6644, { outline: 1.04 }), 0, 0.35, 0));
+  for (const [x, z] of [[-0.7, -0.3], [0.7, -0.3], [-0.7, 0.3], [0.7, 0.3]]) g.add(at(mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.5, 6), 0xffffff), x, 0.75, z));
+  for (let k = 0; k < 5; k++) g.add(at(mesh(new THREE.BoxGeometry(0.34, 0.07, 1.0), k % 2 ? 0xffffff : 0x2a9d8f, { outline: 1.04 }), -0.68 + k * 0.34, 1.52, 0.05).rotateX(0.2));
+  for (let k = 0; k < 3; k++) g.add(at(mesh(new THREE.BoxGeometry(0.28, 0.28, 0.28), [0xffbe0b, 0xff006e, 0x3a86ff][k], { outline: 1.06 }), -0.45 + k * 0.45, 0.84, 0));
+  const tag = emojiSprite('🛒'); tag.position.y = 2.1; g.add(tag);
+  return g;
+}
+const MAKERS = { alux: makeAlux, charro: makeCharro, llorona: makeLlorona, chupacabras: makeChupacabras, shop: makeShop };
+const prevOf = id => Object.values(N).find(n => n.next.includes(id) && !isTunnelHop(n.id, id))?.id;
+const characterAt = {};
+for (const n of Object.values(N)) {
+  if (!MAKERS[n.type]) continue;
+  const p = tilePos(n.id), a = tilePos(prevOf(n.id) || n.id), b = tilePos(n.next[0]);
+  if (isTunnelHop(n.id, n.next[0])) b.copy(p).add(p.clone().sub(a));
+  const side = new THREE.Vector3(b.z - a.z, 0, -(b.x - a.x)).normalize();
+  if (new THREE.Vector3(p.x, 0, p.z + 1).dot(side) < 0) side.negate();      // del lado de afuera del pueblo
+  const c = MAKERS[n.type]();
+  const x = p.x + side.x * 1.7, z = p.z + side.z * 1.7;
+  c.position.set(x, hill(x, z), z); c.scale.setScalar(1.25);
+  c.rotation.y = Math.atan2(p.x - x, p.z - z);
+  c.userData.base = c.position.y; scene.add(c); characterAt[n.id] = c;
+  keepOut.push([x, z, 1.2]);
+}
+
+/* ---------- Estrellas ---------- */
+const starShape = new THREE.Shape();
+for (let i = 0; i < 10; i++) { const r = i % 2 ? 0.22 : 0.5, a = i / 10 * Math.PI * 2 + Math.PI / 2; i ? starShape.lineTo(Math.cos(a) * r, Math.sin(a) * r) : starShape.moveTo(Math.cos(a) * r, Math.sin(a) * r); }
+const starGeo = new THREE.ExtrudeGeometry(starShape, { depth: 0.14, bevelEnabled: true, bevelSize: 0.04, bevelThickness: 0.04, bevelSegments: 1 });
+const starMeshes = [0, 1].map(() => { const s = mesh(starGeo, toon(0xffd60a, { emissive: 0xffb703, emissiveIntensity: 0.35 }), { outline: 1.06 }); s.visible = false; scene.add(s); return s; });
+let activeStars = [];
+
+/* ---------- Árboles (instanciados) ---------- */
+{
+  const cells = [];
+  for (let i = 0; i < 2600 && cells.length < 420; i++) {
+    const x = (Math.random() - .5) * 62, z = (Math.random() - .5) * 52;
+    if (keepOut.some(([kx, kz, r]) => (x - kx) ** 2 + (z - kz) ** 2 < r * r)) continue;
+    const inside = Math.abs(x) < 23 && Math.abs(z + 1) < 20;
+    if (Math.random() < (inside ? 0.35 : 0.9)) cells.push([x, z]);
+  }
+  const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.1, 0.14, 0.6, 6), toon(0x9c6644), cells.length);
+  const cones = new THREE.InstancedMesh(new THREE.ConeGeometry(0.62, 1.4, 7), toon(0xffffff), cells.length);
+  const balls = new THREE.InstancedMesh(new THREE.SphereGeometry(0.6, 8, 6), toon(0xffffff), cells.length);
+  const m = new THREE.Matrix4(), q4 = new THREE.Quaternion(), sc = new THREE.Vector3(), v = new THREE.Vector3();
+  const LEAF = [0x2d6a4f, 0x40916c, 0x52b788, 0x74c69d, 0x1b4332].map(c => new THREE.Color(c));
+  let nc = 0, nb = 0;
+  cells.forEach(([x, z], i) => {
+    const s = 0.8 + Math.random() * 0.6, y = hill(x, z);
+    m.compose(v.set(x, y + 0.3 * s, z), q4.identity(), sc.set(s, s, s)); trunks.setMatrixAt(i, m);
+    if (Math.random() < 0.6) { m.compose(v.set(x, y + 1.1 * s, z), q4, sc); cones.setMatrixAt(nc, m); cones.setColorAt(nc++, LEAF[i % 5]); }
+    else { m.compose(v.set(x, y + 0.95 * s, z), q4, sc); balls.setMatrixAt(nb, m); balls.setColorAt(nb++, LEAF[(i + 2) % 5]); }
+  });
+  cones.count = nc; balls.count = nb;
+  for (const im of [trunks, cones, balls]) { im.castShadow = true; im.receiveShadow = true; scene.add(im); }
+}
+
+/* ---------- Jugadores ---------- */
+function emojiSprite(e) {
+  const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
+  g.font = '96px serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(e, 64, 70);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false })); s.scale.setScalar(0.7); s.renderOrder = 10; return s;
+}
+for (const p of PLAYERS) {
+  const g = new THREE.Group();
+  g.add(at(mesh(new THREE.CylinderGeometry(0.22, 0.3, 0.55, 12), p.color, { outline: 1.07 }), 0, 0.28, 0));
+  g.add(at(mesh(new THREE.SphereGeometry(0.24, 14, 12), 0xffe0bd, { outline: 1.06 }), 0, 0.75, 0));
+  g.add(at(mesh(new THREE.SphereGeometry(0.25, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2.3), p.color), 0, 0.79, 0));
+  for (const sx of [-0.08, 0.08]) g.add(at(mesh(new THREE.SphereGeometry(0.04, 6, 5), 0x111111, { shadow: false }), sx, 0.78, -0.21));
+  const tag = emojiSprite(p.e); tag.position.y = 1.35; g.add(tag);
+  p.mesh = g; p.hop = null; p.tag = tag; scene.add(g);
+}
+// en sala: nombre y avatar de cada lugar (alumno o bot)
+function applySeats(seats) {
+  seats.forEach((s, i) => {
+    const p = PLAYERS[i]; if (!s || !p) return;
+    p.name = s.name; p.bot = s.kind !== 'human'; p.human = s.kind === 'human';   // 'open' = lo juega un bot hasta que llegue alguien
+    if (s.e !== p.e) { p.e = s.e; p.tag.material.map.dispose(); p.tag.material.dispose(); p.mesh.remove(p.tag); p.tag = emojiSprite(s.e); p.tag.position.y = 1.35; p.mesh.add(p.tag); }
+  });
+}
+function standPos(p) {
+  const base = tilePos(p.at); base.y += TOP;
+  const here = PLAYERS.filter(o => o.at === p.at);
+  if (here.length > 1) { const i = here.indexOf(p), a = i / here.length * Math.PI * 2; base.x += Math.cos(a) * 0.38; base.z += Math.sin(a) * 0.38; }
+  return base;
+}
+function resetPlayers() {
+  const s = tilePos(BOARD.start), h = N[BOARD.start].next.map(id => tilePos(id).sub(s).setY(0).normalize()).reduce((a, b) => a.add(b)).normalize();
+  PLAYERS.forEach(p => { Object.assign(p, { coins: 10, stars: 0, at: BOARD.start, prev: null, hop: null, items: [], slow: false, tp: 0 }); p.heading.copy(h); });
+  PLAYERS.forEach(p => { p.mesh.position.copy(standPos(p)); p.mesh.rotation.y = Math.atan2(-h.x, -h.z); });
+}
+resetPlayers();
+
+/* ---------- Flechas grandes en los cruces ---------- */
+const forkArrows = [], forkPicks = [];
+const bigArrowGeo = (() => { const s = new THREE.Shape(); s.moveTo(0, 0.6); s.lineTo(-0.45, 0); s.lineTo(-0.18, 0); s.lineTo(-0.18, -0.5); s.lineTo(0.18, -0.5); s.lineTo(0.18, 0); s.lineTo(0.45, 0); s.closePath();
+  const g = new THREE.ExtrudeGeometry(s, { depth: 0.12, bevelEnabled: false }); g.rotateX(-Math.PI / 2); return g; })();
+
+/* =====================================================================
+   JUEGO (simulado local, sin Firestore; el minijuego se simula)
+   ===================================================================== */
+const $ = id => document.getElementById(id);
+let turn = 0, round = 1, state = 'intro', movesLeft = 0;
+const cur = () => PLAYERS[turn];
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const rnd = n => Math.floor(Math.random() * n);
+const FACES = ['⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
+
+function renderPlayers() {
+  $('players').innerHTML = PLAYERS.map((p, i) => `<div class="pl ${i === turn ? 'turn' : ''} ${i === MY_SLOT ? 'mine' : ''}"><span class="sw" style="background:#${p.color.toString(16).padStart(6, '0')}"></span>${p.e} ${p.name}${p.bot ? ' 🤖' : ''}${p.offline ? ' 📵' : ''} · 🪙${p.coins} ⭐${p.stars}${p.items?.length ? ' ' + p.items.map(id => RULES.items[id].e).join('') : ''}${p.slow ? ' 🌀' : ''}</div>`).join('');
+  const left = RULES.rounds - round + 1;
+  $('turn').innerHTML = `Ronda ${round}/${RULES.rounds} · ${cur().e} ${cur().name}${left <= RULES.secondStarLast ? ' <small>· ¡últimas rondas!</small>' : ''}`;
+  pushBoard();
+}
+let toastTimer = null, toastSeq = 0, lastToast = null;
+function toast(html, ms = 2200) {
+  const t = $('toast'); t.innerHTML = html; t.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), ms);
+  if (IS_HOST) { lastToast = { html, ms, seq: ++toastSeq }; pushBoard(); }
+}
+let uiMode = 'none';
+function setUI(mode) {
+  uiMode = mode;
+  // en sala: el dado solo se ve en el dispositivo del que tira (el host lo ve también, para tirar por él si se atora)
+  const mine = !IS_PLAYER || (turn === MY_SLOT && !PLAYERS[MY_SLOT]?.bot);
+  const showDice = mode === 'dice' && mine && !(IS_HOST && cur().bot);
+  $('diceRow').style.display = showDice ? '' : 'none';
+  $('choices').style.display = mode === 'choice' ? '' : 'none';
+  $('prompt').textContent = mode !== 'dice' ? ''
+    : IS_PLAYER ? (mine ? `${cur().e} ¡Te toca! Tira el dado` : `Turno de ${cur().e} ${cur().name}…`)
+    : IS_HOST ? (cur().bot ? `🤖 ${cur().name} está tirando…` : cur().offline ? `📵 ${cur().name} está desconectado · tira por él aquí o pásalo a bot en 👥` : `Turno de ${cur().e} ${cur().name} · tira en su dispositivo (o tira por él aquí)`)
+    : `${cur().e} ${cur().name}, ¡tira el dado!`;
+  $('steps').style.display = mode === 'choice' ? 'none' : '';
+  if (mode === 'dice') $('steps').textContent = '';
+  $('lookHint').classList.toggle('hidden', !(mode === 'dice' || mode === 'choice'));
+  renderItems();
+  pushBoard();
+}
+function showSteps() { $('steps').textContent = movesLeft > 0 ? `${movesLeft} ${movesLeft === 1 ? 'paso' : 'pasos'}` : ''; }
+
+// nDice = 2 o 3 con los dados de la tienda · fixed = el número del dado dorado · con 🌀 el dado es de 1 a 3
+async function roll(nDice = 1, fixed = 0) {
+  if (state !== 'dice') return;
+  const p = cur();
+  const slow = p.slow && !fixed && nDice === 1; p.slow = false;
+  const sides = slow ? 3 : 6;
+  state = 'rolling'; renderItems();
+  const d = $('dice'); d.classList.add('rolling'); d.style.fontSize = nDice > 1 ? '26px' : '';
+  const faces = vs => vs.map(v => FACES[v - 1]).join('');
+  for (let i = 0; i < 12; i++) { d.textContent = faces(Array.from({ length: nDice }, () => 1 + rnd(sides))); await wait(70); }
+  const vals = fixed ? [fixed] : Array.from({ length: nDice }, () => 1 + rnd(sides));
+  const sum = vals.reduce((a, b) => a + b, 0);
+  d.textContent = faces(vals); d.classList.remove('rolling');
+  await wait(800);
+  d.textContent = '🎲'; d.style.fontSize = '';
+  toast(fixed ? `🎯 ${fixed}` : vals.length > 1 ? `🎲 ${vals.join(' + ')} = ${sum}` : slow ? `🌀 ${sum} <small>dado de 1 a 3 por el remolino</small>` : `🎲 ${sum}`, 1600);
+  await wait(700);
+  movesLeft = sum; setUI('none'); showSteps();
+  move();
+}
+
+function hopTo(p, id) {
+  return new Promise(res => {
+    const from = p.mesh.position.clone();
+    const to = tilePos(id); to.y += TOP;
+    const tunnel = isTunnelHop(p.at, id);
+    const dir = to.clone().sub(tilePos(p.at)); dir.y = 0;
+    if (dir.lengthSq() > 0.01) p.heading.copy(dir.normalize());
+    p.prev = p.at; p.at = id; camYaw = 0;
+    p.hop = { from, to, t: 0, dur: tunnel ? 1.8 : 0.38, tunnel, res };
+    pushBoard();
+  });
+}
+
+async function move() {
+  state = 'moving';
+  const p = cur();
+  while (movesLeft > 0) {
+    const outs = N[p.at].next;
+    const next = outs.length > 1 ? await askChoice(p, outs) : outs[0];
+    state = 'moving';
+    if (N[next].type === 'alux') {
+      const k = p.items.indexOf('key');
+      if (k >= 0) { p.items.splice(k, 1); renderPlayers(); toast(`🗝️ ${p.e} ${p.name} usa su llave: ¡pasa por el túnel sin pagar!`, 2400); await wait(2500); }
+      else await creature(next, 'alux', () => { p.coins -= RULES.aluxToll; return `−${RULES.aluxToll} 🪙 de ofrenda · ¡pasa por el túnel!`; }, 2600);
+    }
+    await hopTo(p, next);
+    movesLeft--; showSteps();
+    if (activeStars.includes(next)) await starEvent(p, next);
+    if (N[next].type === 'shop') await shopEvent(p);
+    // de paso (si cae justo ahí, lo resuelve landEvent: nunca dos veces)
+    if (movesLeft > 0 && RULES.passTrigger?.includes(N[next].type)) {
+      if (N[next].type === 'charro') await charroEvent(p, next, 'pasó junto a');
+      else await lloronaEvent(p, next, 'pasó junto a');
+      renderPlayers();
+    }
+  }
+  await landEvent(p);
+  endTurn();
+}
+
+/* ---------- Cruces: caminos iluminados y cámara de decisión ---------- */
+function relAngle(heading, v) {
+  const right = -v.x * heading.z + v.z * heading.x;
+  return Math.atan2(right, v.x * heading.x + v.z * heading.z);
+}
+const BRANCH_COLORS = [0xffd166, 0x4cc9f0, 0xff70a6];
+const BRANCH_CSS = ['#ffd166', '#4cc9f0', '#ff70a6'];
+const SPECIAL_E = { alux: '🗿', charro: '🤠', llorona: '👻', chupacabras: '👹', shop: '🛒' };
+const SEG_NAME = { r1: 'a la Iglesia', r2: 'al Rancho', r3: 'Camino Real', r4: 'al Panteón', r5: 'por la Selva', r6: 'a la Plaza',
+                   cerro: 'Atajo del Cerro', rancho: 'Camino del Rancho', tumbas: 'Las Tumbas', tunel: 'Túnel del Alux' };
+const ringGeo = new THREE.RingGeometry(0.92, 1.18, 32); ringGeo.rotateX(-Math.PI / 2);
+let previewObjs = [], camYaw = 0;
+function walk(firstId, max) {
+  const ids = [firstId]; let c = firstId;
+  while (ids.length < max && N[c].next.length === 1 && !isTunnelHop(c, N[c].next[0])) { c = N[c].next[0]; ids.push(c); }
+  return ids;
+}
+function labelSprite(lines, css) {
+  const c = document.createElement('canvas'); c.width = 340; c.height = 190; const g = c.getContext('2d');
+  g.fillStyle = '#fff'; g.beginPath(); g.roundRect(6, 6, 328, 178, 30); g.fill();
+  g.fillStyle = css; g.beginPath(); g.roundRect(6, 6, 328, 56, [30, 30, 0, 0]); g.fill();
+  g.strokeStyle = '#1f2937'; g.lineWidth = 8; g.beginPath(); g.roundRect(6, 6, 328, 178, 30); g.stroke();
+  g.fillStyle = '#1f2937'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  // cada renglón se encoge si no cabe (los textos largos se salían del letrero)
+  const fit = (txt, size, y) => { let s = size; do { g.font = `700 ${s}px Fredoka, sans-serif`; s -= 2; } while (s > 14 && g.measureText(txt).width > 304); g.fillText(txt, 170, y); };
+  fit(lines[0], 34, 36);
+  g.fillStyle = '#15803d'; fit(lines[1], 34, 98);
+  g.fillStyle = '#1f2937'; fit(lines[2] || '', 30, 148);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false })); sp.scale.set(3.2, 1.8, 1); sp.renderOrder = 20; return sp;
+}
+function distTo(from, target) {          // pasos hasta una casilla (búsqueda en anchura)
+  const seen = { [from]: 0 }, q = [from];
+  while (q.length) { const c = q.shift(); if (c === target) return seen[c]; for (const n of N[c].next) if (seen[n] === undefined) { seen[n] = seen[c] + 1; q.push(n); } }
+  return 99;
+}
+// ¿dónde caes si te vas por aquí? Si antes hay otro cruce, ahí te detienes a escoger otra vez.
+function landingOf(firstId, steps) {
+  const path = [firstId]; let c = firstId;
+  for (let k = 1; k < steps; k++) {
+    if (N[c].next.length > 1) return { id: c, path, fork: true };
+    c = N[c].next[0]; path.push(c);
+  }
+  return { id: c, path, fork: false };
+}
+const LAND_TEXT = { blue: '🔵 +3', purple: '💬 reto', red: '🔴 −3', start: '🏁 +3', star: '☆', alux: '🗿', charro: '🤠 duelo', llorona: '👻 robo', chupacabras: '👹 −10', shop: '🛒 +3' };
+function branchExtras(firstId) {
+  const out = [];
+  const near = Math.min(...activeStars.map(s => distTo(firstId, s) + 1));
+  if (near <= 12) out.push(`⭐ a ${near}`);
+  for (const id of walk(firstId, 8)) { const e = SPECIAL_E[N[id].type]; if (e && !out.includes(e)) out.push(e); }
+  return out.slice(0, 3).join(' ');
+}
+function clearPreview() { previewObjs.forEach(o => { scene.remove(o); o.material.map?.dispose(); o.material.dispose(); }); previewObjs = []; }
+
+/* Marcador verde de "aquí caes": aro + flecha flotante */
+const pinGeo = new THREE.ConeGeometry(0.4, 0.8, 16); pinGeo.rotateX(Math.PI);
+const landRingGeo = new THREE.RingGeometry(0.95, 1.4, 32); landRingGeo.rotateX(-Math.PI / 2);
+const GREEN = 0x22c55e;
+
+let choice = null;            // { p, items, sel, resolve, interactive }
+function selectBranch(i, remote = false) {
+  if (!choice) return;
+  choice.sel = (i + choice.items.length) % choice.items.length;
+  camYaw = 0;
+  const it = choice.items[choice.sel];
+  // el monito voltea hacia el camino escogido
+  choice.p.face = it.v.clone();
+  previewObjs.forEach(o => {
+    const mine = o.userData.branch === choice.sel;
+    if (o.userData.kind === 'ring') o.userData.base = mine ? 1 : 0.28;
+    if (o.userData.kind === 'land') o.visible = mine;
+    if (o.userData.kind === 'label') o.material.opacity = mine ? 1 : 0.55;
+  });
+  forkArrows.forEach(m => m.scale.setScalar(m.userData.branch === choice.sel ? 1.25 : 0.8));
+  $('choices').querySelectorAll('.choice').forEach((b, k) => b.classList.toggle('sel', k === choice.sel));
+  if ($('go')) $('go').innerHTML = `¡Por aquí! <small>${it.word} · ${movesLeft} ${movesLeft === 1 ? 'paso' : 'pasos'}</small>`;
+  if (IS_PLAYER && !remote && choice.interactive) sendInput({ type: 'sel', i: choice.sel });
+  pushBoard();
+}
+function closeChoice() {
+  forkArrows.splice(0).forEach(m => { scene.remove(m); m.material.dispose(); });
+  forkPicks.length = 0; clearPreview();
+  if (choice) choice.p.face = null;
+  choice = null; camYaw = 0;
+  $('choices').innerHTML = '';
+}
+function confirmBranch() {
+  if (!choice) return;
+  const it = choice.items[choice.sel];
+  if (it.locked) return;
+  // el alumno solo avisa; el host mueve y la foto del tablero le cierra el cruce
+  if (IS_PLAYER) { if (choice.interactive) sendInput({ type: 'go', i: choice.sel }); return; }
+  const res = choice.resolve;
+  closeChoice(); setUI('none'); res(it.id);
+}
+// bot en un cruce: casi siempre el camino que lo acerca a la estrella
+function botPickBranch() {
+  if (!choice) return;
+  const open = choice.items.map((it, i) => [i, it]).filter(([, it]) => !it.locked);
+  if (!open.length) return;
+  const score = it => Math.min(...activeStars.map(s => distTo(it.id, s)));
+  open.sort((a, b) => score(a[1]) - score(b[1]));
+  const pick = Math.random() < 0.75 ? open[0][0] : open[rnd(open.length)][0];
+  selectBranch(pick);
+  setTimeout(() => confirmBranch(), 1500);
+}
+
+function askChoice(p, outs, { interactive = true } = {}) {
+  return new Promise(res => {
+    state = 'choice';
+    const here = tilePos(p.at);
+    const items = outs.map(id => {
+      const v = tilePos(id).sub(here); v.y = 0; v.normalize();
+      const a = relAngle(p.heading, v), deg = a * 180 / Math.PI;
+      const word = Math.abs(deg) < 30 ? 'Go straight' : deg > 0 ? 'Turn right' : 'Turn left';
+      const locked = N[id].type === 'alux' && p.coins < RULES.aluxToll && !p.items?.includes('key');
+      return { id, v, a, word, name: SEG_NAME[N[id].seg] || '', locked, toll: N[id].type === 'alux' ? RULES.aluxToll : 0 };
+    }).sort((x, y) => x.a - y.a);
+    if (items.length === 2 && items[0].word === items[1].word && items[0].word !== 'Go straight') {
+      if (items[0].word === 'Turn left') items[0].word = 'Sharp left'; else items[1].word = 'Sharp right';
+    }
+    items.forEach((it, bi) => {
+      it.color = it.locked ? '#d1d5db' : BRANCH_CSS[bi];
+      const col = it.locked ? 0xd1d5db : BRANCH_COLORS[bi];
+      const land = landingOf(it.id, movesLeft);
+      it.land = land;
+      // camino hasta donde caes
+      land.path.forEach((id, k) => {
+        const tp = tilePos(id);
+        const r = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.95, depthWrite: false }));
+        r.position.set(tp.x, tp.y + TOP + 0.03, tp.z); Object.assign(r.userData, { pulse: k, kind: 'ring', branch: bi, base: 1 });
+        scene.add(r); previewObjs.push(r);
+      });
+      // la casilla donde caes, en verde
+      const lp = tilePos(land.id);
+      const ring = new THREE.Mesh(landRingGeo, new THREE.MeshBasicMaterial({ color: GREEN, transparent: true, opacity: 0.95, depthWrite: false }));
+      ring.position.set(lp.x, lp.y + TOP + 0.05, lp.z); Object.assign(ring.userData, { kind: 'land', branch: bi });
+      const pin = mesh(pinGeo, toon(GREEN, { emissive: GREEN, emissiveIntensity: 0.35 }), { outline: 1.08 });
+      pin.position.set(lp.x, lp.y + 1.3, lp.z); Object.assign(pin.userData, { kind: 'land', branch: bi, pin: true, y: lp.y + 1.3 });
+      scene.add(ring, pin); previewObjs.push(ring, pin);
+      // etiqueta a media rama
+      const mid = lp;   // la etiqueta va sobre la casilla verde
+      const where = land.fork ? '🔀 otro cruce' : `Caes en ${(HABLADO && N[land.id].type === 'red' ? '🔥 reto difícil' : LAND_TEXT[N[land.id].type]) || ''}`;
+      const lab = labelSprite([it.word, it.toll ? `🗿 túnel · ${it.toll}🪙` : where, it.toll ? where : branchExtras(it.id)], it.color);
+      lab.position.set(mid.x, mid.y + 3.0, mid.z); Object.assign(lab.userData, { pick: it, kind: 'label', branch: bi });
+      scene.add(lab); previewObjs.push(lab); if (!it.locked) forkPicks.push(lab);
+      // flecha grande en el suelo
+      if (!it.locked) {
+        const m = mesh(bigArrowGeo, toon(col, { emissive: col, emissiveIntensity: 0.25 }), { outline: 1.05 });
+        m.position.set(here.x + it.v.x * 1.1, here.y + 0.45, here.z + it.v.z * 1.1);
+        m.rotation.y = Math.atan2(-it.v.x, -it.v.z);
+        Object.assign(m.userData, { pick: it, branch: bi }); scene.add(m); forkArrows.push(m); forkPicks.push(m);
+      }
+    });
+    // en el host, un bot no espera botones: escoge solo
+    if (IS_HOST && p.bot) interactive = false;
+    choice = { p, items, sel: 0, resolve: res, interactive };
+    if (interactive) {
+      $('choices').innerHTML = items.map((it, i) => `<button class="btn choice" style="background:${it.color}" data-i="${i}" ${it.locked ? 'disabled' : ''}><span class="ar" style="transform:rotate(${it.a}rad)">⬆</span>${it.word}<small>${it.name}${it.locked ? ' · faltan 🪙' : ''}</small></button>`).join('')
+        + `<button class="btn" id="go"></button>`;
+      $('choices').querySelectorAll('.choice').forEach(b => b.onclick = () => { const i = +b.dataset.i; i === choice.sel ? confirmBranch() : selectBranch(i); });
+      $('go').onclick = confirmBranch;
+    } else $('choices').innerHTML = `<div id="prompt2" style="font-weight:700;color:#fff;text-shadow:0 2px 4px rgba(0,0,0,.6)">${p.e} ${p.name} está escogiendo camino…</div>`;
+    setUI('choice');
+    // empieza viendo el camino más "de frente" que esté abierto
+    const open = items.map((it, i) => [i, it]).filter(([, it]) => !it.locked).sort((a, b) => Math.abs(a[1].a) - Math.abs(b[1].a));
+    selectBranch(open.length ? open[0][0] : 0, true);
+    if (IS_HOST && p.bot) setTimeout(botPickBranch, botPace(2000));
+  });
+}
+
+/* ---------- Casillas especiales ---------- */
+function bounce(c) { if (c) c.userData.jump = 0.6; }
+let focusOn = null;
+// primero se explica qué hace el personaje y luego pasa (antes pasaba tan rápido que no se entendía)
+const EXPLAIN = {
+  alux: () => `El túnel es un atajo por debajo del cerro. Para pasar, el Alux cobra ${RULES.aluxToll} 🪙 de ofrenda.`,
+  charro: () => `Con solo pasar te reta: ¡duelo de dados! Si sacas más que el Charro ganas ${RULES.charro.win} 🪙; si sacas menos, pierdes ${RULES.charro.lose} 🪙.`,
+  llorona: () => `Con solo pasar, la Llorona roba para ti: si alguien tiene ⭐ y tú tienes ${RULES.llorona.starCost} 🪙, le quita una estrella. Si no, le roba ${RULES.llorona.steal} 🪙 al que tenga más.`,
+  chupacabras: () => `Esta casilla es del Chupacabras: te cobra ${-RULES.chupacabras} 🪙.`,
+};
+async function creature(id, type, effect, ms = 3200, verb = 'llegó con') {
+  const ch = CHARACTERS[type]; bounce(characterAt[id]);
+  focusOn = characterAt[id];
+  toast(`${ch.e} ${cur().e} ${cur().name} ${verb} ${ch.name}<small style="font-style:normal">${EXPLAIN[type]()}</small>`, 4200);
+  await wait(4300);
+  const line = ch.lines[rnd(ch.lines.length)];
+  const result = await effect();
+  renderPlayers();
+  toast(`${ch.e} ${ch.name} · ${result}<small>"${line}"</small>`, ms);
+  await wait(ms + 100);
+  focusOn = null;
+}
+async function starEvent(p, id) {
+  focusOn = starMeshes[activeStars.indexOf(id)];
+  if (p.coins >= STAR) {
+    p.coins -= STAR; p.stars++; renderPlayers();
+    toast(`⭐ ¡${p.name} compró la estrella! (−${STAR} 🪙)`, 2900); await wait(3000);
+    const free = BOARD.stars.filter(s => !activeStars.includes(s));
+    activeStars[activeStars.indexOf(id)] = free[rnd(free.length)];
+    toast('⭐ La estrella se fue a otro lugar del pueblo… revisa el mapa 🗺️', 2900); await wait(3000);
+  } else { toast(`⭐ Necesitas ${STAR} 🪙 para la estrella (tienes ${p.coins})`, 2600); await wait(2700); }
+  focusOn = null;
+}
+async function landEvent(p) {
+  const t = N[p.at];
+  if (traps[p.at] != null && traps[p.at] !== p.slot) {
+    const o = PLAYERS[traps[p.at]]; delete traps[p.at]; renderTraps();
+    if (useAmulet(p)) toast(`🌵 ${p.name} cayó en el nopal de ${o.name}… ¡pero su 📿 amuleto lo protegió!`, 2600);
+    else { const s = Math.min(ITEMS.cactus.fine, p.coins); p.coins -= s; o.coins += s; renderPlayers(); toast(`🌵 ¡Auch! ${p.e} ${p.name} cayó en el nopal de ${o.e} ${o.name} y le paga ${s} 🪙`, 2600); }
+    await wait(2700);
+  }
+  // Party hablado: si ya no quedan retos de ese color, la morada paga como azul y la roja resta como siempre
+  if (HABLADO && (t.type === 'purple' || t.type === 'red') && await retoEvent(p, t.type === 'red' ? 'roja' : 'morada')) { /* calificado */ }
+  else if (t.type === 'blue' || t.type === 'purple' || t.type === 'start' || t.type === 'shop') { p.coins += RULES.blue; toast(`🔵 +${RULES.blue} 🪙 para ${p.name}`, 1900); await wait(2000); }
+  else if (t.type === 'red') { p.coins = Math.max(0, p.coins + RULES.red); toast(`🔴 ${RULES.red} 🪙 para ${p.name}`, 1900); await wait(2000); }
+  else if (t.type === 'chupacabras') await creature(p.at, 'chupacabras', () => { const l = Math.min(p.coins, -RULES.chupacabras); p.coins -= l; return `−${l} 🪙`; });
+  else if (t.type === 'charro') await charroEvent(p, p.at);
+  else if (t.type === 'llorona') await lloronaEvent(p, p.at);
+  renderPlayers();
+}
+// el Charro y la Llorona: al caer y también al PASAR (RULES.passTrigger)
+const charroEvent = (p, at, verb) => creature(at, 'charro', async () => {
+  let a, b; do { a = 1 + rnd(6); b = 1 + rnd(6); } while (a === b);
+  for (let k = 0; k < 8; k++) { toast(`${p.e} ${FACES[rnd(6)]} contra ${FACES[rnd(6)]} 🤠<small>tirando…</small>`, 700); await wait(230); }
+  toast(`${p.e} ${FACES[a - 1]} contra ${FACES[b - 1]} 🤠`, 1500); await wait(1500);
+  if (a > b) { p.coins += RULES.charro.win; return `🎲${a} contra 🎲${b} · ¡+${RULES.charro.win} 🪙!`; }
+  const l = Math.min(p.coins, RULES.charro.lose); p.coins -= l; return `🎲${a} contra 🎲${b} · −${l} 🪙`;
+}, 3000, verb);
+const lloronaEvent = (p, at, verb) => creature(at, 'llorona', () => {
+  const rivals = PLAYERS.filter(o => o !== p);
+  const sv = rivals.filter(o => o.stars > 0).sort((a, b) => b.stars - a.stars)[0];
+  if (sv && p.coins >= RULES.llorona.starCost) {
+    if (useAmulet(sv)) return `iba por la ⭐ de ${sv.name}, pero su 📿 amuleto lo protegió`;
+    p.coins -= RULES.llorona.starCost; sv.stars--; p.stars++; return `le roba una ⭐ a ${sv.name} (−${RULES.llorona.starCost} 🪙)`;
+  }
+  const v = rivals.sort((a, b) => b.coins - a.coins)[0];
+  if (useAmulet(v)) return `iba por las monedas de ${v.name}, pero su 📿 amuleto lo protegió`;
+  const s = Math.min(RULES.llorona.steal, v.coins); v.coins -= s; p.coins += s;
+  return `le roba ${s} 🪙 a ${v.name}`;
+}, 2800, verb);
+
+/* ---------- La Tiendita y los objetos ---------- */
+const ITEMS = RULES.items, MAX_ITEMS = RULES.maxItems;
+const NEEDS_TARGET = { thief: 1, swap: 1, whirl: 1, spell: 1 }, PASSIVE = { key: 1, amulet: 1 };
+// el hechizo solo se puede usar con las 50 🪙 de la Llorona y si algún rival tiene estrella
+const spellReady = p => p.coins >= RULES.llorona.starCost && PLAYERS.some(o => o !== p && o.stars > 0);
+const ITEM_CLS = { power: 'pw', attack: 'atk', guard: 'gd' };
+let shop = null;         // { slot, resolve } mientras alguien está comprando
+let traps = {};          // casilla → lugar del dueño del nopal
+let usedItem = false;    // un objeto por turno
+let picking = null;      // objeto esperando rival o número
+// el amuleto de t lo protege (y se gasta)
+function useAmulet(t) { const k = t.items.indexOf('amulet'); if (k < 0) return false; t.items.splice(k, 1); renderPlayers(); return true; }
+const nearestStar = p => activeStars.slice().sort((a, b) => distTo(p.at, a) - distTo(p.at, b))[0];
+
+// bots: la misma lógica que scripts/party-sim.mjs (si se cambia aquí, cambiarla allá)
+function botShopPick(p) {
+  if (p.items.length >= MAX_ITEMS) return null;
+  const spare = p.coins - STAR - 3;              // nunca se gasta lo de la estrella
+  const leader = PLAYERS.filter(o => o !== p).sort((a, b) => b.stars - a.stars || b.coins - a.coins)[0];
+  const want = [];
+  if (p.stars > 0 && p.stars >= leader.stars && !p.items.includes('amulet')) want.push('amulet');
+  if (ITEMS.spell && leader.stars > p.stars && p.coins - ITEMS.spell.price >= RULES.llorona.starCost) return p.items.includes('spell') ? null : 'spell';
+  if (leader.stars > p.stars || leader.coins > p.coins + 15) want.push('thief', 'whirl', 'swap');
+  if (distTo(p.at, nearestStar(p)) > 8) want.push('dice3', 'dice2', 'gold');
+  want.push('amulet', 'cactus', 'dice2', 'key');
+  return want.find(id => ITEMS[id] && ITEMS[id].price <= spare && !p.items.includes(id)) || null;
+}
+function botItemPick(p) {
+  const star = nearestStar(p), d = distTo(p.at, star);
+  const rivals = PLAYERS.filter(o => o !== p);
+  const nearest = rivals.slice().sort((a, b) => distTo(a.at, star) - distTo(b.at, star))[0];
+  const richest = rivals.slice().sort((a, b) => b.coins - a.coins)[0];
+  for (const id of p.items) {
+    if (id === 'spell') { const v = rivals.filter(o => o.stars > p.stars).sort((a, b) => b.stars - a.stars)[0]; if (v && p.coins >= RULES.llorona.starCost) return { id, target: v.slot }; continue; }
+    if (id === 'gold' && d <= 6 && p.coins >= STAR) return { id, n: d };
+    if (id === 'dice3' && d > 6) return { id };
+    if (id === 'dice2' && d > 4) return { id };
+    if (id === 'swap' && distTo(nearest.at, star) + 5 < d) return { id, target: nearest.slot };
+    if (id === 'whirl' && distTo(nearest.at, star) <= 8) return { id, target: nearest.slot };
+    if (id === 'thief' && richest.coins >= 8) return { id, target: richest.slot };
+    if (id === 'cactus' && !traps[p.at]) return { id };
+  }
+  return null;
+}
+
+async function shopEvent(p) {
+  focusOn = characterAt[p.at]; bounce(characterAt[p.at]);
+  if (p.items.length >= MAX_ITEMS) { toast(`🛒 La Tiendita · ${p.e} ${p.name} ya trae la bolsa llena`, 2200); await wait(2300); focusOn = null; return; }
+  if (p.bot) {
+    toast(`🛒 ${p.e} ${p.name} entra a la Tiendita…`, 1800); await wait(1900);
+    const got = [];
+    for (let k = 0; k < MAX_ITEMS; k++) { const id = botShopPick(p); if (!id) break; p.coins -= ITEMS[id].price; p.items.push(id); got.push(id); }
+    renderPlayers();
+    toast(got.length ? `🛒 ${p.name} compró ${got.map(id => `${ITEMS[id].e} ${ITEMS[id].name}`).join(' y ')}` : `🛒 ${p.name} no compró nada`, 2400); await wait(2500);
+  } else {
+    await new Promise(res => { shop = { slot: p.slot, resolve: res }; renderShop(); pushBoard(); });
+  }
+  focusOn = null;
+}
+function shopBuy(id) {
+  if (!shop) return;
+  const p = PLAYERS[shop.slot], it = ITEMS[id];
+  if (!it || p.coins < it.price || p.items.length >= MAX_ITEMS) return;
+  p.coins -= it.price; p.items.push(id); renderPlayers();
+  toast(`🛒 ${p.e} ${p.name} compró ${it.e} ${it.name}`, 1800);
+  if (p.items.length >= MAX_ITEMS) shopClose(); else { renderShop(); pushBoard(); }
+}
+function shopClose() { if (!shop) return; const r = shop.resolve; shop = null; renderShop(); pushBoard(); r?.(); }
+function renderShop() {
+  const open = !!shop && (!IS_PLAYER || shop.slot === MY_SLOT);
+  $('shopPanel').classList.toggle('hidden', !open);
+  if (!open) return;
+  const p = PLAYERS[shop.slot];
+  $('shopInfo').innerHTML = `${p.e} ${p.name} · tienes 🪙${p.coins} · bolsa: ${p.items.map(i => ITEMS[i].e).join(' ') || 'vacía'} (${p.items.length}/${MAX_ITEMS})<br>La ⭐ cuesta ${STAR} 🪙: no te quedes sin monedas.`;
+  $('shopList').innerHTML = Object.entries(ITEMS).map(([id, it]) => `<button class="item ${ITEM_CLS[it.kind]}" data-id="${id}" ${p.coins < it.price || p.items.length >= MAX_ITEMS ? 'disabled' : ''}><span class="ie">${it.e}</span><span class="it"><b>${it.name}</b><small>${it.text}</small></span><span class="ip">${it.price} 🪙</span></button>`).join('');
+  $('shopList').querySelectorAll('.item').forEach(b => b.onclick = () => IS_PLAYER ? sendInput({ type: 'buy', id: b.dataset.id }) : shopBuy(b.dataset.id));
+}
+$('shopDone').onclick = () => IS_PLAYER ? sendInput({ type: 'shopDone' }) : shopClose();
+
+// los objetos del que tira, junto al dado (uno por turno)
+function renderItems() {
+  const p = cur();
+  const mine = !IS_PLAYER || (turn === MY_SLOT && !p.bot);
+  const show = uiMode === 'dice' && state === 'dice' && mine && !(IS_HOST && p.bot) && p.items?.length && !usedItem;
+  $('itemRow').innerHTML = show ? p.items.map(id => { const off = PASSIVE[id] || (id === 'spell' && !spellReady(p)); return `<button class="btn ibtn" data-id="${id}" ${off ? 'disabled' : ''}>${ITEMS[id].e}<small>${ITEMS[id].name}${PASSIVE[id] ? ' · se usa sola' : id === 'spell' && off ? ` · necesitas ${RULES.llorona.starCost} 🪙 y un rival con ⭐` : ''}</small></button>`; }).join('') : '';
+  $('itemRow').querySelectorAll('.ibtn').forEach(b => b.onclick = () => pickItem(b.dataset.id));
+  if (!show) closePick();
+}
+function pickItem(id) {
+  const it = ITEMS[id], p = cur();
+  if (!NEEDS_TARGET[id] && id !== 'gold') { sendItem(id, {}); return; }
+  picking = id;
+  $('pickIcon').textContent = it.e;
+  $('pickTitle').textContent = id === 'gold' ? '¿Cuántos pasos?' : `${it.name}: ¿contra quién?`;
+  $('pickList').innerHTML = NEEDS_TARGET[id] ? PLAYERS.filter(o => o !== p).map(o => `<button class="item atk" data-t="${o.slot}" ${id === 'spell' && !o.stars ? 'disabled' : ''}><span class="ie">${o.e}</span><span class="it"><b>${o.name}</b><small>🪙${o.coins} · ⭐${o.stars} · a ${Math.min(...activeStars.map(s => distTo(o.at, s)))} pasos de la estrella</small></span></button>`).join('') : '';
+  $('pickNums').innerHTML = id === 'gold' ? [1, 2, 3, 4, 5, 6].map(n => `<button class="btn" data-n="${n}">${n}</button>`).join('') : '';
+  $('pickList').querySelectorAll('[data-t]').forEach(b => b.onclick = () => sendItem(id, { target: +b.dataset.t }));
+  $('pickNums').querySelectorAll('[data-n]').forEach(b => b.onclick = () => sendItem(id, { n: +b.dataset.n }));
+  $('pickPanel').classList.remove('hidden');
+}
+function closePick() { picking = null; $('pickPanel').classList.add('hidden'); }
+$('pickCancel').onclick = e => { e.preventDefault(); closePick(); };
+function sendItem(id, o) { closePick(); if (IS_PLAYER) { sendInput({ type: 'item', id, target: o.target ?? -1, n: o.n || 0 }); $('itemRow').innerHTML = ''; } else useItem(id, o); }
+
+async function useItem(id, o = {}) {
+  const p = cur(), it = ITEMS[id];
+  if (state !== 'dice' || usedItem || !p.items.includes(id) || PASSIVE[id]) return;
+  const t = o.target != null && o.target >= 0 ? PLAYERS[o.target] : null;
+  if (NEEDS_TARGET[id] && (!t || t === p)) return;
+  if (id === 'gold' && !(o.n >= 1 && o.n <= 6)) return;
+  if (id === 'spell' && (!spellReady(p) || !t.stars)) return;
+  usedItem = true; p.items.splice(p.items.indexOf(id), 1);
+  state = 'item'; setUI('none'); renderPlayers();
+  toast(`${it.e} ${p.e} ${p.name} usa <b>${it.name}</b>${t ? ` contra ${t.e} ${t.name}` : ''}<small style="font-style:normal">${it.text}</small>`, 2600); await wait(2700);
+  if (id === 'dice2' || id === 'dice3' || id === 'gold') { state = 'dice'; roll(id === 'dice2' ? 2 : id === 'dice3' ? 3 : 1, id === 'gold' ? o.n : 0); return; }
+  if (t && useAmulet(t)) { toast(`📿 ¡El amuleto de ${t.e} ${t.name} lo protegió!`, 2400); await wait(2500); }
+  else if (id === 'thief') { const s = Math.min(it.steal, t.coins); t.coins -= s; p.coins += s; renderPlayers(); toast(`💸 ${p.name} le robó ${s} 🪙 a ${t.name}`, 2400); await wait(2500); }
+  else if (id === 'swap') {
+    for (const k of ['at', 'prev']) [p[k], t[k]] = [t[k], p[k]];
+    const h = p.heading.clone(); p.heading.copy(t.heading); t.heading.copy(h);
+    p.tp = (p.tp || 0) + 1; t.tp = (t.tp || 0) + 1;
+    p.mesh.position.copy(standPos(p)); t.mesh.position.copy(standPos(t));
+    toast(`🔄 ¡${p.name} y ${t.name} cambiaron de lugar!`, 2400); await wait(2500);
+  }
+  else if (id === 'whirl') { t.slow = true; renderPlayers(); toast(`🌀 ${t.name} tirará un dado de 1 a 3 en su siguiente turno`, 2400); await wait(2500); }
+  else if (id === 'spell') {
+    p.coins -= RULES.llorona.starCost; t.stars--; p.stars++; renderPlayers();
+    toast(`👻 La Llorona aparece y le roba una ⭐ a ${t.e} ${t.name} para ${p.e} ${p.name} (−${RULES.llorona.starCost} 🪙)<small>"¡Ay, mis hijos!…"</small>`, 3000); await wait(3100);
+  }
+  else if (id === 'cactus') { traps[p.at] = p.slot; renderTraps(); toast(`🌵 ${p.name} dejó un nopal aquí: el que caiga le paga ${it.fine} 🪙`, 2400); await wait(2500); }
+  state = 'dice'; renderPlayers(); setUI('dice'); botTurnIfNeeded();
+}
+
+// nopales en el tablero
+const trapMeshes = {};
+function makeCactus() {
+  const g = new THREE.Group();
+  g.add(at(mesh(new THREE.CylinderGeometry(0.16, 0.2, 0.7, 8), 0x55a630, { outline: 1.08 }), 0, 0.35, 0));
+  for (const s of [-1, 1]) { const a = at(mesh(new THREE.CylinderGeometry(0.09, 0.1, 0.35, 8), 0x55a630, { outline: 1.1 }), s * 0.22, 0.45, 0); g.add(a); }
+  g.add(at(mesh(new THREE.SphereGeometry(0.09, 8, 6), 0xff006e), 0, 0.75, 0));
+  return g;
+}
+function renderTraps() {
+  for (const id of Object.keys(trapMeshes)) if (traps[id] == null) { scene.remove(trapMeshes[id]); delete trapMeshes[id]; }
+  for (const id of Object.keys(traps)) if (!trapMeshes[id]) { const m = makeCactus(), tp = tilePos(id); m.position.set(tp.x + 0.45, tp.y + TOP, tp.z + 0.45); scene.add(m); trapMeshes[id] = m; }
+}
+
+/* ---------- Rondas y minijuego ---------- */
+function endTurn() {
+  turn = (turn + 1) % PLAYERS.length; usedItem = false;
+  applySeatChanges();                         // momento seguro: entre turnos
+  if (turn === 0) { if (HABLADO) { state = 'chamuco'; showChamuco(); } else { state = 'minigame'; showMinigame(); } return; }
+  renderPlayers(); state = 'dice'; setUI('dice');
+  botTurnIfNeeded();
+}
+// en sala, los bots los mueve la pantalla del host.
+// Rondas 1 y 2 más ágiles (todavía no hay nada que planear); después, el ritmo calmado deja pensar al alumno
+const botPace = ms => round <= 2 ? Math.round(ms * 0.5) : ms;
+function botTurnIfNeeded() {
+  if (!IS_HOST || !cur().bot || state !== 'dice') return;
+  const p = cur();
+  setTimeout(() => {
+    if (state !== 'dice' || cur() !== p) return;
+    const u = !usedItem && botItemPick(p);
+    if (u) useItem(u.id, u); else roll();
+  }, botPace(2300));
+}
+// minijuegos 3D (party3d/registry.js): cada uno dice con cuántos jugadores funciona
+const MINIGAMES = ALL_MINIGAMES.filter(g => PLAYERS.length >= g.min && PLAYERS.length <= g.max);
+let mgPick = MINIGAMES[0], mgBag = [], mgSeq = 0, mgSet = 0;
+function pickMinigame() {
+  // bolsa: salen todos antes de repetir, y nunca el mismo dos veces seguidas
+  if (!mgBag.length) { mgBag = MINIGAMES.slice().sort(() => Math.random() - 0.5); if (mgBag.length > 1 && mgBag[0] === mgPick) mgBag.push(mgBag.shift()); }
+  mgPick = mgBag.shift();
+  mgSet = setIndex(mgPick.id, mgPlays[mgPick.id] || 0);
+}
+function showMinigame() {
+  setUI('none'); renderPlayers();
+  pickMinigame();
+  $('mgIcon').textContent = mgPick.icon;
+  $('mgTitle').textContent = `Minijuego de la ronda ${round} · ${mgPick.name}`;
+  $('mgTable').classList.add('hidden');
+  if (IS_HOST) { hostOpenMinigame(); return; }
+  $('mgText').textContent = `Todos al mismo tiempo: ${mgPick.text} (Tú juegas con el primer jugador; los demás son bots.)`;
+  $('mgBtn').textContent = `${mgPick.icon} ¡A jugar!`; $('mgBtn').dataset.step = 'play'; $('mgSim').classList.remove('hidden');
+  $('minigame').classList.remove('hidden');
+}
+function minigameResult(got) {
+  PLAYERS.forEach((p, i) => p.coins += got[i]);
+  $('mgTable').innerHTML = PLAYERS.map((p, i) => `<tr><td>${p.e} ${p.name}</td><td class="n">+${got[i]} 🪙</td></tr>`).join('');
+  $('mgTable').classList.remove('hidden'); $('mgText').textContent = 'Resultados:';
+  $('mgBtn').classList.remove('hidden');
+  $('mgBtn').textContent = round >= RULES.rounds ? 'Ver resultados finales' : 'Siguiente ronda'; $('mgBtn').dataset.step = 'next';
+  $('mgSim').classList.add('hidden');
+  renderPlayers();
+}
+// el minijuego corre en esta misma página con el mismo renderer; mientras, el tablero no se dibuja
+let mgRunning = null;
+// sonidos y voz de los minijuegos: los mismos que en sus casillas (puente.html, volcan.html)
+const mgSfx = createSfx();
+addEventListener('pointerdown', () => mgSfx.init(), { capture: true });   // el audio se desbloquea con un toque
+const mgSay = w => { try { window.PERIPLO_AUDIO?.speak(w, 'en-US'); } catch (e) {} };
+function closeModule() {
+  mgRunning?.dispose(); mgRunning = null;
+  document.body.classList.remove('in-mg'); fit();
+}
+async function runModule(id, opts) {
+  document.body.classList.add('in-mg');
+  try {
+    const mod = await loadMinigame(id);
+    mgRunning = mod.start({ renderer, embed: true, sfx: mgSfx, say: mgSay, ...opts });
+  } catch (e) {
+    console.error(e);
+    closeModule();
+    toast('No se pudo abrir el minijuego.', 3000);
+  }
+}
+async function playMinigame() {               // modo local (una sola pantalla)
+  $('minigame').classList.add('hidden');
+  await runModule(mgPick.id, {
+    names: PLAYERS.map(p => p.name),
+    content: contentFor(mgPick.id),
+    onDone: coins => { closeModule(); $('minigame').classList.remove('hidden'); minigameResult(PLAYERS.map((_, i) => coins[i] || 0)); },
+  });
+}
+$('mgSim').onclick = e => {
+  e.preventDefault();
+  const got = PLAYERS.map(() => 0);
+  for (let q = 0; q < 5; q++) { const ok = PLAYERS.filter(() => Math.random() < 0.65); ok.forEach(p => got[PLAYERS.indexOf(p)] += 2); if (ok.length) got[PLAYERS.indexOf(ok[rnd(ok.length)])] += 1; }
+  minigameResult(got);
+};
+$('mgBtn').onclick = () => {
+  const step = $('mgBtn').dataset.step;
+  if (step === 'play') { playMinigame(); return; }
+  if (step === 'start') { hostStartMinigame(); return; }
+  if (step === 'end') { hostEndParallel(true); return; }
+  $('minigame').classList.add('hidden');
+  if (IS_HOST) { patch(ROOM, 'mg', { phase: 'closed' }); applySeatChanges(); }
+  nextRound();
+};
+function nextRound() {
+  if (round >= RULES.rounds) { finish(); return; }
+  round++;
+  renderPlayers();
+  if (round === RULES.rounds - RULES.secondStarLast + 1 && activeStars.length < 2) {
+    const free = BOARD.stars.filter(s => !activeStars.includes(s)); activeStars.push(free[rnd(free.length)]);
+    toast(`⭐⭐ ¡Últimas ${RULES.secondStarLast} rondas! Apareció una segunda estrella`, 3000);
+  }
+  state = 'dice'; setUI('dice');
+  botTurnIfNeeded();
+}
+
+/* =====================================================================
+   PARTY HABLADO — el reto de la casilla y el Reto del Chamuco (motores/party-hablado.md)
+   El host (la pantalla del profe) manda: escoge el reto y los papeles, aplica las monedas.
+   Cada cel ve su tarjeta según su papel; la guía califica desde su cel y el profe puede cambiarlo.
+   ===================================================================== */
+const escH = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const GRADES = ['✨ Perfect!', 'Con poca ayuda', 'Con ayuda', 'Con mucha ayuda'];
+const TIPO_NAME = { preguntar: 'Preguntar', opinar: 'Opinar', contar: 'Contar', roleplay: 'Roleplay', escuchar: 'Escuchar', pronunciar: 'Pronunciar', definicion: 'Definición' };
+const coinsTxt = n => `${n > 0 ? '+' : ''}${n} 🪙`;
+const who = s => s < 0 || !PLAYERS[s] ? '👨‍🏫 el profe' : `${PLAYERS[s].e} ${escH(PLAYERS[s].name)}`;
+// en una partida no se repite ningún reto: el orden se baraja una vez y se va avanzando
+function nextReto(kind) {
+  const list = arr(RETOS?.[kind]);
+  if (!list.length) return null;
+  if (arr(retoOrder[kind]).length !== list.length) retoOrder[kind] = shuffle([...list.keys()]);
+  const k = retoPos[kind] || 0;
+  if (k >= list.length) return null;
+  retoPos[kind] = k + 1;
+  return list[retoOrder[kind][k]];
+}
+// papeles: retado = el que cayó · guía = otro alumno al azar (o el profe) · respondedor = un tercero (o la guía)
+// Bot en reto: lo hace el profe. Con un solo alumno, ese alumno es la guía y su guía también se califica.
+function retoRoles(p) {
+  const humans = PLAYERS.filter(o => !o.bot).map(o => o.slot);
+  const others = humans.filter(s => s !== p.slot);
+  const guia = others.length ? others[rnd(others.length)] : -1;
+  const third = others.filter(s => s !== guia);
+  return { retado: p.slot, guia, resp: third.length ? third[rnd(third.length)] : guia, guiaReto: !!p.bot && humans.length === 1 };
+}
+// roleplay: las preguntas se reparten al azar, 1 o 2 por alumno; las que sobran las hace el profe (-1).
+// VIP (nadie más que pregunte): todas el profe.
+function repartoPreguntas(n, retado) {
+  const askers = shuffle(PLAYERS.filter(o => !o.bot && o.slot !== retado).map(o => o.slot));
+  const per = askers.length && n >= askers.length * 2 ? 2 : 1;
+  const out = new Array(n).fill(-1), qs = shuffle([...Array(n).keys()]);
+  askers.forEach((s, i) => { for (let k = 0; k < per; k++) { const q = qs[i * per + k]; if (q != null) out[q] = s; } });
+  return out;
+}
+async function retoEvent(p, kind) {
+  const card = nextReto(kind);
+  if (!card) return false;
+  reto = { kind, card, ...retoRoles(p), grades: {}, log: {}, seq: Date.now() };
+  if (card.tipo === 'roleplay') reto.reparto = repartoPreguntas(arr(card.preguntas).length, p.slot);
+  toast(`${kind === 'roja' ? '🔥 ¡Reto difícil' : '💬 ¡Reto'} para ${p.e} ${p.name}!`, 1800); await wait(1900);
+  state = 'reto'; setUI('none');
+  return new Promise(res => { retoResolve = res; renderReto(); pushBoard(); });
+}
+function retoReady() { return reto && reto.grades.retado != null && (!reto.guiaReto || reto.grades.guia != null); }
+function gradeReto(whoKey, g) {
+  if (!reto) return;
+  if (reto.grades[whoKey] != null) { regrade(reto.log[whoKey], g); return; }
+  const slot = whoKey === 'guia' ? reto.guia : reto.retado, p = PLAYERS[slot];
+  const before = p.coins; p.coins = Math.max(0, p.coins + HR[reto.kind][g]);
+  retoLog.push({ round, slot, kind: reto.kind, tipo: reto.card.tipo || '', who: whoKey, g, delta: p.coins - before });
+  reto.log[whoKey] = retoLog.length - 1; reto.grades[whoKey] = g;
+  toast(`${GRADES[g]} · ${coinsTxt(p.coins - before)} para ${p.e} ${p.name}`, 2000);
+  renderPlayers(); renderReto(); renderLog();
+}
+// la tabla del profe: cambiar una calificación devuelve lo que dio la anterior y aplica la nueva
+function regrade(i, g) {
+  const e = retoLog[i]; if (!e || e.g === g) return;
+  const p = PLAYERS[e.slot];
+  p.coins = Math.max(0, p.coins - e.delta);
+  const before = p.coins; p.coins = Math.max(0, p.coins + HR[e.kind][g]);
+  e.delta = p.coins - before; e.g = g;
+  if (reto && reto.log[e.who] === i) reto.grades[e.who] = g;
+  toast(`✏️ Corregido: ${GRADES[g]} para ${p.e} ${p.name}`, 1800);
+  renderPlayers(); renderReto(); renderLog();
+}
+function closeReto() {
+  if (!retoReady()) return;
+  const res = retoResolve; reto = null; retoResolve = null;
+  state = 'moving'; renderReto(); pushBoard();
+  res?.(true);
+}
+function myRetoRole() {
+  if (!IS_PLAYER) return 'profe';
+  if (MY_SLOT === reto.guia) return 'guia';
+  if (MY_SLOT === reto.retado) return 'retado';
+  if (MY_SLOT === reto.resp) return 'resp';
+  return 'otro';
+}
+function cardHTML(c, role, r) {
+  const full = role === 'profe' || role === 'guia', L = [];
+  const listen = `<p>Escucha a ${who(r.retado)}.</p>`;
+  switch (c.tipo) {
+    case 'preguntar':
+      arr(c.pasos).forEach((s, i) => {
+        if (full) L.push(`<div class="rs"><b>${i + 1}.</b> ${escH(s.pide)}<div class="en">${escH(arr(s.answer)[0])}</div><div class="re">Responde: ${escH(s.responde)}</div></div>`);
+        else if (role === 'retado') L.push(`<div class="rs"><b>${i + 1}.</b> Pregúntale en inglés a ${who(r.resp)}: <b>${escH(s.pide)}</b></div>`);
+        else if (role === 'resp') L.push(`<div class="rs"><b>${i + 1}.</b> Te va a preguntar: ${escH(s.pide)}<div class="re">Contesta: <b>${escH(s.responde)}</b></div></div>`);
+      });
+      if (role === 'otro') L.push(listen);
+      break;
+    case 'roleplay':
+      if (role === 'retado') L.push(`<p>Léelo. Te van a preguntar por <b>${escH(c.personaje)}</b>: contesta en inglés. Si ves una palabra nueva, dila en voz alta.</p><div class="rs en">${escH(c.texto)}</div>`);
+      else {
+        const rep = arr(r.reparto), mine = i => rep[i] === MY_SLOT;
+        if (full) L.push(`<div class="rs"><b>${escH(c.personaje)}:</b> <span class="en">${escH(c.texto)}</span></div>`);
+        L.push(full ? `<p>Le preguntan a ${who(r.retado)}:</p>` : `<p>Pregúntale en inglés a ${who(r.retado)}:</p>`);
+        arr(c.preguntas).forEach((q, i) => {
+          if (!full && !mine(i)) return;
+          L.push(`<div class="rs">• ${full && rep.length ? `${who(rep[i] ?? -1)}: ` : ''}<b>${escH(q.es)}</b>${full ? `<div class="en">${escH(q.en)}</div><div class="re">${escH(q.answer)}</div>` : ''}</div>`);
+        });
+        if (!full && !rep.some((s, i) => mine(i))) L.push(listen);
+      }
+      break;
+    case 'escuchar':
+      // texto de 50–60 palabras, sin pregunta: el retado dice lo que recuerda; la guía palomea los puntos
+      if (full) L.push(`<p>Léelo una vez en voz alta:</p><div class="rs en">${escH(c.texto)}</div>`
+        + (c.puntos ? `<p>¿Cuánto recordó?</p>${arr(c.puntos).map(t => `<div class="rs">☐ ${escH(t)}</div>`).join('')}`
+          : `<div class="rs">${escH(c.pregunta)}<div class="re">${escH(arr(c.answer).join(' / '))}</div></div>`));
+      else if (role === 'retado') L.push(c.puntos
+        ? `<p>Escucha a ${who(r.guia)} (si quieres, pide que lo lea el profe). Luego di todo lo que recuerdes.</p>`
+        : `<p>Escucha a ${who(r.guia)} (si quieres, pide que lo lea el profe). Luego contesta:</p><div class="rs"><b>${escH(c.pregunta)}</b></div>`);
+      else L.push(`<p>Escucha a ${who(r.guia)}.</p>`);
+      break;
+    case 'definicion':
+      if (full) L.push(`<p>Lee la definición:</p><div class="rs en">${escH(c.texto)}</div><div class="re">Es: <b>${escH(arr(c.answer).join(' / '))}</b></div>`);
+      else if (role === 'retado') L.push(`<p>Escucha la definición en inglés y di qué es.</p>`);
+      else L.push(listen);
+      break;
+    case 'opinar': case 'contar':
+      if (role === 'retado' || full) L.push(`<div class="rs"><b>${escH(c.pide)}</b></div>${c.tipo === 'contar' ? '<p>Habla unos 40 segundos.</p>' : ''}`);
+      if (full) arr(c.apoyo).forEach(a => L.push(`<div class="rs">• <span class="en">${escH(a.en)}</span> <span class="re">${escH(a.es)}</span></div>`));
+      if (!full && role !== 'retado') L.push(listen);
+      break;
+    case 'pronunciar':
+      L.push(`<div class="rs big2">${escH(c.trabalenguas || arr(c.palabras).join(' · '))}</div>`);
+      if (!full && role !== 'retado') L.push(listen);
+      break;
+    default: L.push(`<div class="rs">${escH(c.pide || c.texto || '')}</div>`);
+  }
+  return lang(L.join(''));
+}
+function gradeButtons(whoKey) {
+  const g = reto.grades[whoKey];
+  return `<div class="grades">${GRADES.map((t, i) => `<button class="gb${g === i ? ' on' : ''}" data-grade="${i}" data-who="${whoKey}">${t}<small>${coinsTxt(HR[reto.kind][i])}</small></button>`).join('')}</div>`;
+}
+let retoSent = 0, retoKey = '';
+function renderReto() {
+  const box = $('reto');
+  if (!reto || state !== 'reto') { box.classList.add('hidden'); retoKey = ''; return; }
+  const role = myRetoRole(), r = reto, key = JSON.stringify([r, role, retoSent]);
+  if (key === retoKey) return; retoKey = key;
+  const head = `<div class="big">${r.kind === 'roja' ? '🔥' : '💬'}</div><h1>${r.kind === 'roja' ? 'Reto difícil' : 'Reto'} · ${escH(TIPO_NAME[r.card.tipo] || r.card.tipo || '')}</h1>`
+    + `<p class="note">Retado: ${who(r.retado)}${PLAYERS[r.retado]?.bot ? ' (lo hace el profe)' : ''} · Guía: ${who(r.guia)}${r.resp !== r.guia && r.card.tipo === 'preguntar' ? ` · Responde: ${who(r.resp)}` : ''}</p>`;
+  let h = head + `<div class="rcard">${cardHTML(r.card, role, r)}</div>`;
+  const g = r.grades.retado;
+  if (role === 'profe') {
+    h += `<p><b>¿Cómo le fue a ${who(r.retado)}?</b></p>${gradeButtons('retado')}`;
+    if (r.guiaReto) h += `<p><b>¿Y a ${who(r.guia)} como guía?</b></p>${gradeButtons('guia')}`;
+    h += `<button class="btn" data-act="seguir"${retoReady() ? '' : ' disabled'}>Seguir ▶</button>`;
+  } else if (role === 'guia') {
+    if (g != null) h += `<p>Calificaste: <b>${GRADES[g]}</b>. El profe puede cambiarlo.</p>`;
+    else if (retoSent === r.seq) h += `<p>Enviado…</p>`;
+    else h += `<p><b>Tú calificas: ¿cómo le fue a ${who(r.retado)}?</b></p>${gradeButtons('retado')}`;
+  } else h += g != null ? `<p>${who(r.retado)}: <b>${GRADES[g]}</b> (${coinsTxt(HR[r.kind][g])})</p>` : `<p class="note">Califica ${who(r.guia)}.</p>`;
+  box.querySelector('.panel').innerHTML = h; box.classList.remove('hidden');
+}
+$('reto').onclick = e => {
+  const b = e.target.closest('button'); if (!b || !reto) return;
+  if (b.dataset.act === 'seguir') { closeReto(); return; }
+  if (b.dataset.grade == null) return;
+  const g = +b.dataset.grade;
+  if (IS_PLAYER) { if (reto.grades.retado == null && MY_SLOT === reto.guia) { retoSent = reto.seq; sendInput({ type: 'grade', g, rs: reto.seq }); renderReto(); } return; }
+  gradeReto(b.dataset.who, g);
+};
+// la tabla del profe: todas las calificaciones de la partida, cada una se puede cambiar
+function renderLog() {
+  if (IS_PLAYER) return;
+  $('logBtn').classList.toggle('hidden', !HABLADO);
+  if ($('retoLog').classList.contains('hidden')) return;
+  $('logRows').innerHTML = retoLog.length ? retoLog.map((e, i) => ({ e, i })).reverse().map(({ e, i }) =>
+    `<div class="lrow"><div>R${e.round} · ${who(e.slot)}${e.who === 'guia' ? ' (guía)' : ''} · ${e.kind === 'roja' ? '🔥' : '💬'} ${escH(TIPO_NAME[e.tipo] || e.tipo)} · ${coinsTxt(e.delta)}</div>`
+    + `<div class="grades g4">${GRADES.map((t, k) => `<button class="gb${e.g === k ? ' on' : ''}" data-i="${i}" data-g="${k}">${t}</button>`).join('')}</div></div>`).join('')
+    : '<p class="note">Todavía no hay retos calificados.</p>';
+}
+$('logBtn').onclick = () => { $('retoLog').classList.remove('hidden'); renderLog(); };
+$('logClose').onclick = () => $('retoLog').classList.add('hidden');
+$('logRows').onclick = e => { const b = e.target.closest('button[data-i]'); if (b) regrade(+b.dataset.i, +b.dataset.g); };
+
+// Reto del Chamuco: en lugar del minijuego, al final de cada ronda. El profe decide quién gana.
+const CH_FMT = {
+  'todos-roleplay': { min: 2, t: () => 'Roleplay de todos, en inglés.' },
+  'contra-lider': { min: 2, t: l => `Todos contra ${l}, que va ganando.` },
+  'lider-pone': { min: 2, t: l => `${l} va ganando: pone los retos.` },
+  '2vs2': { min: 4, t: () => 'Dos contra dos.' },
+};
+function showChamuco() {
+  setUI('none'); renderPlayers();
+  const list = arr(RETOS?.chamuco);
+  const ok = list.map((_, i) => i).filter(i => !chamucoUsed.includes(i) && PLAYERS.length >= (CH_FMT[list[i].formato]?.min || 2));
+  if (!ok.length) { toast('😈 Ya no quedan retos del Chamuco: sigue la siguiente ronda', 2600); setTimeout(nextRound, 2700); return; }
+  const i = ok[rnd(ok.length)]; chamucoUsed.push(i);
+  const lider = [...PLAYERS].sort((a, b) => b.stars - a.stars || b.coins - a.coins)[0].slot;
+  chamuco = { card: list[i], lider, win: [], lose: [], seq: Date.now() };
+  renderChamuco(); pushBoard();
+}
+// los datos del Chamuco (motores/party-hablado.md § 2): la mentira y las oraciones solo las ven el líder y el profe
+function chamucoData(c, role) {
+  const L = [], full = role === 'profe', mio = full || role === 'lider', lider = who(chamuco.lider);
+  const tries = Math.max(1, PLAYERS.filter(p => !p.bot && p.slot !== chamuco.lider).length);
+  if (c.formato === 'contra-lider' && c.cosas) {
+    if (mio) {
+      L.push(`<p>${role === 'lider' ? 'Di' : `${lider} dice`} estas 5 cosas de <b>${escH(c.personaje || '')}</b> en inglés. Una es mentira:</p>`);
+      arr(c.cosas).forEach((t, i) => L.push(`<div class="rs">${i === c.mentira ? '🤥' : '•'} ${escH(t.es || t)}${full && t.en ? `<div class="en">${escH(t.en)}</div>` : ''}</div>`));
+    } else L.push(`<p>${lider} va a decir 5 cosas de <b>${escH(c.personaje || '')}</b> en inglés. Una es mentira: ¿cuál?</p>`);
+    L.push(`<p class="note">Tienen ${tries} intento${tries > 1 ? 's' : ''}.</p>`);
+  }
+  if (c.formato === 'lider-pone' && c.oraciones) {
+    if (mio) {
+      L.push(`<p>${role === 'lider' ? 'Dile' : `${lider} le dice`} a cada uno una oración en español; la tiene que decir en inglés. Si uno falla, pierden todos:</p>`);
+      arr(c.oraciones).forEach(o => L.push(`<div class="rs">• <b>${escH(o.es)}</b>${full ? `<div class="en">${escH(o.en)}</div>` : ''}</div>`));
+    } else L.push(`<p>Escucha a ${lider}: te dice una oración en español y tú la dices en inglés. Si uno falla, pierden todos.</p>`);
+  }
+  if (c.formato === '2vs2' && c.verbo) {
+    L.push(`<p>Verbo: <b class="en">${escH(c.verbo)}</b> · por turnos, cada equipo dice una. Pierde el que se traba o repite.</p>`);
+    if (c.ejemplo) L.push(`<div class="rs en">${escH(c.ejemplo)}</div>`);
+    if (c.complementos) L.push(`<div class="rs">${arr(c.complementos).map(escH).join(' · ')}</div>`);
+  }
+  if (c.formato === 'todos-roleplay' && c.papeles) {
+    arr(c.papeles).forEach(p => L.push(`<div class="rs">• <b>${escH(p.es)}</b>${full && p.en ? `<div class="en">${escH(p.en)}</div>` : ''}</div>`));
+  }
+  return L.length ? `<div class="rcard">${lang(L.join(''))}</div>` : '';
+}
+function renderChamuco() {
+  const box = $('chamuco');
+  if (!chamuco || state !== 'chamuco') { box.classList.add('hidden'); return; }
+  const c = chamuco.card, f = CH_FMT[c.formato];
+  const role = !IS_PLAYER ? 'profe' : MY_SLOT === chamuco.lider ? 'lider' : 'otro';
+  let h = `<div class="big">😈</div><h1>Reto del Chamuco · ronda ${round}</h1><p><b>${f ? f.t(who(chamuco.lider)) : escH(c.formato)}</b></p>`
+    + (c.texto ? `<div class="rcard"><div class="rs">${escH(c.texto)}</div></div>` : '') + chamucoData(c, role)
+    + `<p class="note">Gana: ${coinsTxt(HR.chamuco.win)}${c.castiga ? ` · el que pierde paga ${HR.chamuco.lose} 🪙` : ''}</p>`;
+  if (IS_PLAYER) h += '<p>El profe es el Chamuco: escucha y decide quién gana.</p>';
+  else h += `<table>${PLAYERS.map(p => `<tr><td>${p.e} ${escH(p.name)}${p.bot ? ' 🤖' : ''}</td><td class="n"><button class="gb${chamuco.win.includes(p.slot) ? ' on' : ''}" data-ch="win" data-s="${p.slot}">🏆 gana</button>${c.castiga ? ` <button class="gb${chamuco.lose.includes(p.slot) ? ' on' : ''}" data-ch="lose" data-s="${p.slot}">💀 pierde</button>` : ''}</td></tr>`).join('')}</table><button class="btn" data-ch="done">Listo ▶</button>`;
+  box.querySelector('.panel').innerHTML = h; box.classList.remove('hidden');
+}
+$('chamuco').onclick = e => {
+  const b = e.target.closest('button[data-ch]'); if (!b || !chamuco || IS_PLAYER) return;
+  const k = b.dataset.ch;
+  if (k === 'done') {
+    const { win, lose } = chamuco, parts = [];
+    win.forEach(s => { PLAYERS[s].coins += HR.chamuco.win; parts.push(`${PLAYERS[s].e} ${coinsTxt(HR.chamuco.win)}`); });
+    lose.forEach(s => { const p = PLAYERS[s], l = Math.min(p.coins, HR.chamuco.lose); p.coins -= l; parts.push(`${p.e} −${l} 🪙`); });
+    chamuco = null; renderChamuco();
+    toast(`😈 ${parts.join(' · ') || 'Nadie gana esta vez'}`, 2600);
+    renderPlayers(); nextRound(); return;
+  }
+  const s = +b.dataset.s, other = k === 'win' ? 'lose' : 'win';
+  chamuco[k] = chamuco[k].includes(s) ? chamuco[k].filter(x => x !== s) : [...chamuco[k], s];
+  chamuco[other] = chamuco[other].filter(x => x !== s);
+  renderChamuco(); pushBoard();
+};
+let finalRows = null;
+function finish() {
+  state = 'end';
+  const rows = [...PLAYERS].sort((a, b) => b.stars - a.stars || b.coins - a.coins);
+  finalRows = rows.map(p => ({ e: p.e, name: p.name, stars: p.stars, coins: p.coins }));
+  showFinal(finalRows);
+  pushBoard();
+}
+function showFinal(rows) {
+  $('finalTable').innerHTML = rows.map((p, i) => `<tr><td>${['🥇', '🥈', '🥉', '4º'][i]} ${p.e} ${p.name}</td><td class="n">⭐ ${p.stars}</td><td class="n">🪙 ${p.coins}</td></tr>`).join('');
+  $('againBtn').classList.toggle('hidden', IS_PLAYER);
+  $('finalNote').textContent = IS_PLAYER ? 'Para salir, solo cierra esta pestaña de tu navegador.' : '';
+  $('final').classList.remove('hidden');
+}
+function prepGame() {
+  turn = 0; round = 1; resetPlayers(); finalRows = null;
+  setOrder = {}; Object.keys(mgPlays).forEach(k => delete mgPlays[k]);
+  retoOrder = { morada: [], roja: [] }; retoPos = { morada: 0, roja: 0 }; chamucoUsed = []; retoLog = []; reto = null; chamuco = null; renderLog();
+  traps = {}; renderTraps(); usedItem = false;
+  activeStars = [BOARD.stars[rnd(BOARD.stars.length)]];
+  renderPlayers();
+}
+function newGame() {
+  prepGame();
+  state = 'dice'; setUI('dice');
+  botTurnIfNeeded();
+}
+// con recorrido: el tablero ya está listo (la estrella puesta) y Don Hipólito lo enseña antes del primer turno
+let tourStep = null;
+async function startGame(withTour, solo = false) {
+  if (!withTour) { newGame(); return; }
+  prepGame();
+  state = 'tour'; setUI('none'); $('bottom').classList.add('hidden');
+  await TOUR.run({ solo });
+  tourStep = null;
+  $('bottom').classList.remove('hidden');
+  state = 'dice'; setUI('dice');
+  botTurnIfNeeded();
+}
+
+/* =====================================================================
+   SALA EN VIVO (host = árbitro · player = el alumno en su dispositivo)
+   ===================================================================== */
+// --- el host publica la foto del tablero; los alumnos la siguen ---
+let boardLive = false, pushQueued = false;
+function pushBoard() {
+  if (!IS_HOST || !ROOM || !boardLive || pushQueued) return;
+  pushQueued = true;
+  queueMicrotask(() => {
+    pushQueued = false;
+    write(ROOM, 'board', {
+      turn, round, state, ui: uiMode, movesLeft, stars: activeStars,
+      players: PLAYERS.map(p => ({ at: p.at, coins: p.coins, stars: p.stars, bot: !!p.bot, items: p.items, slow: !!p.slow, tp: p.tp || 0 })),
+      shop: shop ? { slot: shop.slot } : null, traps, usedItem,
+      choice: choice ? { slot: choice.p.slot, at: choice.p.at, sel: choice.sel } : null,
+      toast: lastToast, final: finalRows, tour: tourStep,
+      hablado: HABLADO, idioma: IDIOMA, reto: reto || null, chamuco: chamuco || null,
+      // lo que el host necesita para retomar la partida si recarga
+      host: {
+        headings: PLAYERS.map(p => [+p.heading.x.toFixed(3), +p.heading.z.toFixed(3)]),
+        prev: PLAYERS.map(p => p.prev || ''),
+        mgBag: mgBag.map(g => g.id), mgPick: mgPick?.id || '', mgPlays, setOrder, mgSeq, botLevel: BOT_LEVEL,
+        retoOrder, retoPos, chamucoUsed, retoLog,
+      },
+    });
+  });
+}
+const sendInput = o => { if (ROOM && MY_SLOT >= 0) write(ROOM, `input/${MY_SLOT}`, { ...o, seq: now() }); };
+
+// --- host: lo que tocan los alumnos ---
+let inputSince = 0;
+const lastInput = {};
+function hostListenInputs() {
+  inputSince = now();
+  listen(ROOM, 'input', all => {
+    if (!all) return;
+    // Party hablado: la guía califica desde su cel (no es su turno)
+    if (state === 'reto' && reto && reto.guia >= 0) {
+      const gi = all[reto.guia], k = 'g' + reto.guia;
+      if (gi?.type === 'grade' && gi.rs === reto.seq && gi.seq > inputSince && gi.seq !== lastInput[k]) {
+        lastInput[k] = gi.seq;
+        if (reto.grades.retado == null) gradeReto('retado', gi.g);
+      }
+    }
+    const inp = all[turn];
+    if (!inp || inp.seq <= inputSince || inp.seq === lastInput[turn] || cur().bot) return;
+    lastInput[turn] = inp.seq;
+    if (inp.type === 'roll' && state === 'dice') roll();
+    else if (inp.type === 'item' && state === 'dice') useItem(inp.id, { target: inp.target, n: inp.n });
+    else if (inp.type === 'buy' && shop && shop.slot === turn) shopBuy(inp.id);
+    else if (inp.type === 'shopDone' && shop && shop.slot === turn) shopClose();
+    else if (inp.type === 'sel' && choice && choice.p === cur()) selectBranch(inp.i, true);
+    else if (inp.type === 'go' && choice && choice.p === cur()) { selectBranch(inp.i, true); confirmBranch(); }
+  });
+}
+
+// --- contexto de red que reciben los minijuegos ---
+const seatInfo = () => PLAYERS.map((p, i) => ({ slot: i, name: p.name, e: p.e, bot: p.bot }));
+function netCtx(mg) {
+  return {
+    mySlot: MY_SLOT, isHost: IS_HOST, seed: mg.seed, now,
+    ready: () => write(ROOM, `mg/ready/${MY_SLOT}`, true),
+    whenStart: cb => { let fired = false; const un = listen(ROOM, 'mg/startAt', v => { if (v && !fired) { fired = true; cb(v); } }); return un; },
+    score: o => write(ROOM, `mgs/${MY_SLOT}`, { ...o, t: now() }),
+    finish: o => write(ROOM, `mgs/${MY_SLOT}`, { ...o, done: true, t: now() }),
+    onScores: cb => listen(ROOM, 'mgs', v => cb(seatInfo().map(s => ({ ...s, ...(v?.[s.slot] || {}) })))),
+    send: (path, v) => write(ROOM, path, v),
+    on: (path, cb) => listen(ROOM, path, cb),
+    get: path => read(ROOM, path),
+  };
+}
+const contentFrom = (id, set, seed) => { const sets = PARTY?.content?.[id]; return Array.isArray(sets) && sets.length ? mixContent(sets[set % sets.length], seed) : null; };
+// Las preguntas de cada minijuego viajan DENTRO de la sala (mg.contentJson, las arma el host):
+// así todos juegan exactamente lo mismo aunque el cel del alumno no logre leer Firestore
+// (pasó con Valeria el 20-nov: su iPad no leyó el banco y jugó el demo sin avisar).
+// Sala sin contentJson (vieja) → se arman con el banco local como antes; y si tampoco hay
+// banco cuando sí debía haberlo, se avisa en pantalla en vez de meter el demo callado.
+let BANK_EXPECTED = !!PARTY_ID && !IS_PLAYER;
+function mgContent(mg) {
+  if (mg?.contentJson) { try { return JSON.parse(mg.contentJson); } catch (e) { console.warn('contentJson ilegible', e); } }
+  const c = contentFrom(mg.id, mg.set, mg.seed);
+  if (!c && BANK_EXPECTED) toast('⚠️ No llegaron las preguntas de la partida: este minijuego sale con preguntas de ejemplo. Recarga la página.', 6000);
+  return c;
+}
+
+// --- host: abre el minijuego de la ronda ---
+let mgCur = null, mgUnsubs = [], botSim = null;
+const unsubAll = () => { mgUnsubs.forEach(u => u?.()); mgUnsubs = []; };
+async function hostOpenMinigame() {
+  mgSeq++;
+  mgPlays[mgPick.id] = (mgPlays[mgPick.id] || 0) + 1;
+  for (const p of ['mgs', 'mgv', 'mgr']) await write(ROOM, p, null);
+  mgCur = { seq: mgSeq, id: mgPick.id, set: mgSet, seed: 1 + rnd(2 ** 30), phase: 'intro', botLevel: BOT_LEVEL };
+  const c = contentFrom(mgCur.id, mgCur.set, mgCur.seed);
+  if (c) mgCur.contentJson = JSON.stringify(c);   // como texto: la base en tiempo real no altera arreglos ni vacíos
+  await write(ROOM, 'mg', mgCur);
+  pushBoard();
+  hostIntroUI();
+}
+function hostIntroUI() {
+  const humans = PLAYERS.filter(p => !p.bot && !p.offline);   // a los desconectados no se les espera
+  $('mgText').textContent = `${mgPick.text} Cada quien lee las instrucciones en su dispositivo. Solo tú puedes arrancar: dales tiempo y, si hace falta, explícalas en voz alta.`;
+  $('mgBtn').classList.remove('hidden'); $('mgBtn').textContent = '▶ Arrancar el minijuego'; $('mgBtn').dataset.step = 'start';
+  $('mgSim').classList.add('hidden');
+  $('minigame').classList.remove('hidden');
+  unsubAll();
+  mgUnsubs.push(listen(ROOM, 'mg/ready', r => {
+    const ready = humans.filter(p => r?.[p.slot]);
+    $('mgTable').innerHTML = humans.map(p => `<tr><td>${p.e} ${p.name}</td><td class="n">${r?.[p.slot] ? '✋ ya leyó' : '📖 leyendo…'}</td></tr>`).join('')
+      + (humans.length && ready.length === humans.length ? '<tr><td colspan="2" style="text-align:center;font-weight:700;color:#15803d">✅ Todos leyeron · arranca cuando quieras</td></tr>' : '');
+    $('mgTable').classList.toggle('hidden', !humans.length);
+  }));
+  if (!humans.length) $('mgTable').classList.add('hidden');
+}
+async function hostStartMinigame() {
+  if (!mgCur || mgCur.phase !== 'intro') return;
+  unsubAll();
+  mgCur.phase = 'play';
+  mgCur.startAt = now() + 3500;
+  await patch(ROOM, 'mg', { phase: 'play', startAt: mgCur.startAt });
+  const def = MINIGAMES.find(g => g.id === mgCur.id);
+  if (def.mode === 'live') hostRunLive(def);
+  else hostWatchParallel(def);
+}
+// el host corre el minijuego en vivo como observador y árbitro; los bots salen de su pantalla
+async function hostRunLive(def) {
+  {
+    $('minigame').classList.add('hidden');
+    await runModule(def.id, {
+      names: PLAYERS.map(p => p.name), avatars: PLAYERS.map(p => p.e), colors: PLAYERS.map(p => p.color),
+      bots: 3, level: BOT_LEVEL, botSlots: PLAYERS.filter(p => p.bot).map(p => p.slot),
+      content: mgContent(mgCur), net: netCtx(mgCur),
+      onDone: coins => { closeModule(); hostFinishMinigame(PLAYERS.map((_, i) => coins[i] || 0)); },
+    });
+  }
+}
+// paralelo: cada quien juega su mundo; el host ve el marcador en vivo y simula a los bots
+function hostWatchParallel(def) {
+  $('mgText').textContent = `${def.icon} ¡Jugando! Marcador en vivo:`;
+  $('mgBtn').textContent = '⏹ Terminar ya'; $('mgBtn').dataset.step = 'end';
+  $('mgTable').classList.remove('hidden');
+  const range = def.bot[BOT_LEVEL] || def.bot.normal;
+  botSim = PLAYERS.filter(p => p.bot).map(p => ({ slot: p.slot, final: range[0] + rnd(range[1] - range[0] + 1), dur: def.maxSecs * (0.55 + Math.random() * 0.3) }));
+  if (def.id === 'memorama') botSim.forEach(b => { if (b.final >= 8) { b.final = 9 + Math.random() * 0.3; } });
+  const tick = setInterval(() => {
+    if (!mgCur || mgCur.phase !== 'play') { clearInterval(tick); return; }
+    const t = (now() - mgCur.startAt) / 1000;
+    botSim.forEach(b => {
+      if (t < 0) return;
+      const k = Math.min(1, t / b.dur);
+      const s = def.id === 'memorama' && b.final > 8 ? (k < 1 ? Math.floor(8 * k) : b.final) : Math.round(b.final * k);
+      write(ROOM, `mgs/${b.slot}`, { score: s, coins: def.coins(s), label: def.label(s), done: k >= 1, t: now() });
+    });
+    if (t > def.maxSecs) hostEndParallel(true);
+  }, 1000);
+  mgUnsubs.push(() => clearInterval(tick));
+  mgUnsubs.push(listen(ROOM, 'mgs', all => {
+    const rows = PLAYERS.map(p => ({ p, s: all?.[p.slot] || {} })).sort((a, b) => (b.s.score ?? -99) - (a.s.score ?? -99));
+    $('mgTable').innerHTML = rows.map(({ p, s }) => `<tr><td>${p.e} ${p.name}${p.bot ? ' 🤖' : ''}${monitor(s.mon)}</td><td class="n">${s.label ?? '—'}${s.done ? ' ✔' : ''}</td></tr>`).join('');
+    // no se espera a quien se desconectó ni a quien el profe pasó a bot a media ronda
+    if (PLAYERS.every(p => all?.[p.slot]?.done || (!p.bot && p.offline) || (p.bot && !botSim.some(b => b.slot === p.slot)))) hostEndParallel(false);
+  }));
+}
+// El Puente: qué frase arma cada alumno · verde lo que lleva bien, rojo la piedra donde se equivocó
+function monitor(m) {
+  if (!m) return '';
+  const esc = t => String(t).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
+  // La Piñata: la pista de la ronda, los dulces que levantó (verde/rojo) y la cuenta buenos/malos
+  if (m.kind === 'pinata') return `<div class="mon"><small>Dulce ${m.q}/${m.of} · ${esc(m.cue)}</small><div>${arr(m.picks).map(p => `<span class="${p.ok ? 'ok' : 'bad'}">${esc(p.w)}</span>`).join('') || '<span class="todo">…</span>'}<span class="tot">✔${m.ok || 0} ✘${m.bad || 0}</span></div></div>`;
+  // El Tianguis: solo cuántas bien y cuántas mal; las equivocadas, palabra → puesto
+  if (m.kind === 'tianguis') return `<div class="mon"><div><span class="ok">✔ ${m.ok || 0}</span><span class="bad">✘ ${m.bad || 0}</span></div>${arr(m.miss).length ? `<small>${arr(m.miss).map(x => `${esc(x.w)} → ${esc(x.s)}`).join(' · ')}</small>` : ''}</div>`;
+  if (!m.cue) return '';
+  return `<div class="mon"><small>Frase ${m.q}/${m.of} · ${esc(m.cue)}</small><div>${arr(m.ok).map(w => `<span class="ok">${esc(w)}</span>`).join('')}${m.bad ? `<span class="bad">${esc(m.bad)}</span>` : ''}${'<span class="todo">·</span>'.repeat(Math.max(0, m.left || 0))}</div></div>`;
+}
+async function hostEndParallel() {
+  if (!mgCur || mgCur.phase !== 'play') return;
+  const def = MINIGAMES.find(g => g.id === mgCur.id);
+  const all = (await read(ROOM, 'mgs')) || {};
+  const rows = PLAYERS.map(p => { const s = all[p.slot] || {}; return { slot: p.slot, score: s.score ?? -99, coins: p.bot ? def.coins(Math.max(0, s.score || 0)) : (s.coins || 0) }; });
+  const order = [...rows].sort((a, b) => b.score - a.score);
+  const got = PLAYERS.map(() => 0);
+  order.forEach((r, i) => { got[r.slot] = Math.max(0, r.coins) + (r.score > -99 ? (RANK_BONUS[i] || 0) : 0); });
+  hostFinishMinigame(got);
+}
+async function hostFinishMinigame(got) {
+  unsubAll();
+  if (!mgCur) return;
+  mgCur.phase = 'done';
+  await patch(ROOM, 'mg', { phase: 'done', result: got });
+  $('minigame').classList.remove('hidden');
+  minigameResult(got);
+}
+
+// --- alumno: sigue la foto del tablero ---
+let lastSnap = null, pendingChoice = null;
+// la Realtime Database puede regresar una lista como objeto {0:…,1:…}
+const arr = v => Array.isArray(v) ? v : v && typeof v === 'object' ? Object.keys(v).sort((a, b) => a - b).map(k => v[k]) : [];
+function bfsPath(from, to) {
+  if (from === to) return [];
+  const prev = { [from]: null }, q = [from];
+  while (q.length) { const c = q.shift(); if (c === to) break; for (const n of N[c].next) if (!(n in prev)) { prev[n] = c; q.push(n); } }
+  if (!(to in prev)) return [to];
+  const path = []; for (let c = to; c !== from; c = prev[c]) path.unshift(c);
+  return path;
+}
+function applySnapshot(b) {
+  if (!b) return;
+  const first = !lastSnap;
+  turn = b.turn; round = b.round; movesLeft = b.movesLeft || 0; activeStars = arr(b.stars);
+  const snapPlayers = arr(b.players);
+  PLAYERS.forEach((p, i) => {
+    const s = snapPlayers[i]; if (!s) return;
+    p.coins = s.coins; p.stars = s.stars; if (s.bot !== undefined) p.bot = s.bot;
+    p.items = arr(s.items); p.slow = !!s.slow;
+    p.queue = p.queue || [];
+    const last = p.queue.length ? p.queue[p.queue.length - 1] : p.at;
+    // 🔄 cambiazo: salta directo, sin recorrer el tablero
+    if (!first && (s.tp || 0) !== (p.tp || 0)) { p.tp = s.tp || 0; p.queue = []; p.hop = null; p.at = s.at; p.mesh.position.copy(standPos(p)); }
+    else if (first) { p.tp = s.tp || 0; p.at = s.at; p.queue = []; p.mesh.position.copy(standPos(p)); }
+    else if (s.at !== last) p.queue.push(...bfsPath(last, s.at));
+  });
+  state = b.state === 'rolling' ? 'dice' : b.state;
+  traps = b.traps || {}; renderTraps(); usedItem = !!b.usedItem;
+  shop = b.shop ? { slot: b.shop.slot } : null; renderShop();
+  if (b.toast && (!lastSnap?.toast || b.toast.seq !== lastSnap.toast.seq) && !first) {
+    const t = $('toast'); t.innerHTML = b.toast.html; t.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), b.toast.ms);
+  }
+  // cruce: se abre cuando el monito ya llegó a la casilla
+  if (b.choice) {
+    if (choice && choice.p.slot === b.choice.slot) { if (choice.sel !== b.choice.sel) selectBranch(b.choice.sel, true); }
+    else pendingChoice = b.choice;
+  } else { pendingChoice = null; if (choice) closeChoice(); }
+  if (b.state !== 'minigame') { $('minigame').classList.add('hidden'); }
+  // Party hablado: el tablero se pinta en cuanto el host dice que la partida es hablada
+  if (b.hablado && !HABLADO) { HABLADO = true; paintHablado(); }
+  if (b.idioma) IDIOMA = b.idioma;
+  reto = b.reto ? { ...b.reto, grades: b.reto.grades || {} } : null;
+  chamuco = b.chamuco ? { ...b.chamuco, win: arr(b.chamuco.win), lose: arr(b.chamuco.lose) } : null;
+  renderReto(); renderChamuco();
+  if (!choice) setUI(b.ui === 'choice' ? 'none' : b.ui);
+  showSteps();
+  if (b.final) showFinal(arr(b.final)); else $('final').classList.add('hidden');
+  // el recorrido de Don Hipólito: el host decide la parada, aquí solo se muestra
+  if (b.tour != null) { if (TOUR.step !== b.tour) TOUR.show(b.tour); $('bottom').classList.add('hidden'); }
+  else if (TOUR.active) { TOUR.stop(); $('bottom').classList.remove('hidden'); }
+  renderPlayers();
+  lastSnap = b;
+}
+function viewerTick() {
+  for (const p of PLAYERS) if (!p.hop && p.queue?.length) { const nx = p.queue.shift(); if (nx !== p.at) hopTo(p, nx); }
+  if (pendingChoice && !choice) {
+    const p = PLAYERS[pendingChoice.slot];
+    if (!p.hop && !p.queue?.length && p.at === pendingChoice.at) {
+      const c = pendingChoice; pendingChoice = null;
+      askChoice(p, N[p.at].next, { interactive: c.slot === MY_SLOT && !p.bot });
+      selectBranch(c.sel, true);
+    }
+  }
+}
+// --- alumno: el minijuego de la ronda ---
+let viewerMgSeq = 0;
+async function viewerMinigame(mg) {
+  if (!mg) return;
+  if (mg.seq !== viewerMgSeq && (mg.phase === 'intro' || mg.phase === 'play')) {
+    viewerMgSeq = mg.seq;
+    closeModule();
+    $('minigame').classList.add('hidden');
+    const def = MINIGAMES.find(g => g.id === mg.id);
+    // su lugar lo juega un bot (o entró tarde y todavía no le toca): ve el tablero y espera
+    if (PLAYERS[MY_SLOT]?.bot) {
+      $('mgIcon').textContent = def.icon; $('mgTitle').textContent = def.name;
+      $('mgText').textContent = '🤖 Este minijuego lo juega un bot en tu lugar. Entras en el siguiente.';
+      $('mgTable').classList.add('hidden'); $('mgBtn').classList.add('hidden'); $('mgSim').classList.add('hidden');
+      $('minigame').classList.remove('hidden');
+      return;
+    }
+    // recargó después de terminar su parte de un paralelo: solo espera los resultados
+    if (def.mode !== 'live' && mg.phase === 'play' && (await read(ROOM, `mgs/${MY_SLOT}`))?.done) {
+      $('mgIcon').textContent = def.icon; $('mgTitle').textContent = def.name;
+      $('mgText').textContent = '✔ Ya terminaste tu parte. Esperando a los demás…';
+      $('mgTable').classList.add('hidden'); $('mgBtn').classList.add('hidden'); $('mgSim').classList.add('hidden');
+      $('minigame').classList.remove('hidden');
+      return;
+    }
+    const me = PLAYERS[MY_SLOT];
+    const common = { content: mgContent(mg), net: netCtx(mg), level: mg.botLevel, onDone: () => {} };
+    if (def.mode === 'live') runModule(mg.id, { ...common, names: PLAYERS.map(p => p.name), avatars: PLAYERS.map(p => p.e), colors: PLAYERS.map(p => p.color), bots: 3, botSlots: PLAYERS.filter(p => p.bot).map(p => p.slot) });
+    else runModule(mg.id, { ...common, names: [me.name], avatars: [me.e], colors: [me.color], bots: 0 });
+  }
+  if (mg.seq === viewerMgSeq && mg.phase === 'done' && mg.result) {
+    closeModule();
+    $('mgIcon').textContent = MINIGAMES.find(g => g.id === mg.id)?.icon || '🎉';
+    $('mgTitle').textContent = 'Resultados del minijuego';
+    $('mgText').textContent = 'El profe pasa a la siguiente ronda en un momento.';
+    const res = arr(mg.result);
+    $('mgTable').innerHTML = PLAYERS.map((p, i) => `<tr class="${i === MY_SLOT ? 'mine' : ''}"><td>${p.e} ${p.name}</td><td class="n">+${res[i] || 0} 🪙</td></tr>`).join('');
+    $('mgTable').classList.remove('hidden'); $('mgBtn').classList.add('hidden'); $('mgSim').classList.add('hidden');
+    $('minigame').classList.remove('hidden');
+  }
+}
+
+// pruebas: ?debug expone el arranque directo de un minijuego (modo local)
+if (URLQ.has('debug')) window.__party = { minigame: id => { state = 'minigame'; showMinigame(); if (id) { mgPick = MINIGAMES.find(g => g.id === id) || mgPick; $('mgTitle').textContent = mgPick.name; } }, play: () => playMinigame(), players: () => PLAYERS.map(p => p.coins), state: () => ({ state, turn, round, room: ROOM, slot: MY_SLOT, at: PLAYERS.map(p => p.at), bots: PLAYERS.map(p => p.bot), seats: SEATS.map(s => s && s.kind) }), force: id => { mgBag = [MINIGAMES.find(g => g.id === id)]; }, give: (i, id) => { PLAYERS[i].items.push(id); renderPlayers(); setUI(uiMode); }, put: (i, at) => { PLAYERS[i].at = at; PLAYERS[i].tp = (PLAYERS[i].tp || 0) + 1; PLAYERS[i].mesh.position.copy(standPos(PLAYERS[i])); renderPlayers(); }, coins: (i, c) => { PLAYERS[i].coins = c; renderPlayers(); }, items: () => PLAYERS.map(p => p.items) };
+
+/* ---------- Controles ---------- */
+// en el cel del alumno el dado no tira: le avisa al host, que es el que tira
+const tapDice = () => { if (IS_PLAYER) { if (state === 'dice' && turn === MY_SLOT) { sendInput({ type: 'roll' }); setUI('none'); $('prompt').textContent = '🎲 …'; } } else roll(); };
+$('dice').onclick = () => tapDice();
+addEventListener('keydown', e => {
+  if ((e.key === ' ' || e.key === 'Enter') && state === 'dice') { tapDice(); e.preventDefault(); }
+  if (state === 'choice' && choice?.interactive) {
+    if (e.key === 'ArrowLeft') selectBranch(choice.sel - 1);
+    if (e.key === 'ArrowRight') selectBranch(choice.sel + 1);
+    if (e.key === 'ArrowUp' || e.key === 'Enter') { confirmBranch(); e.preventDefault(); }
+  }
+});
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+// arrastrar = girar la cámara alrededor del monito (no se mueve de lugar); tocar = escoger camino
+let downAt = null, lastX = 0, dragged = false;
+renderer.domElement.addEventListener('pointerdown', e => { downAt = [e.clientX, e.clientY]; lastX = e.clientX; dragged = false; });
+renderer.domElement.addEventListener('pointermove', e => {
+  if (!downAt || !(state === 'dice' || state === 'choice')) return;
+  if (Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 10) dragged = true;
+  if (dragged) camYaw = THREE.MathUtils.clamp(camYaw - (e.clientX - lastX) * 0.01, -Math.PI, Math.PI);
+  lastX = e.clientX;
+});
+renderer.domElement.addEventListener('pointerup', e => {
+  const tap = downAt && !dragged; downAt = null;
+  if (!tap || state !== 'choice' || !choice || !choice.interactive) return;
+  ndc.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera);
+  const hit = ray.intersectObjects(forkPicks, false)[0];
+  if (!hit) return;
+  const i = choice.items.indexOf(hit.object.userData.pick);
+  i === choice.sel ? confirmBranch() : selectBranch(i);
+});
+const mini = $('mini');
+mini.onclick = () => { mini.classList.toggle('big'); $('shade').classList.toggle('on', mini.classList.contains('big')); };
+$('shade').onclick = () => mini.click();
+$('startBtn').onclick = () => {
+  TOUR.unlock();    // el toque deja sonar la voz de Don Hipólito
+  $('welcome').classList.add('hidden');
+  $('top').classList.remove('hidden'); $('bottom').classList.remove('hidden');
+  startGame(URLQ.has('tour'), URLQ.get('tour') === 'solo');
+};
+$('againBtn').onclick = () => { $('final').classList.add('hidden'); newGame(); };
+/* ---------- Sala: crear (host) / entrar (alumno) ---------- */
+let BOT_LEVEL = 'normal';
+const BOT_NAMES = [['Marco', '🐼'], ['Sofia', '🦄'], ['Lee', '🐸'], ['Ana', '🦊']];
+const css = c => '#' + c.toString(16).padStart(6, '0');
+function renderSeats(el, seats) {
+  el.innerHTML = [0, 1, 2, 3].map(i => {
+    const s = seats[i];
+    if (!s) return `<div class="seat empty"><span class="sw" style="width:12px;height:12px;border-radius:50%;background:${css(PLAYERS[i].color)}"></span>Lugar libre · lo llena un bot 🤖</div>`;
+    return `<div class="seat"><span class="sw" style="width:12px;height:12px;border-radius:50%;background:${css(PLAYERS[i].color)}"></span>${s.e} ${s.name}${s.kind === 'bot' ? ' 🤖' : ''}${i === MY_SLOT ? ' · tú' : ''}${s.kind === 'human' && s.online === false ? '<span class="off">desconectado</span>' : ''}</div>`;
+  }).join('');
+}
+async function hostRoom() {
+  $('lobbyParty').textContent = PARTY?.title || 'Partida de ejemplo (sin banco)';
+  // ¿había una partida abierta de esta misma partida en este dispositivo? (recargó o se cerró el navegador)
+  const sess = loadHostSession(PARTY_ID || '');
+  if (sess?.role === 'host' && sess.code && sess.quizId === (PARTY_ID || '')) {
+    try {
+      const meta = await read(sess.code, 'meta');
+      const b = meta?.status === 'playing' ? await read(sess.code, 'board') : null;
+      if (meta && meta.hostCid === CID && meta.status !== 'ended') {
+        $('resumeInfo').textContent = meta.status === 'playing' ? `Sala ${sess.code} · Ronda ${b?.round || 1}/${RULES.rounds}` : `Sala ${sess.code} · todavía en la sala de espera`;
+        $('resume').classList.remove('hidden');
+        $('resumeGo').onclick = () => { $('resume').classList.add('hidden'); meta.status === 'playing' ? hostResume(sess.code, meta) : hostLobby(sess.code); };
+        $('resumeNew').onclick = () => { $('resume').classList.add('hidden'); patch(sess.code, 'meta', { status: 'ended' }); hostNewRoom(); };
+        return;
+      }
+    } catch (e) { console.warn('No se pudo revisar la sala anterior', e); }
+  }
+  hostNewRoom();
+}
+async function hostNewRoom() {
+  $('lobby').classList.remove('hidden');
+  try { ROOM = await createRoom({ quizId: PARTY_ID || '', uid: TEACHER_UID, title: PARTY?.title || '' }); }
+  catch (e) { console.error(e); $('lobbyStart').textContent = 'No se pudo crear la sala (revisa la conexión)'; return; }
+  saveHostSession({ code: ROOM, role: 'host', quizId: PARTY_ID || '' });
+  hostLobby(ROOM);
+}
+let seatsListening = false;
+function hostListenSeats() {
+  if (seatsListening) return; seatsListening = true;
+  listen(ROOM, 'seats', v => {
+    const before = SEATS;
+    SEATS = seatsArr(v);
+    if (!boardLive) { renderSeats($('seats'), SEATS); return; }
+    SEATS.forEach((s, i) => {
+      if (PLAYERS[i]) PLAYERS[i].offline = !!s && s.kind === 'human' && s.online === false;
+      const was = before[i];
+      // alguien entró en un lugar abierto, o un alumno volvió a tomar el suyo
+      if (s?.kind === 'human' && was && was.kind !== 'human') toast(`🚪 ${s.e} ${s.name} entra en el lugar de ${PLAYERS[i].name} · empieza a jugar al terminar el turno`, 3500);
+    });
+    renderPlayers(); renderSeatPanel();
+    if (state === 'end') applySeatChanges();
+  });
+}
+// cambios de lugar (bot ↔ alumno) que vienen de la sala: se aplican solo en momentos seguros
+// (entre turnos o al cerrar un minijuego), nunca a medio paso de alguien
+function applySeatChanges() {
+  if (!IS_HOST || !boardLive) return;
+  let changed = false;
+  SEATS.forEach((s, i) => {
+    const p = PLAYERS[i]; if (!s || !p) return;
+    const bot = s.kind !== 'human';
+    if (p.bot !== bot || p.name !== s.name || p.e !== s.e) { applySeats(SEATS.map((x, k) => k === i ? x : null)); changed = true; }
+  });
+  if (changed) { renderPlayers(); renderSeatPanel(); }
+}
+// el host pasa un alumno a bot (al instante: si era su turno, el bot lo termina)
+async function seatToBot(i) {
+  const s = SEATS[i]; if (!s) return;
+  await write(ROOM, `seats/${i}`, { ...s, kind: 'bot' });
+  const p = PLAYERS[i]; p.bot = true; p.offline = false;
+  renderPlayers(); renderSeatPanel();
+  if (cur() === p && state === 'dice') botTurnIfNeeded();
+  if (choice && choice.p === p) { choice.interactive = false; $('choices').innerHTML = ''; setTimeout(botPickBranch, 600); }
+}
+// abrir o cerrar un lugar de bot para que entre alguien que llegó tarde
+const seatOpen = i => patch(ROOM, `seats/${i}`, { kind: 'open' });
+const seatClose = i => patch(ROOM, `seats/${i}`, { kind: 'bot' });
+function renderSeatPanel() {
+  if (!IS_HOST || $('seatPanel').classList.contains('hidden')) return;
+  $('seatCode').textContent = ROOM;
+  $('seatList').innerHTML = PLAYERS.map((p, i) => {
+    const s = SEATS[i] || {};
+    const status = s.kind === 'human' ? (p.bot ? '⏳ entra al terminar el turno' : s.online === false ? '📵 desconectado' : '🟢 conectado')
+      : s.kind === 'open' ? '🚪 abierto · lo juega un bot hasta que entre alguien' : s.cid ? '🤖 lo juega un bot (el alumno puede volver)' : '🤖 bot';
+    const btn = s.kind === 'human' ? `<button class="sbtn" data-a="bot" data-i="${i}">🤖 Pasar a bot</button>`
+      : s.kind === 'open' ? `<button class="sbtn" data-a="close" data-i="${i}">Cerrar</button>`
+      : `<button class="sbtn" data-a="open" data-i="${i}">🚪 Abrir lugar</button>`;
+    return `<div class="seat"><span class="sw" style="width:12px;height:12px;border-radius:50%;background:${css(p.color)}"></span><div style="flex:1;min-width:0">${s.e || p.e} ${s.name || p.name}<br><small style="font-weight:500;color:#6b7280">${status}</small></div>${btn}</div>`;
+  }).join('');
+  $('seatList').querySelectorAll('.sbtn').forEach(b => b.onclick = () => {
+    const i = +b.dataset.i;
+    if (b.dataset.a === 'bot') seatToBot(i); else if (b.dataset.a === 'open') seatOpen(i); else seatClose(i);
+  });
+}
+function hostLobby(code) {
+  ROOM = code; retakeHost(code);
+  $('lobby').classList.remove('hidden');
+  $('roomCode').textContent = ROOM;
+  $('lobbyStart').disabled = false; $('lobbyStart').textContent = 'Empezar partida';
+  hostListenSeats();
+  $('lobbyLvl').querySelectorAll('button').forEach(b => b.onclick = () => {
+    $('lobbyLvl').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); BOT_LEVEL = b.dataset.v;
+  });
+  $('lobbyStart').onclick = async () => {
+    if ($('lobbyTour').checked) TOUR.unlock();
+    $('lobbyStart').disabled = true;
+    const used = new Set(SEATS.filter(Boolean).map(s => s.name));
+    const pool = BOT_NAMES.filter(([n]) => !used.has(n));
+    // si un alumno ya trae el emoji del bot, el bot usa otro (que no se confundan en el tablero)
+    const emo = new Set(SEATS.filter(Boolean).map(s => s.e)), SPARE = ['🐙', '🦉', '🐢', '🐝', '🦀', '🐧'];
+    const botE = e => { if (!emo.has(e)) { emo.add(e); return e; } const alt = SPARE.find(x => !emo.has(x)) || '🤖'; emo.add(alt); return alt; };
+    const seats = SEATS.map(s => s || (() => { const [name, e] = pool.shift() || ['Bot', '🤖']; return { name, e: botE(e), kind: 'bot' }; })());
+    await write(ROOM, 'seats', Object.fromEntries(seats.map((s, i) => [i, s])));
+    await patch(ROOM, 'meta', { status: 'playing', botLevel: BOT_LEVEL });
+    SEATS = seats; applySeats(seats);
+    $('lobby').classList.add('hidden');
+    $('top').classList.remove('hidden'); $('bottom').classList.remove('hidden');
+    boardLive = true; $('seatBtn').classList.remove('hidden'); $('seatBtn').textContent = `👥 ${ROOM}`; hostListenInputs(); guardLeave();
+    startGame($('lobbyTour').checked);
+  };
+}
+// el host recargó: se rearma todo desde la foto del tablero y se retoma en el punto seguro más cercano
+async function hostResume(code, meta) {
+  ROOM = code; await retakeHost(code);
+  const [seatsV, b, mg] = await Promise.all([read(code, 'seats'), read(code, 'board'), read(code, 'mg')]);
+  SEATS = seatsArr(seatsV); applySeats(SEATS);
+  if (!b) { hostLobby(code); return; }
+  const H = b.host || {};
+  BOT_LEVEL = H.botLevel || meta.botLevel || 'normal';
+  turn = b.turn || 0; round = b.round || 1; movesLeft = b.movesLeft || 0; activeStars = arr(b.stars);
+  const heads = arr(H.headings), prevs = arr(H.prev);
+  arr(b.players).forEach((s, i) => {
+    const p = PLAYERS[i]; if (!p || !s) return;
+    p.at = s.at; p.coins = s.coins; p.stars = s.stars; p.prev = prevs[i] || null; p.hop = null;
+    p.items = arr(s.items); p.slow = !!s.slow; p.tp = s.tp || 0;
+    if (heads[i]) p.heading.set(heads[i][0], 0, heads[i][1]);
+    p.mesh.position.copy(standPos(p)); p.mesh.rotation.y = Math.atan2(-p.heading.x, -p.heading.z);
+  });
+  mgBag = arr(H.mgBag).map(id => MINIGAMES.find(g => g.id === id)).filter(Boolean);
+  mgPick = MINIGAMES.find(g => g.id === H.mgPick) || mgPick;
+  Object.assign(mgPlays, H.mgPlays || {}); mgSeq = H.mgSeq || 0;
+  Object.entries(H.setOrder || {}).forEach(([k, v]) => { setOrder[k] = arr(v); });
+  retoOrder = { morada: arr(H.retoOrder?.morada), roja: arr(H.retoOrder?.roja) }; retoPos = { morada: 0, roja: 0, ...(H.retoPos || {}) };
+  chamucoUsed = arr(H.chamucoUsed); retoLog = arr(H.retoLog);
+  traps = b.traps || {}; renderTraps(); usedItem = !!b.usedItem;
+  finalRows = b.final ? arr(b.final) : null;
+  lastToast = b.toast || null; toastSeq = b.toast?.seq || 0;
+  $('lobby').classList.add('hidden');
+  $('top').classList.remove('hidden'); $('bottom').classList.remove('hidden');
+  boardLive = true; $('seatBtn').classList.remove('hidden'); $('seatBtn').textContent = `👥 ${ROOM}`; hostListenInputs(); hostListenSeats(); guardLeave();
+  const st = b.state;
+  if (finalRows) { state = 'end'; renderPlayers(); showFinal(finalRows); return; }
+  if (st === 'reto' && b.reto) {   // Party hablado: el reto sigue abierto, con lo que ya se calificó
+    reto = { ...b.reto, grades: b.reto.grades || {}, log: b.reto.log || {} }; state = 'reto';
+    retoResolve = () => endTurn(); renderPlayers(); setUI('none'); renderReto(); renderLog(); return;
+  }
+  if (st === 'chamuco' && b.chamuco) { chamuco = { ...b.chamuco, win: arr(b.chamuco.win), lose: arr(b.chamuco.lose) }; state = 'chamuco'; renderPlayers(); setUI('none'); renderChamuco(); renderLog(); return; }
+  if (st === 'chamuco') { state = 'chamuco'; showChamuco(); renderLog(); return; }
+  renderLog();
+  if (st === 'minigame' && mg && mg.seq === mgSeq && mg.phase !== 'closed') { state = 'minigame'; renderPlayers(); setUI('none'); hostResumeMinigame(mg); return; }
+  if (st === 'minigame') { state = 'minigame'; showMinigame(); return; }
+  toast('🔄 Partida recuperada', 2200);
+  if ((st === 'moving' || st === 'choice') && movesLeft > 0) { renderPlayers(); setUI('none'); showSteps(); move(); return; }
+  if (st === 'moving' || st === 'choice') { endTurn(); return; }
+  state = 'dice'; renderPlayers(); setUI('dice'); botTurnIfNeeded();
+}
+function hostResumeMinigame(mg) {
+  mgCur = { ...mg };
+  mgPick = MINIGAMES.find(g => g.id === mg.id) || mgPick;
+  $('mgIcon').textContent = mgPick.icon;
+  $('mgTitle').textContent = `Minijuego de la ronda ${round} · ${mgPick.name}`;
+  if (mg.phase === 'intro') { hostIntroUI(); return; }
+  if (mg.phase === 'done') {
+    const res = arr(mg.result);
+    $('mgTable').innerHTML = PLAYERS.map((p, i) => `<tr><td>${p.e} ${p.name}</td><td class="n">+${res[i] || 0} 🪙</td></tr>`).join('');
+    $('mgTable').classList.remove('hidden'); $('mgText').textContent = 'Resultados:';
+    $('mgBtn').classList.remove('hidden'); $('mgBtn').textContent = round >= RULES.rounds ? 'Ver resultados finales' : 'Siguiente ronda'; $('mgBtn').dataset.step = 'next';
+    $('mgSim').classList.add('hidden'); $('minigame').classList.remove('hidden');
+    return;
+  }
+  // en juego: el host vuelve a entrar (el Volcán reconstruye lo que ya pasó con los veredictos)
+  mgCur.phase = 'play';
+  const def = MINIGAMES.find(g => g.id === mg.id);
+  $('mgSim').classList.add('hidden');
+  if (def.mode === 'live') hostRunLive(def);
+  else { $('minigame').classList.remove('hidden'); hostWatchParallel(def); }
+}
+
+/* ---------- panel de jugadores (host) y retomar lugar (alumno) ---------- */
+$('seatBtn').onclick = () => {
+  $('seatBtn').textContent = `👥 ${ROOM}`; $('seatPanel').classList.remove('hidden'); renderSeatPanel(); };
+$('seatClose').onclick = () => $('seatPanel').classList.add('hidden');
+$('optBtn').onclick = () => { $('optLow').textContent = LOW_POWER ? '✨ Volver a la calidad normal' : '🐢 Prender modo ligero'; $('optPanel').classList.remove('hidden'); };
+$('optLow').onclick = () => { window.__p3dReload = true; setLowPower(!LOW_POWER); };
+$('optClose').onclick = () => $('optPanel').classList.add('hidden');
+$('reclaim').onclick = () => { reclaimSeat(ROOM, MY_SLOT); $('botted').classList.add('hidden'); toast('¡De vuelta! Juegas desde el siguiente turno', 2500); };
+
+/* ---------- que un toque accidental no saque a nadie del juego ---------- */
+let guarded = false;
+function guardLeave() {
+  if (guarded) return; guarded = true;
+  history.pushState({ p3d: 1 }, '');
+  addEventListener('popstate', () => { history.pushState({ p3d: 1 }, ''); toast('Para salir, cierra la pestaña. Tu lugar se guarda.', 2600); });
+  addEventListener('beforeunload', e => { if (state !== 'end' && !window.__p3dReload) { e.preventDefault(); e.returnValue = ''; } });
+}
+
+function loadScript(src) { return new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = rej; document.head.appendChild(s); }); }
+async function loadBank(meta) {
+  if (!meta?.quizId) return;
+  BANK_EXPECTED = true;
+  // ya no es indispensable (las preguntas llegan por la sala): es respaldo para salas viejas
+  for (let i = 0; i < 2 && !PARTY; i++) {
+    try { PARTY = await loadParty(meta.quizId, meta.uid || 'teacher_builder_001'); } catch (e) { console.warn('Sin banco (intento ' + (i + 1) + ')', e); }
+  }
+}
+async function playerRoom() {
+  // ¿ya estaba en una sala? (recargó, cerró Chrome o se le trabó): entra directo a su lugar
+  const sess = loadSession();
+  if (sess?.role === 'player' && sess.code) {
+    try {
+      const r = await rejoinRoom(sess.code);
+      if (r) {
+        ROOM = sess.code; MY_SLOT = r.seat; saveSession({ code: ROOM, role: 'player' });
+        $('waitRoom').classList.remove('hidden'); $('waitCode').textContent = '🔄 Reconectando a tu sala…';
+        await loadBank(r.meta); enterWaiting(); return;
+      }
+    } catch (e) { console.warn('No se pudo volver a la sala', e); }
+    clearSession();
+  }
+  await loadScript('https://unpkg.com/react@18.3.1/umd/react.production.min.js');
+  await loadScript('https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js');
+  const JoinScreen = window.PERIPLO_JOIN.createJoinScreen(window.React);
+  const root = window.ReactDOM.createRoot($('joinRoot'));
+  let busy = false, error = '';
+  const render = () => root.render(window.React.createElement(JoinScreen, {
+    emoji: '🎲', title: 'Periplo Party 3D', subtitle: 'Tablero y minijuegos 3D', accent: 'green',
+    rules: [],
+    busy, error, onJoin,
+  }));
+  async function onJoin({ name, emoji, code }) {
+    TOUR.unlock();   // el toque de "Entrar" deja sonar la voz del recorrido en el cel del alumno
+    busy = true; error = ''; render();
+    try {
+      const { seat, meta } = await joinRoom(code, { name, e: emoji });
+      ROOM = code; MY_SLOT = seat;
+      saveSession({ code: ROOM, role: 'player' });
+      await loadBank(meta);
+      root.unmount();
+      enterWaiting();
+    } catch (e) { busy = false; error = e.message || 'No se pudo entrar'; render(); }
+  }
+  render();
+}
+function enterWaiting() {
+  $('waitRoom').classList.remove('hidden'); $('waitCode').textContent = `Sala ${ROOM}`;
+  listen(ROOM, 'seats', v => {
+    SEATS = seatsArr(v); renderSeats($('waitSeats'), SEATS);
+    // nombres y avatares nuevos (alguien entró en un lugar abierto); quién es bot lo dice la foto del host
+    if (viewerStarted) { const bots = PLAYERS.map(p => p.bot); applySeats(SEATS); PLAYERS.forEach((p, i) => { p.bot = bots[i]; }); renderPlayers(); }
+    // el profe pasó mi lugar a bot: puedo retomarlo
+    $('botted').classList.toggle('hidden', !(SEATS[MY_SLOT] && SEATS[MY_SLOT].kind === 'bot' && SEATS[MY_SLOT].cid === CID));
+  });
+  let started = false;
+  listen(ROOM, 'meta/status', st => {
+    if (st === 'playing' && !started) { started = true; startViewer(); }
+    if (st === 'ended') { clearSession(); }
+  });
+  // si el profe se desconecta, se avisa (y se quita solo cuando vuelve)
+  listen(ROOM, 'meta/hostOnline', on => { $('hostOff').classList.toggle('hidden', on !== false); });
+}
+let viewerStarted = false;
+async function startViewer() {
+  viewerStarted = true;
+  SEATS = seatsArr(await read(ROOM, 'seats'));
+  applySeats(SEATS);
+  $('waitRoom').classList.add('hidden');
+  $('top').classList.remove('hidden'); $('bottom').classList.remove('hidden');
+  guardLeave();
+  listen(ROOM, 'board', applySnapshot);
+  listen(ROOM, 'mg', viewerMinigame);
+}
+if (IS_HOST) hostRoom();
+else if (IS_PLAYER) playerRoom();
+
+
+/* =====================================================================
+   MINIMAPA 2D — el mismo grafo visto desde arriba
+   ===================================================================== */
+const mctx = mini.getContext('2d');
+const NX = Object.values(N).map(n => n.x), NZ = Object.values(N).map(n => n.z);
+const BB = { x0: Math.min(...NX) - 2.5, x1: Math.max(...NX) + 2.5, z0: Math.min(...NZ) - 2.5, z1: Math.max(...NZ) + 2.5 };
+const MINI_C = { start: '#52b788', blue: '#4d96ff', red: '#ff6b6b', purple: '#9b5de5', star: '#f4a261', alux: '#9a8c98', charro: '#343a40', llorona: '#9d4edd', chupacabras: '#9b2226', shop: '#2a9d8f' };
+function drawMini() {
+  const w = mini.width, h = mini.height;
+  const s = Math.min(w / (BB.x1 - BB.x0), h / (BB.z1 - BB.z0));
+  const ox = (w - (BB.x1 - BB.x0) * s) / 2, oy = (h - (BB.z1 - BB.z0) * s) / 2;
+  const P = (x, z) => [ox + (x - BB.x0) * s, oy + (z - BB.z0) * s];
+  mctx.fillStyle = '#74c69d'; mctx.fillRect(0, 0, w, h);
+  { const [cx, cy] = P(0, -1); const g = mctx.createRadialGradient(cx, cy, 0, cx, cy, 6 * s); g.addColorStop(0, '#40916c'); g.addColorStop(1, 'rgba(64,145,108,0)'); mctx.fillStyle = g; mctx.fillRect(0, 0, w, h); }
+  mctx.lineCap = 'round';
+  for (const n of Object.values(N)) for (const m of n.next) {
+    const [x1, y1] = P(n.x, n.z), [x2, y2] = P(N[m].x, N[m].z), tn = isTunnelHop(n.id, m);
+    mctx.setLineDash(tn ? [4, 6] : []); mctx.strokeStyle = tn ? '#5c4033' : '#e9c46a'; mctx.lineWidth = Math.max(3, s * 0.6);
+    mctx.beginPath(); mctx.moveTo(x1, y1); mctx.lineTo(x2, y2); mctx.stroke();
+  }
+  mctx.setLineDash([]);
+  const r = Math.max(4, s * 0.75);
+  for (const n of Object.values(N)) { const [x, y] = P(n.x, n.z); mctx.beginPath(); mctx.arc(x, y, r, 0, Math.PI * 2); mctx.fillStyle = MINI_C[n.type]; mctx.fill(); mctx.lineWidth = 1.5; mctx.strokeStyle = '#1f2937'; mctx.stroke(); }
+  mctx.textAlign = 'center'; mctx.textBaseline = 'middle';
+  if (mini.classList.contains('big')) {
+    mctx.font = `700 ${Math.max(11, s * 1.0)}px Fredoka, sans-serif`; mctx.fillStyle = '#1f2937';
+    for (const j of Object.values(BOARD.junctions)) { const [x, y] = P(j.pos[0], j.pos[2]); mctx.fillText(j.name, x, y - r * 2.2); }
+  }
+  for (const id of Object.keys(characterAt)) { const [x, y] = P(N[id].x, N[id].z); mctx.font = `${Math.max(13, r * 2.2)}px serif`; mctx.fillText(CHARACTERS[N[id].type].e, x + r * 1.8, y - r * 1.2); }
+  for (const id of activeStars) { const [x, y] = P(N[id].x, N[id].z); mctx.font = `${Math.max(20, r * 3.4)}px serif`; mctx.fillText('⭐', x, y); }
+  PLAYERS.forEach((p, i) => {
+    const wp = p.mesh.position, [x, y] = P(wp.x, wp.z);
+    if (i === turn && state !== 'intro') {
+      const hd = Math.atan2(p.heading.z, p.heading.x);
+      mctx.beginPath(); mctx.moveTo(x, y); mctx.arc(x, y, r * 6, hd - 0.55, hd + 0.55); mctx.closePath();
+      mctx.fillStyle = 'rgba(255,255,255,.3)'; mctx.fill();
+    }
+    mctx.beginPath(); mctx.arc(x, y, Math.max(6, r * 1.1), 0, Math.PI * 2);
+    mctx.fillStyle = '#' + p.color.toString(16).padStart(6, '0'); mctx.fill();
+    mctx.lineWidth = i === turn ? 3.5 : 1.5; mctx.strokeStyle = i === turn ? '#ffd166' : '#1f2937'; mctx.stroke();
+    mctx.font = `${Math.max(11, r * 1.4)}px serif`; mctx.fillText(p.e, x, y + 1);
+  });
+}
+
+/* =====================================================================
+   LOOP
+   ===================================================================== */
+function setFade(p, target, dt) {
+  p.fade = p.fade ?? 1;
+  p.fade += (target - p.fade) * Math.min(1, dt * 8);
+  const see = p.fade > 0.97;
+  p.mesh.traverse(o => {
+    if (o.material === OUTLINE) { o.visible = see; return; }
+    if (!o.material) return;
+    if (o.isSprite) { o.material.opacity = see ? 1 : p.fade; return; }
+    o.material.transparent = !see; o.material.opacity = see ? 1 : p.fade; o.material.depthWrite = see;
+  });
+}
+const clock = new THREE.Clock();
+const TOUR = createTour({
+  THREE, scene, mesh, at, hill, N, characterAt, tilePos: id => tilePos(id).clone(),
+  starPos: () => activeStars[0] ? tilePos(activeStars[0]).clone() : null,
+  hablado: () => HABLADO,
+  onStep: i => { tourStep = i; pushBoard(); },
+});
+if (MODE === 'local' && URLQ.get('tour') === 'solo') {
+  $('welcome').querySelector('h1').textContent = 'El recorrido de Don Hipólito';
+  $('welcome').querySelector('.rows').innerHTML = '<div><span>🔊</span>Sube el volumen: Don Hipólito te explica el juego.</div>';
+  $('startBtn').textContent = '▶ Ver el recorrido';
+}
+let time = 0;
+const camPos = new THREE.Vector3(0, 30, 26), camLook = new THREE.Vector3(0, 0, 0);
+camera.position.copy(camPos);
+const tv = new THREE.Vector3(), tl = new THREE.Vector3();
+
+let frameAcc = 0;
+function tick() {
+  requestAnimationFrame(tick);
+  frameAcc += clock.getDelta();
+  if (mgRunning) { frameAcc = 0; return; }   // el minijuego dibuja por su cuenta
+  if (LOW_POWER && frameAcc < 1 / 31) return; // en el cel basta con ~30 cuadros: se calienta menos
+  const dt = Math.min(frameAcc, 0.05); frameAcc = 0;
+  time += dt;
+  if (IS_PLAYER) viewerTick();
+
+  for (const p of PLAYERS) {
+    if (p.hop) {
+      const h = p.hop; h.t += dt / h.dur;
+      const k = Math.min(1, h.t);
+      if (h.tunnel) {
+        // se mete a la cueva, viaja por debajo del cerro y sale del otro lado
+        if (k < 0.3) { p.mesh.position.copy(h.from); p.mesh.position.y -= k / 0.3 * 1.4; }
+        else if (k < 0.7) { p.mesh.position.lerpVectors(h.from, h.to, (k - 0.3) / 0.4); p.mesh.position.y = -2; }
+        else { p.mesh.position.copy(h.to); p.mesh.position.y -= (1 - (k - 0.7) / 0.3) * 1.4; }
+      } else {
+        p.mesh.position.lerpVectors(h.from, h.to, k); p.mesh.position.y += Math.sin(k * Math.PI) * 0.6;
+      }
+      p.mesh.rotation.y = Math.atan2(-p.heading.x, -p.heading.z);
+      if (k >= 1) { const res = h.res; p.hop = null; res(); }
+    } else if (state !== 'moving' || p !== cur()) {
+      p.mesh.position.lerp(standPos(p), Math.min(1, dt * 6));
+      if (p.face) { const want = Math.atan2(-p.face.x, -p.face.z); let dA = want - p.mesh.rotation.y; dA = Math.atan2(Math.sin(dA), Math.cos(dA)); p.mesh.rotation.y += dA * Math.min(1, dt * 10); }
+    }
+  }
+  for (const c of Object.values(characterAt)) {
+    let y = c.userData.base;
+    if (c.userData.float) y += 0.25 + Math.sin(time * 2) * 0.15;
+    if (c.userData.jump > 0) { c.userData.jump -= dt; y += Math.abs(Math.sin(c.userData.jump * 15)) * 0.5; }
+    c.position.y = y;
+  }
+  starMeshes.forEach((s, i) => {
+    const id = activeStars[i]; s.visible = !!id; if (!id) return;
+    const sp = tilePos(id); s.position.set(sp.x, sp.y + 1.4 + Math.sin(time * 2.5 + i) * 0.15, sp.z); s.rotation.y += dt * 1.8;
+  });
+
+  // cámara
+  TOUR.update(dt, time);
+  if (state === 'tour') {
+    tv.copy(TOUR.cam.pos); tl.copy(TOUR.cam.look);
+  } else if (state === 'intro' || state === 'minigame' || state === 'end') {
+    tv.set(Math.sin(time * 0.12) * 10, 30, 26 + Math.cos(time * 0.12) * 4); tl.set(0, 0, -1);
+  } else {
+    const p = cur(), pp = p.mesh.position, portrait = camera.aspect < 0.8;
+    const gy = Math.max(pp.y, tilePos(p.at).y);
+    // detrás del monito, viendo hacia donde voltea: en un cruce, el camino escogido.
+    // camYaw = lo que el alumno giró arrastrando (ancla = su monito)
+    const choosing = state === 'choice' && choice;
+    const base = choosing ? choice.items[choice.sel].v : p.heading;
+    const ang = Math.atan2(base.x, base.z) + camYaw;
+    const d = new THREE.Vector3(Math.sin(ang), 0, Math.cos(ang));
+    if (choosing) {
+      // se aleja y sube lo necesario para que quepan el monito y la casilla verde
+      const L = tilePos(choice.items[choice.sel].land.id), far = Math.hypot(L.x - pp.x, L.z - pp.z);
+      const back = 5 + far * 0.45, up = 5 + far * 0.6;
+      tv.set(pp.x - d.x * back, gy + up, pp.z - d.z * back);
+      if (camYaw === 0) tl.set((pp.x + L.x) / 2, (gy + L.y) / 2, (pp.z + L.z) / 2);
+      else tl.set(pp.x + d.x * 4, gy, pp.z + d.z * 4);
+    } else {
+      const back = portrait ? 5.2 : 4.6, up = portrait ? 4.6 : 3.6;
+      tv.set(pp.x - d.x * back, gy + up, pp.z - d.z * back);
+      tl.set(pp.x + d.x * 3, gy + 0.4, pp.z + d.z * 3);
+    }
+    if (focusOn) { const f = focusOn.position; tl.lerp(new THREE.Vector3(f.x, f.y + 0.8, f.z), 0.6); }
+  }
+  camPos.lerp(tv, Math.min(1, dt * 3)); camLook.lerp(tl, Math.min(1, dt * 3.5));
+  camera.position.copy(camPos); camera.lookAt(camLook);
+  sun.position.set(camLook.x - 8, 24, camLook.z + 10); sun.target.position.copy(camLook);
+
+  forkArrows.forEach((m, i) => { m.position.y = tilePos(cur().at).y + 0.45 + Math.abs(Math.sin(time * 4 + i)) * 0.15; });
+  previewObjs.forEach(o => {
+    if (o.userData.kind === 'ring') o.material.opacity = o.userData.base * (0.45 + 0.5 * Math.abs(Math.sin(time * 3 - o.userData.pulse * 0.6)));
+    if (o.userData.kind === 'label') { const k = Math.max(1, camera.position.distanceTo(o.position) / 9); o.scale.set(3.2 * k, 1.8 * k, 1); }
+    if (o.userData.pin) { o.position.y = o.userData.y + Math.abs(Math.sin(time * 4)) * 0.35; o.rotation.y += dt * 2; }
+  });
+  // los demás jugadores se vuelven fantasmas si tapan al del turno
+  if (state === 'moving' || state === 'choice' || state === 'dice' || state === 'rolling') {
+    const head = cur().mesh.position.clone(); head.y += 0.6;
+    const seg = head.clone().sub(camera.position), L = seg.length(); seg.divideScalar(L);
+    for (const o of PLAYERS) {
+      if (o === cur()) continue;
+      const v = o.mesh.position.clone(); v.y += 0.6; v.sub(camera.position);
+      const tp = v.dot(seg);
+      const block = tp > 0 && tp < L + 0.3 && v.addScaledVector(seg, -tp).length() < 0.95;
+      setFade(o, block || o.at === cur().at ? 0.22 : 1, dt);
+    }
+  } else PLAYERS.forEach(o => setFade(o, 1, dt));
+
+  drawMini();
+  renderer.render(scene, camera);
+}
+tick();
+</script>
+</body>
+</html>

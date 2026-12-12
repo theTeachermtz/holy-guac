@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>El Puente</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@700;800&display=swap" rel="stylesheet">
+<style>
+  /* Tokens del encabezado: los mismos de fortress / spell-the-phrase / memoria (tema del portal) */
+  :root { --ink: #2b2118;
+          --nav-bg: rgba(255,255,255,0.92); --nav-edge: rgba(50,40,30,0.07); --h-ink: #33303B; --h-ink2: #8A8295;
+          --h-card: #FFFFFF; --h-card-edge: #EAD9BE; --p-f: #8B6CF0; --p-e: #6747D2; }
+  :root[data-theme="dark"] { --nav-bg: rgba(36,30,68,0.94); --nav-edge: rgba(255,255,255,0.08); --h-ink: #FBF7FF; --h-ink2: #A79FC9;
+          --h-card: #2A2350; --h-card-edge: #15102E; --p-f: #A98BFF; --p-e: #7553E0; }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #90e0ef; touch-action: none;
+               font-family: 'Fredoka', system-ui, sans-serif; color: var(--ink); user-select: none; -webkit-user-select: none; }
+  canvas#scene { position: fixed; inset: 0; display: block; touch-action: none; }
+
+  /* ── Encabezado estándar de renderer: [P] Nombre / subtítulo · marcador · ⏸ ── */
+  header { position: fixed; top: 0; left: 0; right: 0; z-index: 40; display: flex; align-items: center; gap: 8px;
+           padding: max(12px, calc(env(safe-area-inset-top, 0px) + 20px)) 12px 10px 12px;
+           background: var(--nav-bg); border-bottom: 1px solid var(--nav-edge); backdrop-filter: blur(8px); }
+  .g-tile { transition: transform .08s ease, box-shadow .08s ease; box-shadow: 0 3px 0 var(--c2); }
+  .g-tile:active { transform: translateY(3px); box-shadow: 0 0 0 var(--c2); }
+  .pbadge { --c2: var(--p-e); width: 44px; height: 44px; flex-shrink: 0; border-radius: 14px; border: none;
+            background: linear-gradient(150deg, var(--p-f), var(--p-e)); cursor: pointer; display: flex; align-items: center;
+            justify-content: center; color: #fff; font-family: Fredoka, sans-serif; font-weight: 700; font-size: 19px; }
+  div.pbadge { cursor: default; }
+  .h-title { flex: 1; min-width: 0; }
+  .h-title p:first-child { font-family: Fredoka, sans-serif; font-weight: 700; font-size: 17px; color: var(--h-ink); line-height: 1.1;
+                           white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .h-title p:last-child { font-family: Nunito, sans-serif; font-weight: 700; font-size: 12px; color: var(--h-ink2); margin-top: 2px;
+                          white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .h-score { flex-shrink: 0; height: 44px; display: flex; align-items: center; gap: 6px; padding: 0 12px; border-radius: 14px;
+             background: var(--h-card); box-shadow: 0 3px 0 var(--h-card-edge); font-family: Fredoka, sans-serif; font-weight: 700; font-size: 17px; color: var(--h-ink); }
+  .roundbtn { --c2: var(--h-card-edge); width: 44px; height: 44px; border-radius: 14px; flex-shrink: 0; background: var(--h-card);
+              border: none; color: var(--h-ink2); cursor: pointer; display: flex; align-items: center; justify-content: center; }
+
+  .overlay { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; padding: 16px;
+             background: rgba(43,45,66,.5); backdrop-filter: blur(3px); }
+  .overlay.hidden { display: none; }
+  .panel { width: 100%; max-width: 390px; max-height: calc(100dvh - 32px); overflow-y: auto; background: #fff; border: 4px solid var(--ink);
+           border-radius: 28px; box-shadow: 0 8px 0 var(--ink); padding: 22px 20px 20px; text-align: center; }
+  .panel .big { font-size: 54px; line-height: 1; }
+  .panel h1 { font-size: 26px; margin: 8px 0 12px; line-height: 1.1; }
+  .lead { background: #e9f5ff; border: 2px solid #0096c7; border-radius: 14px; padding: 9px 12px; font-size: 16px; font-weight: 600; margin-bottom: 12px; }
+  .lead:empty { display: none; }
+  .rows { display: flex; flex-direction: column; gap: 8px; text-align: left; margin-bottom: 18px; }
+  .rows div { background: #f1f4ff; border-radius: 14px; padding: 10px 12px; font-weight: 500; font-size: 16px; display: flex; gap: 10px; align-items: center; }
+  .rows span { font-size: 24px; }
+  .rows p { margin: 0; }
+  .btn { width: 100%; border: 4px solid var(--ink); border-radius: 18px; background: #ff4d6d; color: #fff;
+         font-family: inherit; font-weight: 700; font-size: 20px; padding: 14px; box-shadow: 0 6px 0 var(--ink); cursor: pointer; }
+  .btn:active { transform: translateY(4px); box-shadow: 0 2px 0 var(--ink); }
+  .btn.white { background: #fff; color: var(--ink); margin-top: 12px; }
+  #rScore { font-size: 22px; font-weight: 700; margin-bottom: 6px; }
+  .dots { display: flex; justify-content: center; gap: 8px; margin: 8px 0 16px; font-size: 26px; }
+  #endMsg { font-size: 18px; font-weight: 700; margin-bottom: 4px; }
+  #endRounds { font-size: 15px; font-weight: 500; opacity: .85; margin-bottom: 8px; }
+  #endStars { font-size: 15px; font-weight: 600; margin: 6px 0 4px; }
+  #endStars:empty { display: none; }
+  #endStars span { display: block; font-size: 30px; letter-spacing: 4px; margin-bottom: 2px; }
+  #endStars i { font-style: normal; filter: grayscale(1); opacity: .3; }
+  .table-title { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; opacity: .6; margin: 12px 0 6px; }
+  #ranks { display: flex; flex-direction: column; gap: 4px; margin: 4px 0 8px; font-size: 16px; font-weight: 600; }
+  #ranks div { display: flex; justify-content: space-between; background: #fff1e6; border-radius: 12px; padding: 5px 10px; }
+  #ranks div.me { outline: 3px solid #ffd166; }
+  #vocab { display: grid; grid-template-columns: 1fr; gap: 6px; margin-bottom: 14px; }
+  #vocab button.miss { border-color: #e76f51; background: #ffe3dc; }
+  #vocab button { font-family: inherit; border: 2px solid var(--ink); border-radius: 12px; background: #fff1e6; color: var(--ink);
+                  padding: 6px 8px; cursor: pointer; text-align: left; line-height: 1.15; font-size: 16px; font-weight: 700; }
+  #vocab small { display: block; font-size: 13px; font-weight: 500; opacity: .7; }
+  #studentExit { font-size: 13px; font-weight: 700; opacity: .6; margin-top: 12px; }
+</style>
+<script>
+  // Abierto desde el libro (?from=book): todas las salidas regresan al libro, conservando demo y maqueta.
+  // Va en un <script> plano porque periplo-gamebar.js lo lee antes de que corra el módulo del juego.
+  (function () {
+    var q = new URLSearchParams(location.search);
+    if (q.get('from') !== 'book') return;
+    var back = new URLSearchParams();
+    ['demo', 'mock'].forEach(function (k) { if (q.get(k) === '1') back.set(k, '1'); });
+    window.PERIPLO_HOME_URL = 'student_book.html' + (back.toString() ? '?' + back.toString() : '');
+  })();
+</script>
+<!-- Pinta el <html> antes del primer cuadro: sin esto la safe area sale en blanco en iOS -->
+<script id="paint-chrome-boot">(function(){try{
+  var d = localStorage.getItem('periplo-portal-theme') === 'dark';
+  document.documentElement.setAttribute('data-theme', d ? 'dark' : 'light');
+  document.documentElement.style.background = d ? '#120F26' : '#F6DEB4';
+}catch(e){}})();</script>
+</head>
+<body>
+<canvas id="scene"></canvas>
+
+<header id="hdr">
+  <div id="pbadgeSlot"></div>
+  <div class="h-title">
+    <p>El Puente</p>
+    <p id="subtitle">Cruza el río armando la frase</p>
+  </div>
+  <div class="h-score" id="score" aria-label="Frases">🌉 0</div>
+  <button class="roundbtn g-tile" id="pauseBtn" aria-label="Pausa">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5v14M16 5v14"/></svg>
+  </button>
+</header>
+
+<div class="overlay" id="welcome">
+  <div class="panel">
+    <div class="big">🌉</div>
+    <h1>Instrucciones de la dinámica</h1>
+    <div class="rows" id="wRows"></div>
+    <button class="btn" id="startBtn" disabled>Cargando…</button>
+  </div>
+</div>
+
+<div class="overlay hidden" id="end">
+  <div class="panel">
+    <div class="big" id="endIcon">🏆</div>
+    <h1 id="endTitle">¡Reto superado!</h1>
+    <p id="endMsg"></p>
+    <div id="ranks"></div>
+    <p id="endStars"></p>
+    <p class="table-title" id="vocabT">Las de hoy · toca para oír</p>
+    <div id="vocab"></div>
+    <button class="btn" id="againBtn">Jugar de nuevo</button>
+    <button class="btn white" id="bookBtn" hidden>🏠 Volver al portal</button>
+    <p id="studentExit" hidden>Para salir, solo cierra esta pestaña de tu navegador.</p>
+  </div>
+</div>
+
+<script src="periplo-config.js"></script>
+<script src="periplo-audio.js"></script>
+<script src="periplo-combustible-store.js"></script>
+<script src="periplo-book-progress.js"></script>
+<script type="importmap">
+{ "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js" } }
+</script>
+<script type="module">
+// ═══════════════════════════════════════════════════════════════════════
+// El Puente — el minijuego 3D de Party (party3d/puente.js) como casilla del libro.
+// Ficha: motores/puente.md. 1 contra 1 con 🐼 Marco; lee el banco de Holy Cow.
+//   Arriba la frase en español; cruzas el río pisando sus palabras en inglés, en orden.
+//   Cada piedra trae 2 trampas: su contraria (can ↔ can't, will ↔ won't…), una palabra que va
+//   más adelante en la frase, o una del mismo banco. Nunca otro sujeto (el español no siempre dice quién).
+//   Sin prisa: la frase se acaba cuando TÚ cruzas. Terminar las frases = RETO.
+//   ?id=<banco>   HOLYCOW { phrases: [{ es, en: [canónica, ...otros órdenes] }], play? }
+//   sin ?id       ejemplo para probar · ?bot=easy|normal|hard
+// ═══════════════════════════════════════════════════════════════════════
+import { createRenderer, shuffle } from './party3d/engine.js';
+import { start } from './party3d/puente.js';
+import { createSfx } from './party3d/sfx.js';
+
+const Q = new URLSearchParams(location.search);
+const STUDENT = Q.get('student') === 'true';
+const QUIZ_ID = Q.get('id');
+const QUIZ_UID = Q.get('uid') || 'teacher_builder_001';
+const PLAY = 8;               // frases por partida (al azar del banco, en su orden de corta a larga; `play` del banco puede bajarlo)
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+// Ejemplo para sentir el juego sin banco (no es de ninguna semana).
+const SAMPLE = [
+  { es: '¿Puedes nadar?', en: ['Can you swim?'] },
+  { es: 'No puedo ir mañana', en: ["I can't go tomorrow", "Tomorrow I can't go"] },
+  { es: 'Traeremos botanas', en: ['We will bring snacks'] },
+  { es: 'Mi esposa no puede ir al gym', en: ["My wife can't go to the gym"] },
+  { es: 'Iremos a la escuela el lunes', en: ['We will go to school on Monday', 'On Monday we will go to school'] },
+];
+
+/* ---------- Banco ---------- */
+let PLAY_CAP = 0;
+async function loadPhrases() {
+  if (!QUIZ_ID) return SAMPLE;
+  try {
+    const FB = 'https://www.gstatic.com/firebasejs/10.7.1/';
+    const [appMod, fs] = await Promise.all([import(FB + 'firebase-app.js'), import(FB + 'firebase-firestore.js')]);
+    const app = appMod.getApps().length ? appMod.getApp() : appMod.initializeApp(window.PERIPLO_FIREBASE_CONFIG);
+    const snap = await fs.getDoc(fs.doc(fs.getFirestore(app), `artifacts/periplo-app-v1/users/${QUIZ_UID}/quizzes`, QUIZ_ID));
+    const d = (snap.exists() && snap.data()) || {};
+    const list = (d.phrases || d.content?.phrases || []).map(p => ({ es: p.es, en: [].concat(p.en || []).filter(Boolean) })).filter(p => p.es && p.en.length);
+    if (+(d.play || d.content?.play)) PLAY_CAP = +(d.play || d.content?.play);
+    if (list.length >= 3) return list;
+    console.warn('puente: el banco no trae suficientes frases; uso el ejemplo');
+  } catch (e) { console.warn('puente: no pude leer el banco; uso el ejemplo', e); }
+  return SAMPLE;
+}
+
+/* ---------- Piedras y trampas ---------- */
+const FINAL = /[.?!]+$/;
+const toks = s => String(s).trim().replace(FINAL, '').split(/\s+/).filter(Boolean);
+const low = w => w.toLowerCase().replace(/[’‘]/g, "'");
+// Sujetos y posesivos: nunca de trampa (el español no siempre dice quién: "Puede manejar" = he / she / you).
+const PRON = new Set(['i', 'you', 'he', 'she', 'it', 'we', 'they', 'me', 'him', 'her', 'us', 'them', 'my', 'your', 'his', 'our', 'their', 'its']);
+// La contraria de cada auxiliar: la trampa que más enseña.
+const PAIRS = { can: ["can't", 'will'], "can't": ['can', "won't"], will: ["won't", 'can'], "won't": ['will', "can't"],
+  do: ['does', "don't"], does: ['do', "doesn't"], "don't": ['do', "doesn't"], "doesn't": ['does', "don't"],
+  is: ['are', "isn't"], are: ['is', "aren't"], am: ['is', 'are'], "isn't": ['is', "aren't"], "aren't": ['are', "isn't"] };
+
+let PHRASES = [], CAPS = new Set(), POOL = [];
+// Cómo se ve una palabra en su piedra: en minúscula, salvo I y los nombres propios (los que van con
+// mayúscula a media frase en algún lugar del banco: Monday, French…). Si no, la mayúscula delata la primera.
+const face = w => (w === 'I' || /^I'/.test(w) || CAPS.has(w)) ? w : low(w);
+function prepBank(list) {
+  CAPS = new Set();
+  list.forEach(p => p.en.forEach(s => toks(s).forEach((w, i) => { if (i > 0 && /^[A-Z]/.test(w) && w !== 'I' && !/^I'/.test(w)) CAPS.add(w); })));
+  POOL = [...new Set(list.flatMap(p => toks(p.en[0]).map(face)))].filter(w => !PRON.has(low(w)) && !PAIRS[low(w)]);
+}
+function toItem(p) {
+  const words = toks(p.en[0]).map(face);
+  const alts = p.en.slice(1).map(s => toks(s).map(face));
+  const traps = words.map((w, k) => {
+    // lo que también vale aquí por otro orden correcto (On Monday we…) no puede ser trampa
+    const ok = new Set([low(w), ...alts.filter(a => a.slice(0, k).every((x, i) => low(x) === low(words[i]))).map(a => low(a[k] || ''))]);
+    const fine = x => x && !ok.has(low(x));
+    const pair = shuffle((PAIRS[low(w)] || []).filter(fine)).slice(0, 1);
+    const later = shuffle([...new Set(words.slice(k + 1))].filter(x => fine(x) && !pair.includes(x)));
+    const bank = shuffle(POOL.filter(x => fine(x) && !words.includes(x)));
+    return [...new Set([...pair, ...later, ...bank])].slice(0, 2);
+  });
+  return { cue: p.es, answer: words.join(' '), say: p.en[0], words, traps, es: p.es };
+}
+
+/* ---------- Efectos: party3d/sfx.js (los mismos que en Party; el abucheo es de ElevenLabs) ---------- */
+// Canal de AMBIENTE de periplo-sound.js (el interruptor de la hoja de Pausa); la voz va aparte.
+const sfx = createSfx({ muted: () => !!(window.PERIPLO_SOUND && window.PERIPLO_SOUND.isMuted()) });
+
+/* ---------- Encabezado, tema y pausa ---------- */
+(function badge() {
+  const el = document.createElement(STUDENT ? 'div' : 'button');
+  el.className = 'pbadge' + (STUDENT ? '' : ' g-tile'); el.textContent = 'P';
+  if (!STUDENT) { el.setAttribute('aria-label', 'Volver al portal'); el.onclick = () => { location.href = window.PERIPLO_HOME_URL || 'hub.html'; }; }
+  $('pbadgeSlot').replaceWith(el);
+})();
+addEventListener('periplo:theme', e => {
+  const dark = e.detail === 'dark';
+  document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+  document.documentElement.style.background = dark ? '#120F26' : '#F6DEB4';
+});
+$('pauseBtn').onclick = () => window.PeriploGamebar && window.PeriploGamebar.open();
+const AUD = window.PERIPLO_AUDIO;
+addEventListener('periplo:pause', () => { try { AUD && AUD.stop(); } catch (e) {} });
+const say = w => { try { AUD && AUD.speak(w, 'en-US'); } catch (e) {} };
+const BP = window.PERIPLO_BOOK_PROGRESS;
+const FROM_BOOK = !!(BP && BP.ACTIVE);
+const homeUrl = () => window.PERIPLO_HOME_URL || (FROM_BOOK ? 'student_book.html' : 'hub.html');
+
+PHRASES = await loadPhrases();
+prepBank(PHRASES);
+const COUNT = Math.min(PLAY_CAP ? Math.min(PLAY_CAP, PLAY) : PLAY, PHRASES.length);
+try { AUD && AUD.preload && AUD.preload(PHRASES.map(p => p.en[0])); } catch (e) {}
+
+const BOT_LVL = ['easy', 'normal', 'hard'].includes(Q.get('bot')) ? Q.get('bot') : 'normal';
+const K = start({ renderer: createRenderer($('scene')), bare: true, bots: 1, level: BOT_LVL, say, sfx, topPad: $('hdr').offsetHeight,
+  onScore: (n, total) => { $('score').textContent = `🌉 ${n}/${total}`; } });
+
+/* ---------- Pantallas ---------- */
+const rowsHtml = rows => rows.map(([e, t]) => `<div><span>${e}</span><p>${t}</p></div>`).join('');
+$('wRows').innerHTML = rowsHtml([
+  ['📖', 'Arriba sale una frase en español. Cruza el río armándola en <b>inglés</b>, piedra por piedra.'],
+  ['👆', 'Toca la piedra con la palabra que sigue y tu monito salta. ¡Ojo con las trampas!'],
+  ['💦', 'Si pisas la equivocada te caes al agua y regresas a tu última piedra. No hay prisa.'],
+  ['🐼', `Juegas contra Marco, cada quien en su río: abajo ves cómo va. Cruza las ${COUNT} frases y superas el reto.`],
+]);
+$('startBtn').textContent = 'Entendido, ¡a jugar!';
+$('startBtn').disabled = false;
+
+// Estrellas (propuesta, ficha § Estrellas): por cuántas veces caíste al agua en toda la partida.
+const starsOf = r => r.falls <= 2 ? 3 : r.falls <= 5 ? 2 : 1;
+const starsLine = (st, why) => `<span>${'⭐'.repeat(st)}${'<i>⭐</i>'.repeat(3 - st)}</span>${why}`;
+const starsWhy = (st, f) => st === 3 ? (f ? `Solo ${f === 1 ? 'una caída' : f + ' caídas'} al agua. ¡Bien!` : '¡Ni una al agua!') : `Caíste ${f} veces. Para ${'⭐'.repeat(st + 1)}, cae ${st === 2 ? '2 o menos' : '5 o menos'}.`;
+
+let lastItems = [];
+async function play() {
+  ['welcome', 'end'].forEach(id => $(id).classList.add('hidden'));
+  // al azar del banco, pero en su orden (de corta a larga, como Holy Cow)
+  const pick = shuffle([...PHRASES.keys()]).slice(0, COUNT).sort((a, b) => a - b);
+  lastItems = pick.map(i => toItem(PHRASES[i]));
+  $('score').textContent = `🌉 0/${lastItems.length}`;
+  const r = await K.playRound(lastItems);
+  end(r);
+}
+function end(r) {
+  const st = starsOf(r);
+  if (FROM_BOOK && BP) BP.markReto('puente', st);
+  $('score').textContent = `🌉 ${r.total}/${r.total}`;
+  $('endIcon').textContent = r.rank === 0 ? '🥇' : '🏆';
+  $('endTitle').textContent = '¡Reto superado!';
+  $('endMsg').textContent = `Cruzaste las ${r.total} frases` + (r.rank === 0 ? ' · ¡le ganaste a Marco!' : '');
+  $('ranks').innerHTML = [...r.players].sort((a, b) => b.wins - a.wins)
+    .map((p, i) => `<div class="${p.human ? 'me' : ''}"><span>${['🥇', '🥈'][i] || ''} ${p.e} ${p.human ? 'Tú' : p.name}</span><span>🏁 ${p.wins}/${r.total}</span></div>`).join('');
+  $('endStars').innerHTML = starsLine(st, starsWhy(st, r.falls));
+  const miss = new Set(r.missed.map(it => it.say));
+  $('vocabT').textContent = miss.size ? 'Las de hoy · en las de ❗ caíste al agua · toca para oír' : '¡Ni una al agua! 🎉 · toca para oír';
+  $('vocab').innerHTML = lastItems.map(it => `<button class="${miss.has(it.say) ? 'miss' : ''}" data-w="${esc(it.say)}">${miss.has(it.say) ? '❗ ' : ''}${esc(it.say)}<small>${esc(it.es)}</small></button>`).join('');
+  $('bookBtn').hidden = STUDENT && !FROM_BOOK;   // solo el link suelto de alumno no tiene a dónde volver
+  $('studentExit').hidden = !STUDENT || FROM_BOOK;
+  $('end').classList.remove('hidden');
+}
+$('vocab').addEventListener('click', e => { const b = e.target.closest('button'); if (b) say(b.dataset.w); });
+$('bookBtn').onclick = () => { location.href = homeUrl(); };
+$('againBtn').onclick = () => { sfx.init(); play(); };
+$('startBtn').onclick = () => { sfx.init(); try { AUD && AUD.speak(' '); } catch (e) {} play(); };
+window.__puente = () => lastItems.map(it => ({ answer: it.answer, traps: it.traps }));
+</script>
+<script src="periplo-sound.js"></script>
+<script src="periplo-gamebar.js"></script>
+</body>
+</html>

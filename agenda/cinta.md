@@ -1,0 +1,29 @@
+# La cinta de Holy Guac
+
+> Lo que Israel dijo el 12-dic-2026. Lo que aún no está decidido va marcado **Por definir**: se define hablando con Israel, no se inventa.
+
+## Principios
+
+- **Progresiva, no circular.** A diferencia de Periplo, cada parada se apoya en las anteriores. Por eso el curso es **grupal**: el grupo avanza junto.
+- **La escalera de reconocer** es la misma que en inglés: lo entiendes escrito → lo entiendes al oído → lo armas → lo dices.
+- **El español gira en la sílaba**, no en la letra (el inglés le da peso a la letra porque sus vocales tienen muchos sonidos).
+
+## 0 · Combustible (solo en la app)
+
+Temas introductorios para jugar en el cel antes de la primera clase, parecido al Combustible de Periplo (Brayan). No pasa en clase.
+**Por definir:** los temas, el personaje (¿quién hace de Brayan?), cuántos capítulos y rondas.
+
+## 1 · Sonidos (arranque de la cinta)
+
+La sílaba: separar en sílabas, la **sílaba tónica**, la **tilde**, **agudas · graves · esdrújulas** (y sobresdrújulas), todo eso, subido por la escalera.
+**Por definir:** el orden fino, cuántas paradas, qué juego va en cada peldaño.
+
+## 2 · Componentes de la palabra
+
+Después de los sonidos, cómo se arma la palabra (raíz, terminación…), otra vez subido por la escalera.
+**Por definir:** qué entra.
+
+## 3 · La palabra en función
+
+Las conjugaciones: regulares -ar / -er / -ir, los que cambian, etc. **Aquí arrancó el curso de los sábados:** las paradas -ar y -er que ya existen en `es/` (ver `docs/juegos.md`) caen en este bloque.
+**Por definir:** el plan completo, que Israel tiene en un chat con Gemini y trae después.

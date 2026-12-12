@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Periplo — Yostin explica</title>
+    <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+    <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📖</text></svg>">
+    <script type="importmap">
+    {
+      "imports": {
+        "react": "./vendor/react.js",
+        "react/jsx-runtime": "./vendor/react.js",
+        "react-dom/client": "./vendor/react.js"
+      }
+    }
+    </script>
+    <script src="vendor/babel.min.js"></script>
+    <script src="vendor/confetti.browser.min.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="periplo.css">
+    <script src="periplo-sky.js"></script>
+    <script src="periplo-config.js"></script>
+    <script src="periplo-faces.js"></script>
+    <script src="periplo-minigames.js"></script>
+    <script src="periplo-yostin.js"></script>
+    <script src="periplo-yostin-a1.js"></script>
+    <script src="periplo-yostin-a2.js"></script>
+    <script src="periplo-yostin-viajero.js"></script>
+    <script src="periplo-combustible-store.js"></script>
+    <style>
+        *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+        body{font-family:Nunito,sans-serif;height:100dvh;overflow:hidden;}
+        #root{height:100dvh;display:flex;flex-direction:column;overflow:hidden;}
+    </style>
+    <script id="paint-chrome-boot">(function(){try{
+        var d = localStorage.getItem('periplo-portal-theme') === 'dark';
+        var S = window.PERIPLO_SKY, c = S && (d ? S.dark : S.light)[S.now()];
+        document.documentElement.style.background = c ? c.bg.match(/#[0-9a-fA-F]{6}/g).pop() : (d ? '#120F26' : '#F6DEB4');   // cielo de la hora
+    }catch(e){}})();</script>
+</head>
+<body>
+<div id="root"></div>
+<script>
+    (function () {
+        // De regreso al libro se conservan demo y maqueta.
+        var q = new URLSearchParams(location.search), back = new URLSearchParams();
+        ['demo', 'mock'].forEach(function (k) { if (q.get(k) === '1') back.set(k, '1'); });
+        if (q.get('mock') === '1' && /^\d+$/.test(q.get('week') || '')) back.set('week', q.get('week'));
+        window.PERIPLO_HOME_URL = 'student_book.html' + (back.toString() ? '?' + back.toString() : '');
+    })();
+</script>
+<script type="text/babel" data-type="module">
+    import React, { useState, useEffect, useRef, useMemo } from 'react';
+    import { createRoot } from 'react-dom/client';
+
+    // Motor de "Yostin explica": reproduce una lección de PERIPLO_YOSTIN.LESSONS.
+    // El contenido vive en periplo-yostin-*.js; aquí no hay texto de lecciones.
+    const DATA = window.PERIPLO_YOSTIN;
+    const STORE = window.PERIPLO_COMBUSTIBLE_STORE;
+    const params = new URLSearchParams(location.search);
+    const LESSON = DATA.LESSONS[params.get('id')];
+    // Suelta (?loose=1, desde el cuarto de Alumnos o una mini-cinta): sin libro ni login.
+    // El nombre llega en ?name= y al final se queda en "cierra esta pestaña".
+    const LOOSE = params.get('loose') === '1';
+    const STUDENT = params.get('student') === 'true';
+    const BOOK_URL = window.PERIPLO_HOME_URL;
+    const SPEAKERS = { yostin: 'Yostin', brayan: 'Brayan' };
+
+    const FRED = "Fredoka, 'Plus Jakarta Sans', sans-serif";
+    const NUN  = "Nunito, 'Plus Jakarta Sans', sans-serif";
+
+    const THEMES = {
+        light: {
+            dark: false,
+            bg: 'radial-gradient(120% 80% at 50% -10%, #FFF4DD 0%, #FCEAC9 55%, #F6DEB4 100%)',
+            ink: '#33303B', ink2: '#8A8295', faint: '#B6AEBC',
+            card: '#FFFFFF', cardSub: '#FBF4EA', line: 'rgba(50,40,30,0.08)',
+            cardShadow: '0 4px 0 #EAD9BE, 0 12px 22px rgba(150,110,50,0.12)',
+            flame: { f: '#FF6A3D', e: '#D8431A' }, green: { f: '#22B26A', e: '#178A4F' },
+            blue:  { f: '#3B9BF0', e: '#1F73C9' }, yellow:{ f: '#FFC22E', e: '#E29400' },
+            purple:{ f: '#8B6CF0', e: '#6747D2' }, pink:  { f: '#FF5C8A', e: '#DB335F' },
+            navBg: 'rgba(255,255,255,0.92)', navEdge: 'rgba(50,40,30,0.07)',
+        },
+        dark: {
+            dark: true,
+            bg: 'radial-gradient(120% 80% at 50% -10%, #2A2150 0%, #1B1638 50%, #120F26 100%)',
+            ink: '#FBF7FF', ink2: '#A79FC9', faint: '#6E668F',
+            card: '#2A2350', cardSub: '#221C44', line: 'rgba(255,255,255,0.09)',
+            cardShadow: '0 4px 0 #15102E, 0 12px 24px rgba(0,0,0,0.4)',
+            flame: { f: '#FF7A45', e: '#C9461C' }, green: { f: '#2ED27E', e: '#19914F' },
+            blue:  { f: '#54A9FF', e: '#2E72CC' }, yellow:{ f: '#FFCE3D', e: '#D89C00' },
+            purple:{ f: '#A98BFF', e: '#7553E0' }, pink:  { f: '#FF6E9E', e: '#D43E72' },
+            navBg: 'rgba(32,26,62,0.92)', navEdge: 'rgba(255,255,255,0.08)',
+        }
+    };
+    if (window.PERIPLO_SKY) window.PERIPLO_SKY.tint(THEMES);   // fondo = cielo de la hora del libro (periplo-sky.js)
+
+    const paintChrome = (bg) => {
+        const solid = (bg.match(/#[0-9A-Fa-f]{6}/g) || []).pop();
+        if (solid) document.documentElement.style.background = solid;
+    };
+
+    // Minijuegos y piezas compartidas: periplo-minigames.js
+    // Voz de Yostin: el clon de Israel (voice map, es) y luego el inglés del 🔊 (EST9).
+    // Si la línea no tiene mp3, Yostin no habla: nunca la voz del navegador.
+    // Cada línea lleva su turno: si el alumno ya avanzó cuando el mapa de voces
+    // termina de cargar, esa línea vieja ya no suena.
+    let voiceTurn = 0;
+    const stopYostin = () => {
+        voiceTurn++;
+        const au = window.PERIPLO_AUDIO;
+        if (au && au.stop) au.stop();
+    };
+    const speakYostin = (line, english = []) => {
+        const au = window.PERIPLO_AUDIO;
+        if (!au || !au.mapReady) return;
+        const v = DATA.lineVoice(line);
+        const myTurn = ++voiceTurn;
+        au.mapReady.then(() => {
+            if (myTurn !== voiceTurn) return;
+            const items = [];
+            if (v && au.hasVoice(v, 'es-MX')) items.push({ text: v, lang: 'es-MX' });
+            english.forEach(e => items.push({ text: String(e).replace(/\*\*/g, ''), lang: 'en-US' }));
+            if (items.length) au.speakSeq(items, { gap: 350 });
+        });
+    };
+
+    const MG = window.PERIPLO_MINIGAMES.create(React, {
+        pools: DATA.POOLS, confusions: (LESSON && LESSON.confusions) || {}, face: '👷🏽‍♂️',
+        speakLine: (text) => speakYostin(['👷🏽‍♂️', text])
+    });
+    const { Rich, Btn, Bubble, Face, Table } = MG.ui;
+    const { pick, say } = MG;
+    const GAMES = MG.GAMES;
+
+    const PBadge = ({ t, onClick }) => (
+        <button onClick={onClick} disabled={!onClick} aria-label="Volver a mi libro" className="g-tile"
+            style={{
+                width: 44, height: 44, flexShrink: 0, borderRadius: 14, border: 'none',
+                background: `linear-gradient(150deg, ${t.purple.f}, ${t.purple.e})`, cursor: 'pointer',
+                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                color: '#fff', fontFamily: FRED, fontWeight: 700, fontSize: 19
+            }}>P</button>
+    );
+
+    const RoundBtn = ({ t, onClick, label, children }) => (
+        <button onClick={onClick} aria-label={label} className="g-tile"
+            style={{
+                width: 44, height: 44, flexShrink: 0, borderRadius: 14, border: `1px solid ${t.line}`,
+                background: t.card, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center'
+            }}>{children}</button>
+    );
+
+    const PauseIcon = ({ color }) => (
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="3" strokeLinecap="round"><path d="M8 5v14M16 5v14"/></svg>
+    );
+
+    // ── Diálogo: una burbuja por toque. Los 🔊 suenan sin avanzar ──────
+    const Talk = ({ t, name, lines, onDone }) => {
+        const [i, setI] = useState(0);
+        const [face, text, extra = {}] = lines[i];
+        const audio = extra.audio || [];
+        const speaker = SPEAKERS[extra.who || 'yostin'];
+        // Al pasar de burbuja o salir a las preguntas, Yostin se calla.
+        useEffect(() => { speakYostin(lines[i], audio.slice(0, 1)); return stopYostin; }, [i]);
+        const tap = () => (i + 1 < lines.length ? setI(i + 1) : onDone());
+        return (
+            <div onClick={tap} role="button" aria-label="Continuar" style={{
+                flex: 1, cursor: 'pointer', padding: 20,
+                display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', gap: 16
+            }}>
+                <Bubble key={i} t={t} name={name} text={text} style={{ width: '100%', maxWidth: 440 }}/>
+                {audio.length > 0 && (
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, justifyContent: 'center' }}>
+                        {audio.map(a => (
+                            <button key={a} onClick={e => { e.stopPropagation(); say(a); }} className="g-btn" style={{
+                                '--c2': t.blue.e, background: t.blue.f, color: '#fff', border: 'none', borderRadius: 14,
+                                padding: '10px 16px', fontFamily: FRED, fontWeight: 700, fontSize: 16, cursor: 'pointer'
+                            }}>🔊 {a}</button>
+                        ))}
+                    </div>
+                )}
+                <Face t={t} face={face} name={speaker}/>
+                <p style={{ fontFamily: NUN, fontWeight: 800, fontSize: 12, color: t.ink2 }}>Toca para seguir</p>
+            </div>
+        );
+    };
+
+    const TableStep = ({ t, name, onDone }) => {
+        const line = useMemo(() => pick('table'), []);
+        useEffect(() => { speakYostin(line); return stopYostin; }, []);
+        return (
+            <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', padding: 16, gap: 12, maxWidth: 480, width: '100%', margin: '0 auto' }}>
+                <div style={{ display: 'flex', alignItems: 'flex-end', gap: 10 }}>
+                    <Face face={line[0]} size={44}/>
+                    <Bubble t={t} name={name} text={line[1]} style={{ flex: 1, fontSize: 15, padding: '11px 13px' }}/>
+                </div>
+                <div style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
+                    <Table t={t} table={LESSON.table}/>
+                </div>
+                <div style={{ paddingBottom: 'max(6px, env(safe-area-inset-bottom))' }}>
+                    <Btn t={t} tone="green" onClick={onDone}>Ya la vi</Btn>
+                </div>
+            </div>
+        );
+    };
+
+    // ── La lección como lista de pasos ─────────────────────────────────
+    let stepUid = 0;
+    const talk = (...lines) => ({ type: 'talk', lines: lines.filter(Boolean) });
+    const game = (config, after) => ({ type: 'game', config, after });
+    const SAVE = { type: 'save' };
+    const FINISH = { type: 'finish' };
+    const stamp = (steps) => steps.map(s => ({ ...s, uid: ++stepUid }));
+
+    // Matching con errores: corrige (hasta 3) y se juega una vez más.
+    const matchingFixes = (config, errors) => errors.slice(0, 3).map(e => {
+        const conf = config.confusions || {};
+        const id = conf[`${e.left}|${e.chosen}`] || conf[`${e.left}|*`];
+        return ['👷🏽‍♂️', (id && LESSON.confusions[id]) || `**${MG.plain(e.left)}** va con ${e.correct}.`];
+    });
+
+    const buildSteps = (addErrors) => {
+        const out = [];
+        LESSON.steps.forEach(s => {
+            if (s.talk) out.push(talk(...s.talk));
+            if (s.table) out.push({ type: 'table' });
+            if (s.game) {
+                const cfg = s.game;
+                if (cfg.game === 'matching') {
+                    out.push(game(cfg, (res) => {
+                        addErrors(res.errors.length);
+                        if (!res.errors.length) return s.clean ? [talk(s.clean)] : [];
+                        return [
+                            talk(pick('correct'), ...matchingFixes(cfg, res.errors)),
+                            talk(pick('retry')),
+                            game(cfg, (again) => { addErrors(again.errors.length); return [talk(again.errors.length ? pick('secondFail') : pick('retryOk'))]; })
+                        ];
+                    }));
+                } else {
+                    out.push(game(cfg, (res) => {
+                        addErrors(res.errors);
+                        const line = res.errors ? pick('good') : s.clean;
+                        return line ? [talk(line)] : [];
+                    }));
+                }
+            }
+        });
+        return [...out, SAVE, FINISH];
+    };
+
+    // ── Reproductor ────────────────────────────────────────────────────
+    const App = () => {
+        const [themeKey, setThemeKey] = useState(() => {
+            try { return localStorage.getItem('periplo-portal-theme') === 'dark' ? 'dark' : 'light'; } catch (e) { return 'light'; }
+        });
+        const t = THEMES[themeKey];
+        useEffect(() => { paintChrome(t.bg); }, [themeKey]);
+        useEffect(() => {
+            const onTheme = e => setThemeKey(e.detail === 'dark' ? 'dark' : 'light');
+            window.addEventListener('periplo:theme', onTheme);
+            return () => window.removeEventListener('periplo:theme', onTheme);
+        }, []);
+
+        const [steps, setSteps] = useState(null);
+        const [name, setName] = useState('');
+        const [failed, setFailed] = useState(false);
+        const studentRef = useRef(null);
+        const errorsRef = useRef(0);
+        const addErrors = (n) => { errorsRef.current += n || 0; };
+
+        useEffect(() => {
+            if (!LESSON) { location.replace(BOOK_URL); return; }
+            if (LOOSE) { setName(params.get('name') || 'viajero'); studentRef.current = {}; setSteps(stamp(buildSteps(addErrors))); return; }
+            STORE.load().then(progress => {
+                setName(progress.name);
+                studentRef.current = progress.student || {};
+                setSteps(stamp(buildSteps(addErrors)));
+            }).catch(err => { console.error('yostin:', err); setFailed(true); });
+        }, []);
+
+        const advance = (inserted = []) => setSteps(s => [...stamp(inserted), ...s.slice(1)]);
+        const step = steps && steps[0];
+
+        useEffect(() => {
+            if (!step) return;
+            if (step.type === 'save' && LOOSE) { advance(); return; }
+            if (step.type === 'finish' && LOOSE) return;
+            if (step.type === 'save') {
+                // Esperar a que Firestore confirme: el paso siguiente (finish) cambia de página y,
+                // si no se espera, el navegador corta la escritura y la lección nunca se guarda.
+                // Primero en el cel (STORE.queueLesson): si la señal falla o tarda, la siguiente pantalla
+                // que cargue su cuenta la sube. Solo se quita de la cola cuando Firestore confirma.
+                const prev = (studentRef.current.lessons || {})[LESSON.id];
+                if (prev) { advance(); return; }   // ya vista: no se pisa la primera vez
+                const entry = { at: Date.now(), errors: errorsRef.current };
+                STORE.queueLesson(LESSON.id, entry);
+                STORE.withTimeout(STORE.updateStudent({ lessons: { ...(studentRef.current.lessons || {}), [LESSON.id]: entry } }), 12000)
+                    .then(() => STORE.clearLesson(LESSON.id))
+                    .catch(err => console.error('yostin save:', err)).then(() => advance());
+            }
+            if (step.type === 'finish') location.replace(BOOK_URL + (BOOK_URL.includes('?') ? '&' : '?') + 'postal=' + encodeURIComponent(LESSON.id));
+        }, [step && step.uid]);
+
+        let body = null;
+        if (failed) {
+            body = (
+                <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: 24, gap: 14, textAlign: 'center' }}>
+                    <p style={{ fontFamily: FRED, fontWeight: 600, fontSize: 19, color: t.ink }}>No pudimos cargar tu avance.</p>
+                    <Btn t={t} onClick={() => location.reload()} style={{ maxWidth: 240 }}>Reintentar</Btn>
+                </div>
+            );
+        } else if (step && step.type === 'finish' && LOOSE) {
+            body = (
+                <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: 24, gap: 12, textAlign: 'center' }}>
+                    <p style={{ fontSize: 56 }}>🙌🏽</p>
+                    <p style={{ fontFamily: FRED, fontWeight: 700, fontSize: 22, color: t.ink }}>¡Listo, {name}!</p>
+                    <p style={{ fontFamily: NUN, fontWeight: 700, fontSize: 15, color: t.ink2, maxWidth: 320 }}>Para salir, solo cierra esta pestaña de tu navegador.</p>
+                    {!STUDENT && <Btn t={t} onClick={() => location.reload()} style={{ maxWidth: 240 }}>Otra vez</Btn>}
+                </div>
+            );
+        } else if (step && (step.type === 'save' || step.type === 'finish')) {
+            body = (
+                <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24 }}>
+                    <p style={{ fontFamily: NUN, fontWeight: 800, fontSize: 15, color: t.ink2 }}>📒 Guardando en tu libreta…</p>
+                </div>
+            );
+        } else if (step && step.type === 'talk') {
+            body = <Talk key={step.uid} t={t} name={name} lines={step.lines} onDone={() => advance()}/>;
+        } else if (step && step.type === 'table') {
+            body = <TableStep key={step.uid} t={t} name={name} onDone={() => advance()}/>;
+        } else if (step && step.type === 'game') {
+            const Game = GAMES[step.config.game];
+            body = <Game key={step.uid} t={t} name={name} game={step.config} onDone={res => advance(step.after ? step.after(res) : [])}/>;
+        }
+
+        return (
+            <div style={{ height: '100dvh', display: 'flex', flexDirection: 'column', background: t.bg }}>
+                <header style={{
+                    flexShrink: 0, display: 'flex', alignItems: 'center', gap: 8,
+                    paddingTop: 'max(12px, calc(env(safe-area-inset-top, 0px) + 20px))', paddingRight: 12, paddingBottom: 10, paddingLeft: 12,
+                    background: t.navBg, borderBottom: `1px solid ${t.navEdge}`, backdropFilter: 'blur(8px)'
+                }}>
+                    <PBadge t={t} onClick={STUDENT && LOOSE ? undefined : () => { location.href = BOOK_URL; }}/>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                        <p style={{ fontFamily: FRED, fontWeight: 700, fontSize: 17, color: t.ink, lineHeight: 1.1 }}>{LESSON ? LESSON.label : 'Periplo'}</p>
+                        <p style={{ fontFamily: NUN, fontWeight: 700, fontSize: 12, color: t.ink2, marginTop: 2 }}>{LESSON ? (LESSON.sub || `${LESSON.level} · Semana ${LESSON.week} · ${LESSON.title}`) : ''}</p>
+                    </div>
+                    <RoundBtn t={t} label="Pausa" onClick={() => window.PeriploGamebar && window.PeriploGamebar.open()}>
+                        <PauseIcon color={t.ink2}/>
+                    </RoundBtn>
+                </header>
+                {body}
+            </div>
+        );
+    };
+
+    createRoot(document.getElementById('root')).render(<App/>);
+</script>
+<script src="periplo-sound.js"></script>
+<script src="periplo-audio.js"></script>
+<script src="periplo-gamebar.js"></script>
+</body>
+</html>

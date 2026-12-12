@@ -1,0 +1,894 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Odd Line | Periplo</title>
+    <!-- ── Preconnect a los orígenes de Firebase ──────────────────────
+         Sin esto, el DNS + TLS de estos orígenes no arranca hasta el final de
+         la cascada (después de tailwind, de babel, y de que babel compile el
+         JSX). Para entonces el watchdog de Firestore —10s, y se declara offline
+         si no responde— ya lleva rato corriendo. Esto lo adelanta al <head>. -->
+    <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+    <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🕵️</text></svg>">
+    <script src="vendor/tailwind.js"></script>
+    <script>tailwind.config = { darkMode: 'class' }; document.documentElement.classList.add('dark');</script>
+    <script type="importmap">
+    {
+      "imports": {
+        "react": "./vendor/react.js",
+        "react/jsx-runtime": "./vendor/react.js",
+        "react-dom/client": "./vendor/react.js",
+        "lucide-react": "./vendor/lucide-react.js",
+        "firebase/app": "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js",
+        "firebase/firestore": "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js"
+      }
+    }
+    </script>
+    <script src="periplo-sky.js"></script>
+    <script src="vendor/babel.min.js"></script>
+    <script src="vendor/confetti.browser.min.js"></script>
+    <script src="periplo-solo.js"></script>
+    <script src="periplo-join.js"></script>
+    <link rel="stylesheet" href="periplo.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800;900&family=Fredoka:wght@400;500;600;700&family=Nunito:wght@400;600;700;800&display=swap');
+        body { font-family: 'Plus Jakarta Sans', sans-serif; background-color: #09090b; overscroll-behavior-y: none; -webkit-tap-highlight-color: transparent; }
+
+        /* Cada oración del párrafo es un objetivo tocable. Se pinta inline para que
+           el texto siga leyéndose como un texto real, no como una lista de opciones.
+           Los colores NO viven aquí: son variables que el párrafo recibe desde THEMES,
+           para que las mismas clases sirvan en tema claro y oscuro. */
+        .sentence {
+            display: inline; padding: 2px 4px; margin: 0 -1px; border-radius: 6px;
+            cursor: pointer; transition: background-color .15s, color .15s, box-shadow .15s;
+            box-decoration-break: clone; -webkit-box-decoration-break: clone;
+            user-select: none; -webkit-user-select: none; touch-action: manipulation;
+        }
+        @media (hover: hover) { .sentence.is-live:hover { background-color: var(--od-pick-soft); } }
+        .sentence.is-picked  { background-color: var(--od-pick-soft); box-shadow: inset 0 0 0 2px var(--od-pick); color: var(--od-ink); }
+        /* is-fake = la impostora (siempre se marca al revelar) · is-badpick = lo que eligió el alumno cuando falló */
+        .sentence.is-fake    { background-color: var(--od-pick-soft); box-shadow: inset 0 0 0 2px var(--od-pick); color: var(--od-ink); text-decoration: line-through; text-decoration-color: var(--od-pick); }
+        .sentence.is-badpick { background-color: var(--od-bad-soft);  box-shadow: inset 0 0 0 2px var(--od-bad);  color: var(--od-ink); cursor: default; }
+        /* is-evidence = la(s) oración(es) del propio texto que delataban a la impostora */
+        .sentence.is-evidence{ background-color: var(--od-ev-soft);   box-shadow: inset 0 0 0 1.5px var(--od-ev); color: var(--od-ink); cursor: default; }
+        .sentence.is-dimmed  { color: var(--od-dim); cursor: default; }
+
+        /* ── Skin "mobile-game" — mismo que student_portal y darts ────────
+           Los colores NO viven aquí: vienen de THEMES por estilo inline, para
+           que claro/oscuro cambien en caliente. Aquí solo va el relieve. */
+        .g-btn { transition: transform .07s ease, box-shadow .07s ease;
+                 box-shadow: 0 5px 0 var(--c2), 0 8px 16px rgba(0,0,0,.16); }
+        .g-btn:hover  { filter: brightness(1.04); }
+        .g-btn:active { transform: translateY(5px); box-shadow: 0 0 0 var(--c2), 0 2px 5px rgba(0,0,0,.18); }
+        .g-btn:disabled { filter: grayscale(.5) opacity(.55); box-shadow: 0 5px 0 var(--c2); cursor: not-allowed; }
+
+        .g-tile { transition: transform .08s ease, box-shadow .08s ease;
+                  box-shadow: 0 3px 0 var(--c2); }
+        .g-tile:active   { transform: translateY(3px); box-shadow: 0 0 0 var(--c2); }
+        .g-tile:disabled { opacity: .45; box-shadow: 0 3px 0 var(--c2); cursor: not-allowed; }
+    </style>
+    <!-- Pinta el <html> antes de que React arranque: sin esto el primer
+         cuadro deja la safe area en blanco y en iOS se alcanza a ver. -->
+    <script id="paint-chrome-boot">(function(){try{
+        var d = localStorage.getItem('periplo-portal-theme') === 'dark';
+        var S = window.PERIPLO_SKY, c = S && (d ? S.dark : S.light)[S.now()];
+        document.documentElement.style.background = c ? c.bg.match(/#[0-9a-fA-F]{6}/g).pop() : (d ? '#120F26' : '#F6DEB4');   // cielo de la hora
+    }catch(e){}})();</script>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel" data-type="module">
+    import React, { useState, useEffect, useRef, useCallback } from 'react';
+    import { createRoot } from 'react-dom/client';
+    import { initializeApp } from 'firebase/app';
+    import { getFirestore, doc, getDoc } from 'firebase/firestore';
+    // OJO: vendor/lucide-react.js es un bundle CURADO, no la librería completa.
+    // Solo importar iconos que ya se usen en otro renderer del repo (reading / spell-the-phrase),
+    // o el módulo truena y la pantalla queda en negro.
+    import { ChevronRight, ZoomIn, ZoomOut, CheckCircle2, XCircle } from 'lucide-react';
+
+    const FIREBASE_CONFIG = {
+        apiKey: "AIzaSyD4d-Kx1jQbgrKIdeOftv7BM729m7MIGPo",
+        authDomain: "proyecto-periplo.firebaseapp.com",
+        projectId: "proyecto-periplo",
+        storageBucket: "proyecto-periplo.firebasestorage.app",
+        messagingSenderId: "236795998392",
+        appId: "1:236795998392:web:0da24b4f018611b55c844d"
+    };
+    const db = getFirestore(initializeApp(FIREBASE_CONFIG));
+
+    const WelcomeScreen = window.PERIPLO_JOIN.createWelcomeScreen(React);   // instrucciones
+
+    const urlParams   = new URLSearchParams(window.location.search);
+    const QUIZ_ID     = urlParams.get('id')  || null;
+    const TEACHER_UID = urlParams.get('uid') || 'teacher_builder_001';
+    const STUDENT     = urlParams.get('student') === 'true';
+
+    // ── Frame del portal del alumno ──────────────────────────────────────
+    // Tokens y primitivos copiados tal cual de darts.html / student_portal.jsx.
+    // Solo visten el chrome (encabezado, HUD, tarjetas, botones): la escena de
+    // mecanica de las oraciones tocables no se toca.
+    const FRED = "Fredoka, 'Plus Jakarta Sans', sans-serif";
+    const NUN  = "Nunito, 'Plus Jakarta Sans', sans-serif";
+
+    const THEMES = {
+        light: {
+            name: 'Day', dark: false,
+            bg: 'radial-gradient(120% 80% at 50% -10%, #FFF4DD 0%, #FCEAC9 55%, #F6DEB4 100%)',
+            ink: '#33303B', ink2: '#8A8295', faint: '#B6AEBC',
+            card: '#FFFFFF', cardSub: '#FBF4EA', line: 'rgba(50,40,30,0.08)',
+            cardEdge: '#EAD9BE',
+            cardShadow: '0 4px 0 #EAD9BE, 0 12px 22px rgba(150,110,50,0.12)',
+            softShadow: '0 8px 20px rgba(150,110,50,0.10)',
+            flame: { f: '#FF6A3D', e: '#D8431A' }, green: { f: '#22B26A', e: '#178A4F' },
+            blue:  { f: '#3B9BF0', e: '#1F73C9' }, yellow:{ f: '#FFC22E', e: '#E29400' },
+            purple:{ f: '#8B6CF0', e: '#6747D2' }, pink:  { f: '#FF5C8A', e: '#DB335F' },
+            navBg: 'rgba(255,255,255,0.92)', navEdge: 'rgba(50,40,30,0.07)',
+        },
+        dark: {
+            name: 'Night', dark: true,
+            bg: 'radial-gradient(120% 80% at 50% -10%, #2A2150 0%, #1B1638 50%, #120F26 100%)',
+            ink: '#FBF7FF', ink2: '#A79FC9', faint: '#6E668F',
+            card: '#2A2350', cardSub: '#221C44', line: 'rgba(255,255,255,0.09)',
+            cardEdge: '#15102E',
+            cardShadow: '0 4px 0 #15102E, 0 12px 24px rgba(0,0,0,0.4)',
+            softShadow: '0 10px 26px rgba(0,0,0,0.4)',
+            flame: { f: '#FF7A45', e: '#C9461C' }, green: { f: '#2ED27E', e: '#19914F' },
+            blue:  { f: '#54A9FF', e: '#2E72CC' }, yellow:{ f: '#FFCE3D', e: '#D89C00' },
+            purple:{ f: '#A98BFF', e: '#7553E0' }, pink:  { f: '#FF6E9E', e: '#D43E72' },
+            navBg: 'rgba(36,30,68,0.94)', navEdge: 'rgba(255,255,255,0.08)',
+        },
+    };
+    if (window.PERIPLO_SKY) window.PERIPLO_SKY.tint(THEMES);   // fondo = cielo de la hora del libro (periplo-sky.js)
+    const GLBL = { fontFamily: FRED, fontWeight: 600, fontSize: 11, letterSpacing: '.13em', textTransform: 'uppercase' };
+
+    const safeGet = (k, d) => { try { return localStorage.getItem(k) || d; } catch (e) { return d; } };
+    const safeSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+
+    // El navegador pinta la safe area con el fondo del <html>, no con el del
+    // <body>. El color que toca el borde es la ultima parada del degradado.
+    const edgeColor = (bg) => {
+        const m = String(bg).match(/#[0-9a-fA-F]{3,8}/g);
+        return m ? m[m.length - 1] : bg;
+    };
+    const paintChrome = (bg) => {
+        const borde = edgeColor(bg);
+        try {
+            document.documentElement.style.background = borde;
+            document.body.style.background = bg;
+            let meta = document.querySelector('meta[name="theme-color"]');
+            if (!meta) { meta = document.createElement('meta'); meta.name = 'theme-color'; document.head.appendChild(meta); }
+            meta.setAttribute('content', borde);
+        } catch (e) {}
+    };
+
+    // El tema se comparte con el portal por localStorage: si el alumno lo puso
+    // en modo noche alla, el juego abre en modo noche.
+    const useTheme = () => {
+        const [themeKey, setThemeKey] = useState(() => safeGet('periplo-portal-theme', 'light'));
+        // El tema ya no se cambia desde el banner: vive en la hoja de Pausa
+        // (periplo-gamebar.js), la única superficie que TODOS los juegos comparten.
+        // Aquí solo se escucha lo que se decidió allá.
+        useEffect(() => {
+            const onTheme = e => setThemeKey(e.detail === 'dark' ? 'dark' : 'light');
+            window.addEventListener('periplo:theme', onTheme);
+            return () => window.removeEventListener('periplo:theme', onTheme);
+        }, []);
+        const t = THEMES[themeKey] || THEMES.light;
+        useEffect(() => { safeSet('periplo-portal-theme', themeKey); paintChrome(t.bg); }, [themeKey]);
+        return [t, setThemeKey];
+    };
+
+    // ── Primitivos visuales ──────────────────────────────────────────────
+    // Van FUERA del componente a proposito: definidos adentro, su identidad
+    // cambiaria en cada render y React remontaria el subarbol (el input perderia
+    // el foco y la seleccion se perderia).
+    const Btn3D = ({ t, tone = 'yellow', big, disabled, onClick, children, style, className = '' }) => {
+        const ac = t[tone] || t.yellow;
+        return (
+            <button onClick={onClick} disabled={disabled} className={`g-btn ${className}`}
+                style={{
+                    '--c': ac.f, '--c2': ac.e,
+                    background: `linear-gradient(150deg, ${ac.f}, ${ac.e})`,
+                    border: 'none', cursor: 'pointer', color: '#fff',
+                    borderRadius: big ? 20 : 16, padding: big ? '16px 22px' : '12px 16px',
+                    fontFamily: FRED, fontWeight: 600, fontSize: big ? 19 : 15,
+                    display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 9,
+                    ...style
+                }}>{children}</button>
+        );
+    };
+
+    // Boton redondo del encabezado. 44px: el minimo que un dedo acierta.
+    const RoundBtn = ({ t, onClick, label, children, style }) => (
+        <button onClick={onClick} aria-label={label} className="g-tile"
+            style={{
+                '--c2': t.cardEdge, width: 44, height: 44, borderRadius: 14, flexShrink: 0,
+                background: t.card, border: 'none', color: t.ink2, cursor: 'pointer',
+                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                fontFamily: FRED, fontWeight: 700, fontSize: 15, ...style
+            }}>{children}</button>
+    );
+
+    // La P del encabezado: la salida rapida al portal.
+    const PBadge = ({ t, onClick }) => (
+        <button onClick={onClick} aria-label="Volver al portal" className="g-tile"
+            style={{
+                '--c2': t.purple.e, width: 44, height: 44, flexShrink: 0, borderRadius: 14, border: 'none',
+                background: `linear-gradient(150deg, ${t.purple.f}, ${t.purple.e})`, cursor: 'pointer',
+                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                color: '#fff', fontFamily: FRED, fontWeight: 700, fontSize: 19
+            }}>P</button>
+    );
+
+    const Ico = ({ d, size = 22, sw = 2.6, color = 'currentColor' }) => (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color}
+             strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round"><path d={d}/></svg>
+    );
+    const P_PAUSE = 'M8 5v14M16 5v14';
+    const P_SOUND = 'M4 9v6h4l5 4V5L8 9H4Zm12 .5a4 4 0 0 1 0 5m2.5-7.5a7 7 0 0 1 0 10';
+    const P_MUTE  = 'M4 9v6h4l5 4V5L8 9H4Zm11 1 5 5m0-5-5 5';
+    const P_REDO  = 'M3 12a9 9 0 1 0 3-6.7M3 4v5h5';
+    const P_PREV  = 'M15 5 8 12l7 7';
+    const P_NEXT  = 'M9 5l7 7-7 7';
+
+    // Las oraciones del parrafo se pintan con clases CSS, pero sus colores salen
+    // de THEMES: hay que convertir el token hex a rgba para los fondos suaves.
+    const soft = (hex, a) => {
+        const h = String(hex).replace('#', '');
+        const n = parseInt(h.length === 3 ? h.split('').map(c => c + c).join('') : h, 16);
+        return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${a})`;
+    };
+
+    // ── Economía ─────────────────────────────────────────────────────────
+    const REWARD_ODD  = 5;   // encontrar la oración impostora
+    const REWARD_QUIZ = 3;   // acertar la atribución
+
+    // Aviso único, en un solo lugar para que se edite de un tiro. Aparece en las
+    // instrucciones, junto a la fuente revelada y en el resumen final.
+    const DISCLAIMER = 'Los textos y las citas de este juego fueron generados con IA y pueden ser incorrectos o imprecisos. Están aquí solo para practicar inglés, no para enseñar sobre el tema.';
+
+    // Género que el párrafo ORIGINAL imita — el contenido lo inventa la IA, esto
+    // solo fija el registro. Es la etiqueta visible durante la cacería y alimenta
+    // la 2ª tarea ("¿qué tipo de texto es?"). Debe coincidir con dashboard-oddline.html.
+    const SOURCE_TYPES = {
+        FACT:      { label: 'Encyclopedia', emoji: '📚' },
+        ARTICLE:   { label: 'Article',      emoji: '📰' },
+        GUIDE:     { label: 'Tips & guide', emoji: '🎯' },
+        REVIEW:    { label: 'Review',       emoji: '⭐' },
+        INTERVIEW: { label: 'Interview',    emoji: '🎤' },
+        // Aliases de contenido viejo, por si queda algún doc con estos tipos.
+        SPEECH:    { label: 'Speech',       emoji: '🎙️' },
+        MOVIE:     { label: 'Film scene',   emoji: '🎬' },
+        LETTER:    { label: 'Letter',       emoji: '✉️' },
+    };
+    const typeOf = (t) => SOURCE_TYPES[t] || SOURCE_TYPES.FACT;
+
+    // ── Cómo se rompe la oración impostora ───────────────────────────────
+    // REGLA DURA: los cinco tipos se detectan LEYENDO EL PÁRRAFO. Ninguno exige
+    // saber un dato de fuera. Un "es que en la vida real los pulpos son solitarios"
+    // NO es un breakType válido: eso mide cultura general, no comprensión.
+    const BREAK_TYPES = {
+        CONTRADICTION:    { label: 'Se contradice',   hint: 'Afirma lo contrario de lo que el texto ya dijo' },
+        TOPIC_DRIFT:      { label: 'Cambia de tema',  hint: 'Trae un asunto que no aparece en ninguna otra oración' },
+        IMPOSSIBLE:       { label: 'Imposible',       hint: 'Choca con la línea de tiempo o la lógica del propio texto' },
+        BROKEN_REFERENCE: { label: 'Referencia rota', hint: 'Deja un pronombre o conector sin a qué referirse' },
+        TONE_SHIFT:       { label: 'Cambia de tono',  hint: 'Rompe el registro o la voz de quien habla' },
+    };
+    const breakOf = (t) => BREAK_TYPES[t] || null;
+
+    // ── Sonido (WebAudio, sin assets) ────────────────────────────────────
+    const beep = (freq, dur, type = 'sine', vol = 0.2) => {
+        try {
+            const ctx = new (window.AudioContext || window.webkitAudioContext)();
+            const o = ctx.createOscillator(), g = ctx.createGain();
+            o.connect(g); g.connect(ctx.destination);
+            o.frequency.value = freq; o.type = type;
+            g.gain.setValueAtTime(vol, ctx.currentTime);
+            g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
+            o.start(); o.stop(ctx.currentTime + dur);
+        } catch (e) {}
+    };
+    const playRight = () => { beep(523, .13, 'sine', .2); setTimeout(() => beep(784, .2, 'sine', .2), 120); };
+    const playWrong = () => beep(155, .18, 'square', .22);
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // MOCK — se reemplaza por Firestore cuando exista dashboard-oddline.html.
+    // ⚠️ Las citas son APROXIMADAS (memoria, no verificadas). El dashboard debe
+    //    verificar fuente y redacción antes de que esto llegue a una clase.
+    // ═══════════════════════════════════════════════════════════════════════
+    const MOCK_ROUNDS = [
+        {
+            source: "Steve Jobs — Stanford Commencement Address, 2005",
+            sourceType: "SPEECH",
+            sentences: [
+                "Your time is limited, so don't waste it living someone else's life.",
+                "Don't be trapped by dogma, which is living with the results of other people's thinking.",
+                "Don't let the noise of others' opinions drown out your own inner voice.",
+                "Most of the important decisions in my life were made by a committee.",
+                "They somehow already know what you truly want to become.",
+                "Everything else is secondary."
+            ],
+            oddIndex: 3,
+            originalSentence: "And most important, have the courage to follow your heart and intuition.",
+            breakType: "BROKEN_REFERENCE",
+            evidenceIndices: [2, 4],
+            whyItBreaks: "Dos señales dentro del texto. (1) La oración que sigue empieza con «They somehow already know…» — ese They debía referirse a tu corazón y tu intuición, y ahora se queda sin a quién apuntar. (2) Choca de frente con «Don't let the noise of others' opinions drown out your own inner voice»: si acabas de decir que no dejes que otros decidan por ti, no puedes presumir que decidió un comité.",
+            attribution: {
+                q: "Who said this?",
+                options: ["Steve Jobs", "Bill Gates", "Jeff Bezos", "Elon Musk"],
+                correctIndex: 0
+            }
+        },
+        {
+            source: "Enciclopedia — Cephalopods",
+            sourceType: "FACT",
+            sentences: [
+                "An octopus has three hearts and blue blood.",
+                "Two of the hearts pump blood to the gills, while the third sends it to the rest of the body.",
+                "Their blood is blue because it uses copper, not iron, to carry oxygen.",
+                "Because they hunt in packs, octopuses depend on their leader to find food.",
+                "When an octopus swims, the third heart stops beating, which is why they prefer to crawl along the seabed."
+            ],
+            oddIndex: 3,
+            originalSentence: "Two thirds of an octopus's neurons are found in its arms rather than in its head.",
+            breakType: "TOPIC_DRIFT",
+            evidenceIndices: [1, 2, 4],
+            whyItBreaks: "El párrafo entero habla de anatomía interna: corazones, branquias, sangre, cobre, oxígeno. Esta oración salta a comportamiento social y mete un «leader» que no aparece en ninguna otra parte del texto. No hace falta saber nada de pulpos — se cae sola por cambio de tema.",
+            funFact: "De paso: los pulpos son animales solitarios, así que además el dato es falso.",
+            attribution: {
+                q: "Where would you most likely read this?",
+                options: [
+                    "An encyclopedia entry about sea life",
+                    "A chef's cookbook introduction",
+                    "A diving instructor's safety manual",
+                    "A travel blog about the Caribbean"
+                ],
+                correctIndex: 0
+            }
+        },
+        {
+            source: "Nelson Mandela — Rivonia Trial statement, 1964",
+            sourceType: "SPEECH",
+            sentences: [
+                "During my lifetime I have dedicated myself to the struggle of the African people.",
+                "I have fought against white domination, and I have fought against black domination.",
+                "I have cherished the ideal of a democratic and free society in which all persons live together in harmony and with equal opportunities.",
+                "It is an ideal that the courts alone can be trusted to deliver.",
+                "But if it needs be, it is an ideal for which I am prepared to die."
+            ],
+            oddIndex: 3,
+            originalSentence: "It is an ideal which I hope to live for and to achieve.",
+            breakType: "BROKEN_REFERENCE",
+            evidenceIndices: [0, 4],
+            whyItBreaks: "Fíjate en el «But» de la última oración: necesita algo con qué contrastar. «Espero vivir para lograrlo… pero si hace falta, muero por ello» sí contrasta. «Los tribunales se encargan… pero estoy dispuesto a morir» no contrasta con nada. Además el hablante lleva tres oraciones diciendo «I have dedicated myself», «I have fought» — delegar en alguien más rompe esa voz.",
+            attribution: {
+                q: "Who said this?",
+                options: ["Nelson Mandela", "Martin Luther King Jr.", "Mahatma Gandhi", "Desmond Tutu"],
+                correctIndex: 0
+            }
+        },
+        {
+            source: "Museo — The Rosetta Stone",
+            sourceType: "FACT",
+            sentences: [
+                "The Rosetta Stone was found in 1799 by French soldiers near the town of Rashid, in Egypt.",
+                "It carries the same decree written three times: in hieroglyphs, in Demotic script and in ancient Greek.",
+                "Because scholars could already read ancient Greek, the stone became the key to deciphering hieroglyphs.",
+                "The stone was originally carved as a gift for the soldiers who would later discover it.",
+                "It has been on display at the British Museum since 1802."
+            ],
+            oddIndex: 3,
+            originalSentence: "Jean-François Champollion announced his breakthrough in 1822, more than twenty years after the discovery.",
+            breakType: "IMPOSSIBLE",
+            evidenceIndices: [0, 1],
+            whyItBreaks: "La oración 1 dice que los soldados la encontraron en 1799, y la 2 que el decreto está en jeroglíficos y griego antiguo. Algo tallado en la antigüedad no pudo haberse hecho como regalo para gente que existiría siglos después. La paradoja está completa dentro del texto.",
+            attribution: {
+                q: "Where does this text come from?",
+                options: ["A museum information panel", "A traveller's personal diary", "An adventure novel", "A newspaper interview"],
+                correctIndex: 0
+            }
+        },
+        {
+            source: "Charlie Chaplin — final speech, The Great Dictator (1940)",
+            sourceType: "MOVIE",
+            sentences: [
+                "I'm sorry, but I don't want to be an emperor.",
+                "That's not my business.",
+                "I don't want to rule or conquer anyone.",
+                "I should like to help everyone if possible.",
+                "But some people are simply born to lead, and the rest of us must follow.",
+                "We want to live by each other's happiness, not by each other's misery."
+            ],
+            oddIndex: 4,
+            originalSentence: "We all want to help one another; human beings are like that.",
+            breakType: "CONTRADICTION",
+            evidenceIndices: [0, 2, 5],
+            whyItBreaks: "El hablante ya dijo tres veces lo contrario, con sus propias palabras: «I don't want to be an emperor», «I don't want to rule or conquer anyone», «We want to live by each other's happiness». Que algunos nacieron para mandar y los demás a obedecer es exactamente la postura que el texto está rechazando.",
+            attribution: {
+                q: "This is the closing speech of which film?",
+                options: ["The Great Dictator (1940)", "Citizen Kane (1941)", "Metropolis (1927)", "Casablanca (1942)"],
+                correctIndex: 0
+            }
+        }
+    ];
+
+    function OddLineApp() {
+        const [rounds, setRounds]   = useState([]);   // banco completo del doc
+        const [deck, setDeck]       = useState([]);   // las rondas de ESTA partida (= banco completo)
+        const [loading, setLoading] = useState(true);
+        const [title, setTitle]     = useState('Odd Line');
+
+        const [gameState, setGameState] = useState('welcome'); // welcome | playing | victory
+        const [phase, setPhase]         = useState('hunt');    // hunt | hunted | quiz | quizzed
+        const [current, setCurrent]     = useState(0);
+        const [picked, setPicked]       = useState(null);      // índice de oración elegida
+        const [answer, setAnswer]       = useState(null);      // índice de opción elegida en la MCQ
+        const [coins, setCoins]         = useState(0);
+        const [results, setResults]     = useState([]);        // [{found, attributed}]
+        const [fontPx, setFontPx]       = useState(19);   // = FONT_STEPS "Normal"
+        const [t, setThemeKey]          = useTheme();   // tema compartido con el portal
+
+        const scrollRef = useRef(null);
+
+        // La P del encabezado. El alumno NUNCA llega al hub del teacher, pero sí
+        // vuelve a SU portal: desde que la badge es botón (frame del portal), dejarla
+        // muerta en modo alumno era un botón que se ve tocable y no hace nada.
+        // Mismo comportamiento que darts.
+        const goBack = () => {
+            if (STUDENT) {
+                const S = window.PeriploSolo;
+                // Si venía de una misión del Patio, exit() la cierra SIN contarla como
+                // jugada. Solo se llama cuando de verdad va a navegar.
+                if (S && S.exit && ((S.isActive && S.isActive()) || (S.isStudent && S.isStudent()))) { S.exit(); return; }
+                window.location.href = 'student_portal.html';
+                return;
+            }
+            window.location.href = 'hub.html';
+        };
+
+        useEffect(() => {
+            const load = async () => {
+                try {
+                    if (QUIZ_ID) {
+                        const snap = await getDoc(doc(db, `artifacts/periplo-app-v1/users/${TEACHER_UID}/quizzes`, QUIZ_ID));
+                        if (snap.exists()) {
+                            const d = snap.data();
+                            const rs = d.rounds || d.content?.rounds || [];
+                            if (rs.length) setRounds(rs);
+                            if (d.title) setTitle(d.title);
+                        }
+                    }
+                } catch (e) { console.error(e); }
+                setLoading(false);
+            };
+            load();
+        }, []);
+
+        // Sin doc (o doc vacío) el juego corre con el mock — así se puede probar sin Firestore.
+        const bank = rounds.length ? rounds : MOCK_ROUNDS;
+        // Las que se generan son las que se juegan: se juega el banco completo, en su
+        // orden, sin barajar ni recortar. La partida es idéntica siempre — así el maestro
+        // sabe exactamente qué rondas vieron y nunca salen repetidas ni un subconjunto al azar.
+        const perGameSafe = bank.length;
+        const r = deck[current];
+
+        useEffect(() => { scrollRef.current?.scrollTo({ top: 0 }); }, [current, phase]);
+
+        // `from` = en que lectura arrancar. Llega del indice de la pantalla de
+        // reglas; los botones que la usan como callback pasan un evento, no un
+        // numero, y ese caso cae en 0.
+        const startGame = (from) => {
+            const i = (typeof from === 'number' && from >= 0 && from < bank.length) ? from : 0;
+            setDeck([...bank]);
+            setGameState('playing'); setPhase('hunt');
+            setCurrent(i); setPicked(null); setAnswer(null); setCoins(0); setResults([]);
+        };
+
+        // Saltar de lectura sin resolver. Solo para el teacher: en clase la
+        // mayoria de las veces el texto se lee y se platica, y a veces hay que
+        // volver al anterior o brincarse uno. El alumno sigue el orden.
+        const gotoRound = (i) => {
+            if (i < 0 || i >= deck.length) return;
+            setCurrent(i); setPicked(null); setAnswer(null); setPhase('hunt');
+        };
+
+        // ── Lo de Odd Line dentro de la hoja de Pausa ─────────────────────
+        // "Reiniciar" rehace la partida con el mazo ya cargado, en vez de
+        // recargar la página. El tamaño de letra se mudó desde la barra: es un
+        // ajuste que el teacher pone una vez al proyectar, no algo de cada
+        // jugada. Es una escalera fija — cada toque avanza un peldaño y del
+        // último vuelve al primero, así basta un botón en lugar de dos.
+        const FONT_STEPS = [{ px: 16, n: 'Chica' }, { px: 19, n: 'Normal' },
+                            { px: 23, n: 'Grande' }, { px: 28, n: 'Proyector' }];
+        useEffect(() => {
+            if (!window.PeriploGamebar) return;
+            window.PeriploGamebar.onRestart(() => startGame(0));
+            const i = Math.max(0, FONT_STEPS.findIndex(s => s.px === fontPx));
+            window.PeriploGamebar.setItems([
+                { id: 'font', icon: '🔠', label: 'Tamaño de letra', tone: 'blue',
+                  value: FONT_STEPS[i].n,
+                  onClick: () => setFontPx(FONT_STEPS[(i + 1) % FONT_STEPS.length].px) }
+            ]);
+        }, [fontPx]);
+
+        // 1 solo intento: al confirmar se resuelve y se revela.
+        const confirmPick = () => {
+            if (picked === null) return;
+            const ok = picked === r.oddIndex;
+            if (ok) { setCoins(c => c + REWARD_ODD); playRight(); } else playWrong();
+            setResults(rs => { const n = [...rs]; n[current] = { found: ok, attributed: false }; return n; });
+            setPhase('hunted');
+        };
+
+        const answerQuiz = (i) => {
+            if (phase !== 'quiz') return;
+            const ok = i === r.attribution.correctIndex;
+            setAnswer(i);
+            if (ok) { setCoins(c => c + REWARD_QUIZ); playRight(); } else playWrong();
+            setResults(rs => rs.map((x, k) => k === current ? { ...x, attributed: ok } : x));
+            setPhase('quizzed');
+        };
+
+        const nextRound = () => {
+            if (current + 1 >= deck.length) {
+                setGameState('victory');
+                try { window.confetti && window.confetti({ particleCount: 120, spread: 75, origin: { y: .6 } }); } catch (e) {}
+                return;
+            }
+            setCurrent(c => c + 1); setPicked(null); setAnswer(null); setPhase('hunt');
+        };
+
+        const hasQuiz = !!(r?.attribution?.options?.length);
+
+        if (loading) return (
+            <div className="min-h-screen-safe w-screen flex items-center justify-center" style={{ background: t.bg }}>
+                <div className="w-12 h-12 rounded-full animate-spin"
+                     style={{ border: `4px solid ${t.line}`, borderTopColor: t.yellow.f }} />
+            </div>
+        );
+        // ─────────────────────────── INSTRUCCIONES ───────────────────────────
+        if (gameState === 'welcome') return (
+            <WelcomeScreen
+                emoji="🕵️" title="Odd Line" subtitle="Find the intruder" accent="yellow"
+                rules={[
+                    { e: '🕵️', t: <>In each text, <b>one sentence doesn't belong</b>. The rest fit together — the intruder breaks the logic.</> },
+                    { e: '👆', t: <>Read carefully and <b>tap the sentence that doesn't fit</b>. You only get <b>one try</b>.</> },
+                    { e: '🧩', t: <>Trust the text itself — <b>no outside knowledge needed</b>. Then guess <b>what kind of text it is</b>.</> },
+                    { e: '🪙', t: <>Odd line: <b>+{REWARD_ODD}</b> · Text type: <b>+{REWARD_QUIZ}</b>.</> },
+                ]}
+                /* Índice de lecturas — para leer los títulos y entrar directo a una.
+                   Va en `extra`, el hueco que WelcomeScreen deja entre las reglas y
+                   el botón. Solo teacher: el alumno hace el mazo en orden. */
+                extra={(!STUDENT && bank.length > 1) ? (
+                    <div>
+                        <p style={{ ...GLBL, fontSize: 9, color: t.faint, marginBottom: 7 }}>
+                            {bank.length} texts · tap one to start there
+                        </p>
+                        <div className="custom-scrollbar" style={{ maxHeight: 176, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 6, paddingRight: 2 }}>
+                            {bank.map((rr, i) => (
+                                <button key={i} onClick={() => startGame(i)} className="g-tile"
+                                    style={{
+                                        '--c2': t.cardEdge, display: 'flex', alignItems: 'center', gap: 9,
+                                        width: '100%', textAlign: 'left', border: 'none', cursor: 'pointer',
+                                        background: t.cardSub, borderRadius: 14, padding: '9px 11px'
+                                    }}>
+                                    <span style={{ ...GLBL, fontSize: 10, color: t.faint, flexShrink: 0, minWidth: 14 }}>{i + 1}</span>
+                                    <span style={{ fontSize: 15, flexShrink: 0 }}>{typeOf(rr.sourceType).emoji}</span>
+                                    <span style={{
+                                        fontFamily: NUN, fontWeight: 700, fontSize: 12, color: t.ink, lineHeight: 1.3,
+                                        minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap'
+                                    }}>{rr.source || `Text ${i + 1}`}</span>
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+                ) : null}
+                cta="How to play — ¡A jugar!" onStart={startGame} />
+        );
+
+        if (gameState === 'victory') {
+            const found = results.filter(x => x.found).length;
+            const attr  = results.filter(x => x.attributed).length;
+            const anyQuiz = deck.some(rr => !!(rr.attribution?.options?.length));
+            return (
+                <div className="h-screen-safe w-screen flex flex-col overflow-hidden fade-in" style={{ background: t.bg }}>
+                    <div className="shrink-0 flex flex-col items-center text-center px-6 pb-4"
+                         style={{ paddingTop: 'max(28px, calc(env(safe-area-inset-top, 0px) + 20px))' }}>
+                        <div style={{ fontSize: 52, lineHeight: 1, marginBottom: 6 }}>🕵️</div>
+                        <h2 style={{ fontFamily: FRED, fontWeight: 700, fontSize: 26, color: t.ink, marginBottom: 5 }}>Case closed!</h2>
+                        <p style={{ fontFamily: NUN, fontWeight: 700, fontSize: 13.5, color: t.ink2 }}>
+                            Odd lines: <span style={{ fontFamily: FRED, fontWeight: 700, color: t.green.f }}>{found}</span>
+                            <span style={{ color: t.faint }}>/{deck.length}</span>
+                            {anyQuiz && <>
+                                <span style={{ color: t.faint, margin: '0 7px' }}>·</span>
+                                Text type: <span style={{ fontFamily: FRED, fontWeight: 700, color: t.green.f }}>{attr}</span>
+                                <span style={{ color: t.faint }}>/{deck.length}</span>
+                            </>}
+                            <span style={{ color: t.faint, margin: '0 7px' }}>·</span>
+                            <span style={{ fontFamily: FRED, fontWeight: 700, color: t.yellow.f }}>{coins} 🪙</span>
+                        </p>
+                    </div>
+
+                    <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar w-full max-w-lg mx-auto px-4">
+                        <p style={{ ...GLBL, fontSize: 10, color: t.faint, padding: '4px 0 8px' }}>Texts</p>
+                        <div className="flex flex-col gap-2 pb-4">
+                            {deck.map((rr, i) => (
+                                <div key={i} style={{ background: t.card, borderRadius: 18, padding: '10px 14px', boxShadow: `0 3px 0 ${t.cardEdge}`, display: 'flex', alignItems: 'center', gap: 11 }}>
+                                    <span className="text-xl shrink-0">{typeOf(rr.sourceType).emoji}</span>
+                                    <p className="min-w-0 flex-1" style={{ fontFamily: NUN, fontWeight: 700, fontSize: 12.5, color: t.ink, lineHeight: 1.35 }}>{rr.source}</p>
+                                    <div className="shrink-0 flex items-center gap-1.5">
+                                        {results[i]?.found       ? <CheckCircle2 size={16} style={{ color: t.green.f }}/> : <XCircle size={16} style={{ color: t.flame.f }}/>}
+                                        {anyQuiz && (results[i]?.attributed  ? <CheckCircle2 size={16} style={{ color: t.green.f }}/> : <XCircle size={16} style={{ color: t.flame.f }}/>)}
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                        <p style={{ fontFamily: NUN, fontWeight: 600, fontSize: 10.5, color: t.faint, lineHeight: 1.5, paddingBottom: 16 }}>
+                            ⚠️ {DISCLAIMER}
+                        </p>
+                    </div>
+
+                    <div className="shrink-0 w-full max-w-xs mx-auto px-4 pt-3 flex flex-col gap-2.5"
+                         style={{ paddingBottom: 'max(16px, env(safe-area-inset-bottom))' }}>
+                        {STUDENT && window.PeriploSolo && (
+                            <Btn3D t={t} tone="green" big onClick={() => window.PeriploSolo.complete()} style={{ width: '100%' }}>
+                                {window.PeriploSolo.isActive() ? '🎉 Claim reward' : '🏠 Back to portal'}
+                            </Btn3D>
+                        )}
+                        <Btn3D t={t} tone="yellow" big onClick={startGame} style={{ width: '100%' }}>Play again</Btn3D>
+                        {!STUDENT ? (
+                            <button onClick={goBack} style={{ width: '100%', border: 'none', background: 'transparent', cursor: 'pointer', padding: 10, fontFamily: NUN, fontWeight: 800, fontSize: 13, color: t.ink2 }}>
+                                Salir al hub
+                            </button>
+                        ) : (
+                            <p style={{ textAlign: 'center', fontFamily: NUN, fontWeight: 700, fontSize: 11.5, color: t.ink2, paddingBottom: 4, lineHeight: 1.45 }}>
+                                Para salir, solo cierra esta pestaña de tu navegador.
+                            </p>
+                        )}
+                    </div>
+                </div>
+            );
+        }
+
+        if (!r) return null;
+        const st = typeOf(r.sourceType);
+        const bt = breakOf(r.breakType);
+        const evidence = new Set(r.evidenceIndices || []);
+        const revealed = phase !== 'hunt';
+        const progress = ((current + (phase === 'hunt' ? 0 : .5)) / deck.length) * 100;
+
+        return (
+            <div className="h-screen-safe w-screen flex flex-col overflow-hidden" style={{ background: t.bg }}>
+
+                {/* ── ENCABEZADO — único elemento con el inset de la isla ── */}
+                <header style={{
+                    flexShrink: 0, display: 'flex', alignItems: 'center', gap: 8,
+                    paddingTop: 'max(12px, calc(env(safe-area-inset-top, 0px) + 20px))', paddingRight: 12, paddingBottom: 10, paddingLeft: 12,
+                    background: t.navBg, borderBottom: `1px solid ${t.navEdge}`, backdropFilter: 'blur(8px)'
+                }}>
+                    <PBadge t={t} onClick={goBack}/>
+
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                        <p style={{ fontFamily: FRED, fontWeight: 700, fontSize: 17, color: t.ink, lineHeight: 1.1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            Odd Line
+                        </p>
+                        <p style={{ fontFamily: NUN, fontWeight: 700, fontSize: 12, color: t.ink2, marginTop: 2 }}>
+                            Find the intruder
+                        </p>
+                    </div>
+
+                    <div style={{
+                        flexShrink: 0, height: 44, display: 'flex', alignItems: 'center', gap: 5, padding: '0 12px',
+                        borderRadius: 14, background: t.card, boxShadow: `0 3px 0 ${t.cardEdge}`,
+                        fontFamily: FRED, fontWeight: 700, fontSize: 16, color: t.ink
+                    }}>🪙 {coins}</div>
+
+
+
+                    <RoundBtn t={t} onClick={() => window.PeriploGamebar && window.PeriploGamebar.open()} label="Pausa">
+                        <Ico d={P_PAUSE} size={20} sw={3} color={t.ink2}/>
+                    </RoundBtn>
+                </header>
+
+                {/* ── HUD: tipo de texto · ronda · tamaño de letra ── */}
+                <div style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 10, padding: '8px 14px 6px', background: t.navBg }}>
+                    {/* Tipo de texto — nunca la fuente, eso arruinaría la atribución */}
+                    <span style={{
+                        flexShrink: 0, display: 'flex', alignItems: 'center', gap: 6, padding: '5px 12px',
+                        borderRadius: 999, background: t.card, boxShadow: `0 2px 0 ${t.cardEdge}`
+                    }}>
+                        <span style={{ fontSize: 13 }}>{st.emoji}</span>
+                        <span style={{ ...GLBL, fontSize: 9, color: t.ink2 }}>{st.label}</span>
+                    </span>
+                    <span style={{ ...GLBL, fontSize: 10, color: t.faint, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        {current + 1}/{deck.length}
+                    </span>
+                    {/* Navegación entre lecturas — teacher. El tamaño de letra se mudó
+                        a la hoja de Pausa: se pone una vez al proyectar y no tiene por
+                        qué robarle ancho a la barra. */}
+                    {!STUDENT && deck.length > 1 && (
+                        <span style={{ marginLeft: 'auto', display: 'flex', gap: 6, flexShrink: 0 }}>
+                            <RoundBtn t={t} label="Lectura anterior" onClick={() => gotoRound(current - 1)}
+                                style={{ width: 38, height: 38, opacity: current === 0 ? .35 : 1 }}>
+                                <Ico d={P_PREV} size={18} sw={3} color={t.ink2}/>
+                            </RoundBtn>
+                            <RoundBtn t={t} label="Siguiente lectura" onClick={() => gotoRound(current + 1)}
+                                style={{ width: 38, height: 38, opacity: current + 1 >= deck.length ? .35 : 1 }}>
+                                <Ico d={P_NEXT} size={18} sw={3} color={t.ink2}/>
+                            </RoundBtn>
+                        </span>
+                    )}
+                </div>
+
+                <div style={{ flexShrink: 0, height: 8, margin: '0 14px 8px', borderRadius: 999, background: t.cardSub, overflow: 'hidden' }}>
+                    <div style={{ height: '100%', width: `${progress}%`, borderRadius: 999, background: `linear-gradient(90deg, ${t.yellow.f}, ${t.yellow.e})`, transition: 'width .5s' }}/>
+                </div>
+
+                {/* CUERPO */}
+                <div ref={scrollRef} className="flex-1 min-h-0 overflow-y-auto custom-scrollbar">
+                    <div className="w-full max-w-2xl mx-auto px-4 sm:px-6 pb-5 flex flex-col gap-4">
+
+                        {!revealed && (
+                            <p style={{ ...GLBL, fontSize: 9, color: t.faint }}>One sentence is a fake</p>
+                        )}
+
+                        {/* EL TEXTO */}
+                        <div className="relative" style={{ background: t.card, borderRadius: 26, padding: '22px 20px', boxShadow: t.cardShadow }}>
+                            <span className="absolute top-2 right-6 text-5xl leading-none select-none pointer-events-none"
+                                  style={{ fontFamily: FRED, fontWeight: 700, color: t.cardSub }}>”</span>
+                            {/* Los colores de .sentence salen de aquí: mismas clases, dos temas. */}
+                            <p style={{
+                                fontFamily: NUN, fontWeight: 600, color: t.ink,
+                                fontSize: `${fontPx}px`, lineHeight: 1.85,
+                                '--od-ink':       t.ink,
+                                '--od-dim':       t.faint,
+                                '--od-pick':      t.yellow.f,
+                                '--od-pick-soft': soft(t.yellow.f, t.dark ? .28 : .22),
+                                '--od-bad':       t.flame.f,
+                                '--od-bad-soft':  soft(t.flame.f, t.dark ? .26 : .18),
+                                '--od-ev':        t.blue.f,
+                                '--od-ev-soft':   soft(t.blue.f, t.dark ? .26 : .18),
+                            }}>
+                                {r.sentences.map((s, i) => {
+                                    let cls = 'sentence';
+                                    if (!revealed)             cls += picked === i ? ' is-picked' : ' is-live';
+                                    else if (i === r.oddIndex) cls += ' is-fake';     // siempre: esta era la impostora
+                                    else if (i === picked)     cls += ' is-badpick';  // solo si falló
+                                    else if (evidence.has(i))  cls += ' is-evidence'; // aquí estaba la pista
+                                    else                       cls += ' is-dimmed';
+                                    return (
+                                        <React.Fragment key={i}>
+                                            <span className={cls} onClick={() => !revealed && setPicked(i)}>{s}</span>{' '}
+                                        </React.Fragment>
+                                    );
+                                })}
+                            </p>
+                        </div>
+
+                        {/* REVELACIÓN de la oración impostora */}
+                        {revealed && (
+                            <div className="fade-in flex flex-col gap-3">
+                                <div className="flex items-start gap-3"
+                                     style={{ background: t.card, borderRadius: 18, padding: 16, boxShadow: `0 3px 0 ${t.cardEdge}`,
+                                              borderLeft: `4px solid ${results[current]?.found ? t.green.f : t.flame.f}` }}>
+                                    <span className="text-xl shrink-0">{results[current]?.found ? '🎯' : '❌'}</span>
+                                    <div className="min-w-0">
+                                        <div className="flex items-center gap-2 flex-wrap">
+                                            <p style={{ fontFamily: FRED, fontWeight: 700, fontSize: 14, color: results[current]?.found ? t.green.f : t.flame.f }}>
+                                                {results[current]?.found ? `Got it! +${REWARD_ODD} 🪙` : 'Not this time.'}
+                                            </p>
+                                            {bt && (
+                                                <span style={{ ...GLBL, fontSize: 9, color: t.ink2, background: t.cardSub, borderRadius: 999, padding: '3px 10px' }}>
+                                                    {bt.label}
+                                                </span>
+                                            )}
+                                        </div>
+                                        {r.whyItBreaks && <p style={{ fontFamily: NUN, fontWeight: 600, fontSize: 13.5, color: t.ink2, marginTop: 6, lineHeight: 1.55 }}>{r.whyItBreaks}</p>}
+                                    </div>
+                                </div>
+
+                                {/* Leyenda: conecta los colores del párrafo con el razonamiento */}
+                                {evidence.size > 0 && (
+                                    <div className="flex items-center gap-4 flex-wrap px-1">
+                                        <span className="flex items-center gap-1.5" style={{ ...GLBL, fontSize: 9, color: t.yellow.f }}>
+                                            <span className="w-3 h-3 rounded inline-block"
+                                                  style={{ background: soft(t.yellow.f, .3), border: `1px solid ${t.yellow.f}` }}/> La impostora
+                                        </span>
+                                        <span className="flex items-center gap-1.5" style={{ ...GLBL, fontSize: 9, color: t.blue.f }}>
+                                            <span className="w-3 h-3 rounded inline-block"
+                                                  style={{ background: soft(t.blue.f, .28), border: `1px solid ${t.blue.f}` }}/> Aquí estaba la pista
+                                        </span>
+                                    </div>
+                                )}
+
+                                <div style={{ background: t.card, borderRadius: 18, padding: 16, boxShadow: `0 3px 0 ${t.cardEdge}` }}>
+                                    <p style={{ ...GLBL, fontSize: 9, color: t.faint, marginBottom: 7 }}>What it really said</p>
+                                    <p style={{ fontFamily: FRED, fontWeight: 600, color: t.ink, lineHeight: 1.4, fontSize: `${Math.max(15, fontPx - 2)}px` }}>
+                                        “{r.originalSentence}”
+                                    </p>
+                                    {/* La trivia va etiquetada aparte — NUNCA disfrazada de razonamiento */}
+                                    {r.funFact && (
+                                        <p style={{ fontFamily: NUN, fontWeight: 600, fontSize: 12, color: t.ink2, marginTop: 12, paddingTop: 12, borderTop: `1px solid ${t.line}`, lineHeight: 1.5 }}>
+                                            <span style={{ ...GLBL, fontSize: 9, color: t.faint }}>Dato extra · </span>{r.funFact}
+                                        </p>
+                                    )}
+                                </div>
+                            </div>
+                        )}
+
+                        {/* TAREA 2 — atribución */}
+                        {(phase === 'quiz' || phase === 'quizzed') && hasQuiz && (
+                            <div className="fade-in flex flex-col gap-3">
+                                <p style={{ fontFamily: FRED, fontWeight: 700, fontSize: 17, color: t.ink, marginTop: 4 }}>{r.attribution.q}</p>
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                    {r.attribution.options.map((opt, i) => {
+                                        const isCorrect = i === r.attribution.correctIndex;
+                                        let st2 = { '--c2': t.cardEdge, background: t.card, color: t.ink };
+                                        if (phase === 'quizzed') {
+                                            if (isCorrect)          st2 = { '--c2': t.green.e,  background: `linear-gradient(150deg, ${t.green.f}, ${t.green.e})`,  color: '#fff' };
+                                            else if (i === answer)  st2 = { '--c2': t.flame.e,  background: `linear-gradient(150deg, ${t.flame.f}, ${t.flame.e})`,  color: '#fff' };
+                                            else                    st2 = { '--c2': 'transparent', background: t.cardSub, color: t.faint, boxShadow: 'none' };
+                                        }
+                                        return (
+                                            <button key={i} onClick={() => answerQuiz(i)} disabled={phase === 'quizzed'} className="g-tile text-left"
+                                                style={{ padding: '13px 16px', borderRadius: 18, border: 'none', cursor: phase === 'quizzed' ? 'default' : 'pointer',
+                                                         fontFamily: FRED, fontWeight: 600, fontSize: 14, ...st2 }}>
+                                                {opt}
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                                {phase === 'quizzed' && (
+                                    <div className="fade-in" style={{ background: t.card, borderRadius: 18, padding: 16, boxShadow: `0 3px 0 ${t.cardEdge}` }}>
+                                        <p style={{ ...GLBL, fontSize: 9, color: t.faint, marginBottom: 5 }}>Text type</p>
+                                        <p style={{ fontFamily: FRED, fontWeight: 600, fontSize: 14.5, color: t.ink, lineHeight: 1.4 }}>{r.source}</p>
+                                        {/* Va aquí a propósito: es el momento en que el juego afirma quién dijo qué. */}
+                                        <p style={{ fontFamily: NUN, fontWeight: 600, fontSize: 10.5, color: t.faint, lineHeight: 1.5, marginTop: 10, paddingTop: 10, borderTop: `1px solid ${t.line}` }}>
+                                            ⚠️ {DISCLAIMER}
+                                        </p>
+                                    </div>
+                                )}
+                            </div>
+                        )}
+                    </div>
+                </div>
+
+                {/* ACCIÓN */}
+                <div className="shrink-0 px-4 py-3 pb-safe"
+                     style={{ borderTop: `1px solid ${t.navEdge}`, background: t.navBg, backdropFilter: 'blur(8px)' }}>
+                    <div className="w-full max-w-2xl mx-auto">
+                        {phase === 'hunt' && (
+                            <Btn3D t={t} tone="yellow" big onClick={confirmPick} disabled={picked === null} style={{ width: '100%' }}>
+                                {picked === null ? 'Tap the odd sentence' : 'Lock in my answer'}
+                            </Btn3D>
+                        )}
+                        {phase === 'hunted' && (
+                            <Btn3D t={t} tone="blue" big onClick={() => hasQuiz ? setPhase('quiz') : nextRound()} style={{ width: '100%' }}>
+                                {hasQuiz ? 'Next: where is it from?' : (current + 1 >= deck.length ? 'See results' : 'Next round')}
+                                <ChevronRight size={18}/>
+                            </Btn3D>
+                        )}
+                        {phase === 'quiz' && (
+                            <p style={{ ...GLBL, fontSize: 10, color: t.faint, textAlign: 'center', padding: '16px 0' }}>Pick one — no second chances</p>
+                        )}
+                        {phase === 'quizzed' && (
+                            <Btn3D t={t} tone="yellow" big onClick={nextRound} style={{ width: '100%' }}>
+                                {current + 1 >= deck.length ? 'See results' : 'Next round'}
+                                <ChevronRight size={18}/>
+                            </Btn3D>
+                        )}
+                    </div>
+                </div>
+            </div>
+        );
+    }
+
+    createRoot(document.getElementById('root')).render(<OddLineApp />);
+</script>
+<script src="periplo-sound.js"></script>
+<script src="periplo-gamebar.js"></script>
+</body>
+</html>

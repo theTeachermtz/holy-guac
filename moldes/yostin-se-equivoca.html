@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Yostin se equivoca | Periplo</title>
+    <!-- Producción guiada: Yostin dice algo mal de una tarjeta y el alumno lo corrige con dos frases
+         (lo que no es + lo que sí es). Reglas y banco: motores/yostin-se-equivoca.md -->
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🤦🏽‍♂️</text></svg>">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+
+    <script src="vendor/tailwind.js"></script>
+    <script>tailwind.config = { darkMode: 'class' };</script>
+    <script type="importmap">
+    {
+      "imports": {
+        "react": "./vendor/react.js",
+        "react/jsx-runtime": "./vendor/react.js",
+        "react-dom/client": "./vendor/react.js"
+      }
+    }
+    </script>
+    <script src="vendor/babel.min.js"></script>
+    <link rel="stylesheet" href="periplo.css">
+    <style>
+        body { font-family: Nunito, sans-serif; overscroll-behavior-y: none; -webkit-tap-highlight-color: transparent; }
+        .px-safe { padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
+        .g-btn { transition: transform .07s ease, box-shadow .07s ease;
+                 box-shadow: 0 5px 0 var(--c2), 0 8px 16px rgba(0,0,0,.16); }
+        .g-btn:active { transform: translateY(5px); box-shadow: 0 0 0 var(--c2), 0 2px 5px rgba(0,0,0,.18); }
+        .g-btn:disabled { filter: grayscale(.5) opacity(.55); box-shadow: 0 5px 0 var(--c2); cursor: not-allowed; }
+        .g-tile { transition: transform .08s ease, box-shadow .08s ease; box-shadow: 0 3px 0 var(--c2); }
+        .g-tile:active { transform: translateY(3px); box-shadow: 0 0 0 var(--c2); }
+        @keyframes popIn { 0%{transform:scale(.85);opacity:0} 60%{transform:scale(1.04)} 100%{transform:scale(1);opacity:1} }
+        .pop-in { animation: popIn .32s ease both; }
+        @keyframes shake { 0%,100%{transform:translateX(0)} 20%{transform:translateX(-8px)} 40%{transform:translateX(8px)} 60%{transform:translateX(-5px)} 80%{transform:translateX(5px)} }
+        .shake { animation: shake .38s ease; }
+        .shake2 { animation: shake2 .38s ease; }
+        @keyframes shake2 { 0%,100%{transform:translateX(0)} 20%{transform:translateX(-8px)} 40%{transform:translateX(8px)} 60%{transform:translateX(-5px)} 80%{transform:translateX(5px)} }
+        button { font-family: Fredoka, sans-serif; }
+        .ans-input { width: 100%; border: none; outline: none; background: transparent; font-family: Fredoka, sans-serif;
+                     font-weight: 600; font-size: 19px; padding: 12px 14px; border-radius: 14px; }
+    </style>
+    <script>
+      // Abierto desde el libro (?from=book): todas las salidas regresan al libro (igual que carriles.html).
+      (function () {
+        var q = new URLSearchParams(location.search);
+        if (q.get('from') !== 'book') return;
+        var back = new URLSearchParams();
+        ['demo', 'mock'].forEach(function (k) { if (q.get(k) === '1') back.set(k, '1'); });
+        window.PERIPLO_HOME_URL = 'student_book.html' + (back.toString() ? '?' + back.toString() : '');
+      })();
+    </script>
+    <script src="periplo-sky.js"></script>
+    <script id="paint-chrome-boot">(function(){try{
+        var d = localStorage.getItem('periplo-portal-theme') === 'dark';
+        var S = window.PERIPLO_SKY, c = S && (d ? S.dark : S.light)[S.now()];
+        document.documentElement.style.background = c ? c.bg.match(/#[0-9a-fA-F]{6}/g).pop() : (d ? '#120F26' : '#F6DEB4');   // cielo de la hora
+    }catch(e){}})();</script>
+</head>
+<body>
+<div id="root"></div>
+<script src="periplo-config.js"></script>
+<script src="periplo-words-en.js"></script>
+<script src="periplo-grammar.js"></script>
+<script src="periplo-audio.js"></script>
+<script src="periplo-combustible-store.js"></script>
+<script src="periplo-book-progress.js"></script>
+<script type="text/babel" data-type="module">
+    import React, { useState, useEffect, useRef } from 'react';
+    import { createRoot } from 'react-dom/client';
+
+    const FRED = "Fredoka, sans-serif";
+    const NUN  = "Nunito, sans-serif";
+
+    // Mismas llaves en los dos temas (una que falte pinta invisible en oscuro). Copiado de te-la-sabes-show.html.
+    const THEMES = {
+        light: {
+            dark: false,
+            bg: 'radial-gradient(120% 80% at 50% -10%, #FFF4DD 0%, #FCEAC9 55%, #F6DEB4 100%)',
+            ink: '#33303B', ink2: '#8A8295', faint: '#B6AEBC',
+            card: '#FFFFFF', cardSub: '#FBF4EA', line: 'rgba(50,40,30,0.08)', cardEdge: '#EAD9BE',
+            cardShadow: '0 4px 0 #EAD9BE, 0 12px 22px rgba(150,110,50,0.12)',
+            navBg: 'rgba(255,255,255,0.92)', navEdge: 'rgba(50,40,30,0.07)',
+            okBg: '#E3F7EC', noBg: '#FDE6EC', midBg: '#FFF3D6', stage: 'linear-gradient(160deg, #3A2A78, #1E1748)',
+            flame: { f: '#FF6A3D', e: '#D8431A' }, green: { f: '#22B26A', e: '#178A4F' },
+            blue:  { f: '#3B9BF0', e: '#1F73C9' }, yellow:{ f: '#FFC22E', e: '#E29400' },
+            purple:{ f: '#8B6CF0', e: '#6747D2' }, pink:  { f: '#FF5C8A', e: '#DB335F' },
+        },
+        dark: {
+            dark: true,
+            bg: 'radial-gradient(120% 80% at 50% -10%, #2A2150 0%, #1B1638 50%, #120F26 100%)',
+            ink: '#FBF7FF', ink2: '#A79FC9', faint: '#6E668F',
+            card: '#2A2350', cardSub: '#221C44', line: 'rgba(255,255,255,0.09)', cardEdge: '#15102E',
+            cardShadow: '0 4px 0 #15102E, 0 12px 24px rgba(0,0,0,0.4)',
+            navBg: 'rgba(36,30,68,0.94)', navEdge: 'rgba(255,255,255,0.08)',
+            okBg: '#1E4A38', noBg: '#4A1F35', midBg: '#4A3C1A', stage: 'linear-gradient(160deg, #4A3896, #241C58)',
+            flame: { f: '#FF7A45', e: '#C9461C' }, green: { f: '#2ED27E', e: '#19914F' },
+            blue:  { f: '#54A9FF', e: '#2E72CC' }, yellow:{ f: '#FFCE3D', e: '#D89C00' },
+            purple:{ f: '#A98BFF', e: '#7553E0' }, pink:  { f: '#FF6E9E', e: '#D43E72' },
+        },
+    };
+    if (window.PERIPLO_SKY) window.PERIPLO_SKY.tint(THEMES);   // fondo = cielo de la hora del libro (periplo-sky.js)
+    const GLBL = { fontFamily: FRED, fontWeight: 600, fontSize: 12, letterSpacing: '.13em', textTransform: 'uppercase' };
+
+    const safeGet = (k, d) => { try { return localStorage.getItem(k) || d; } catch (e) { return d; } };
+    const edgeColor = (bg) => { const m = String(bg).match(/#[0-9a-fA-F]{3,8}/g); return m ? m[m.length - 1] : bg; };
+    const paintChrome = (bg) => {
+        const borde = edgeColor(bg);
+        try {
+            document.documentElement.style.background = borde;
+            document.body.style.background = bg;
+            let meta = document.querySelector('meta[name="theme-color"]');
+            if (!meta) { meta = document.createElement('meta'); meta.name = 'theme-color'; document.head.appendChild(meta); }
+            meta.setAttribute('content', borde);
+        } catch (e) {}
+    };
+    const useTheme = () => {
+        const [themeKey, setThemeKey] = useState(() => safeGet('periplo-portal-theme', 'light'));
+        useEffect(() => {
+            const onTheme = e => setThemeKey(e.detail === 'dark' ? 'dark' : 'light');
+            window.addEventListener('periplo:theme', onTheme);
+            return () => window.removeEventListener('periplo:theme', onTheme);
+        }, []);
+        const t = THEMES[themeKey] || THEMES.light;
+        useEffect(() => { paintChrome(t.bg); }, [themeKey]);
+        return t;
+    };
+
+    // ── Parámetros, banco, libro ─────────────────────────────────────────
+    const params   = new URLSearchParams(window.location.search);
+    const STUDENT  = params.get('student') === 'true';
+    const QUIZ_ID  = params.get('id');
+    const QUIZ_UID = params.get('uid') || 'teacher_builder_001';
+    const BP = window.PERIPLO_BOOK_PROGRESS;
+    const FROM_BOOK = !!(BP && BP.ACTIVE);
+    const G  = window.PERIPLO_GRAMMAR;
+    const AUDIO = window.PERIPLO_AUDIO;
+    const homeUrl = () => window.PERIPLO_HOME_URL || (STUDENT ? null : 'hub.html');
+    const TRIES = 2;   // intentos por ronda; al segundo fallo se enseña la respuesta y la ronda regresa al final
+
+    // Árbitro con IA (functions/arbiter.js, kind 'transform', el mismo de Darts): la lista rechazó y no fue typo.
+    async function judgeCall(payload) {
+        const FB = 'https://www.gstatic.com/firebasejs/10.7.1/';
+        const [appMod, au, fn] = await Promise.all([import(FB + 'firebase-app.js'), import(FB + 'firebase-auth.js'), import(FB + 'firebase-functions.js')]);
+        const app = appMod.getApps().length ? appMod.getApp() : appMod.initializeApp(window.PERIPLO_FIREBASE_CONFIG);
+        const auth = au.getAuth(app);
+        await auth.authStateReady();
+        if (!auth.currentUser) await au.signInAnonymously(auth);
+        const call = fn.httpsCallable(fn.getFunctions(app, 'us-central1'), 'judgeAnswer', { timeout: 12000 });
+        return (await call(payload)).data || {};
+    }
+
+    async function loadBank() {
+        if (!QUIZ_ID) return null;
+        const FB = 'https://www.gstatic.com/firebasejs/10.7.1/';
+        const [appMod, fs] = await Promise.all([import(FB + 'firebase-app.js'), import(FB + 'firebase-firestore.js')]);
+        const app = appMod.getApps().length ? appMod.getApp() : appMod.initializeApp(window.PERIPLO_FIREBASE_CONFIG);
+        const snap = await fs.getDoc(fs.doc(fs.getFirestore(app), `artifacts/periplo-app-v1/users/${QUIZ_UID}/quizzes`, QUIZ_ID));
+        if (!snap.exists()) return null;
+        const d = snap.data();
+        return { title: (d.bank && d.bank.name) || d.title || 'Yostin se equivoca', fichas: (d.content && d.content.fichas) || [] };
+    }
+
+    // Frases de Yostin. En orden (no al azar): una distinta cada vez.
+    const YO_OK  = ['¡Uy, tienes razón! 🤦🏽‍♂️', 'Ah caray, me equivoqué 😅', '¡Cierto! Ya ni la hago 🙈', 'Órale, bien cachado 👀', '¡Ups! Gracias por corregirme 🙌🏽'];
+    const YO_NO  = 'Mmm, revisa la tarjeta y la frase 👀';
+    const YO_SHOW = 'Va, te digo cómo es. Esta regresa al final 📚';
+
+    // ── Utilidades ───────────────────────────────────────────────────────
+    // Teclado en español: el acento (´ o `) casi siempre es un intento de apóstrofe.
+    const tidy = (s) => String(s || '').replace(/[‘’ʼ´`]/g, "'");
+    // "No, he can't…": el No del principio es natural al corregir; no cuenta.
+    const stripNo = (s) => tidy(s).replace(/^\s*(no|nope|nah)\s*[,.!]?\s+(?=\S)/i, '');
+    const isRight = (accepted, input) => {
+        const s = stripNo(input).trim();
+        return !!s && !!(G && G.matches && G.matches(accepted, s));
+    };
+    // Teclado abierto: la pantalla mide lo que se ve (visualViewport), igual que darts.html.
+    const useViewport = () => {
+        const [m, setM] = useState({ h: null, top: 0 });
+        useEffect(() => {
+            const vv = window.visualViewport;
+            if (!vv) return;
+            let settle = [];
+            const sample = () => {
+                const closed = vv.height >= window.innerHeight - 1;
+                if (closed && (window.scrollY || document.documentElement.scrollTop)) window.scrollTo(0, 0);
+                setM({ h: vv.height, top: closed ? 0 : Math.round(vv.offsetTop) });
+            };
+            const onResize = () => { sample(); settle.forEach(clearTimeout); settle = [120, 320, 600].map(ms => setTimeout(sample, ms)); };
+            onResize();
+            vv.addEventListener('resize', onResize);
+            document.addEventListener('focusout', onResize);
+            return () => { vv.removeEventListener('resize', onResize); document.removeEventListener('focusout', onResize); settle.forEach(clearTimeout); };
+        }, []);
+        return m;
+    };
+    const shell = (vp) => ({ height: vp.h ? `${vp.h}px` : '100dvh', transform: `translateY(${vp.top}px)` });
+
+    const speak = (text, slow) => { try { AUDIO && AUDIO.speak(text, 'en', undefined, slow ? { rate: 0.7 } : null); } catch (e) {} };
+    // La consigna de las cajas sale de la tarjeta (ficha.ask: { no, yes }), para que diga lo que pide la frase:
+    // "❌ Lo que Brayan no puede" / "✅ Lo que sí puede". Sin ask, la genérica.
+    const askOf = (ficha) => ({ no: (ficha && ficha.ask && ficha.ask.no) || 'Lo que no es', yes: (ficha && ficha.ask && ficha.ask.yes) || 'Lo que sí es' });
+    // Pista: el arranque de la frase ("He can't …").
+    const skeleton = (s) => String(s || '').split(/\s+/).slice(0, 2).join(' ') + ' …';
+
+    // ── Piezas de UI (las mismas del show) ───────────────────────────────
+    const Btn3D = ({ t, tone = 'purple', big, disabled, onClick, children, style }) => {
+        const ac = t[tone] || t.purple;
+        return (
+            <button onClick={onClick} disabled={disabled} className="g-btn"
+                style={{
+                    '--c2': ac.e, background: `linear-gradient(150deg, ${ac.f}, ${ac.e})`,
+                    border: 'none', cursor: 'pointer', color: '#fff',
+                    borderRadius: big ? 20 : 16, padding: big ? '16px 22px' : '12px 16px', minHeight: 48,
+                    fontFamily: FRED, fontWeight: 600, fontSize: big ? 19 : 15,
+                    display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 9, ...style
+                }}>{children}</button>
+        );
+    };
+    const RoundBtn = ({ t, onClick, label, children, style }) => (
+        <button onClick={onClick} aria-label={label} className="g-tile"
+            style={{
+                '--c2': t.cardEdge, width: 44, height: 44, borderRadius: 14, flexShrink: 0,
+                background: t.card, border: 'none', color: t.ink2, cursor: 'pointer',
+                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                fontFamily: FRED, fontWeight: 700, fontSize: 15, ...style
+            }}>{children}</button>
+    );
+    const Card = ({ t, children, style, className = '' }) => (
+        <div className={className} style={{ background: t.card, borderRadius: 24, padding: 18, boxShadow: t.cardShadow, ...style }}>{children}</div>
+    );
+    const PBadge = ({ t }) => {
+        const style = {
+            '--c2': t.purple.e, width: 44, height: 44, flexShrink: 0, borderRadius: 14, border: 'none',
+            background: `linear-gradient(150deg, ${t.purple.f}, ${t.purple.e})`,
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            color: '#fff', fontFamily: FRED, fontWeight: 700, fontSize: 19
+        };
+        const url = homeUrl();
+        if (STUDENT && !FROM_BOOK || !url) return <div style={style}>P</div>;
+        return <button onClick={() => { window.location.href = url; }} aria-label="Volver al portal" className="g-tile" style={{ ...style, cursor: 'pointer' }}>P</button>;
+    };
+    const Ico = ({ d, size = 22, sw = 2.6, color = 'currentColor' }) => (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color}
+             strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round"><path d={d}/></svg>
+    );
+    const P_PAUSE = 'M9 5v14M15 5v14';
+
+    const Header = ({ t, sub, marker }) => (
+        <header className="px-safe" style={{
+            flexShrink: 0, display: 'flex', alignItems: 'center', gap: 8,
+            paddingTop: 'max(12px, calc(env(safe-area-inset-top, 0px) + 20px))', paddingRight: 12, paddingBottom: 10, paddingLeft: 12,
+            background: t.navBg, borderBottom: `1px solid ${t.navEdge}`, backdropFilter: 'blur(8px)'
+        }}>
+            <PBadge t={t}/>
+            <div style={{ flex: 1, minWidth: 0 }}>
+                <p style={{ fontFamily: FRED, fontWeight: 700, fontSize: 17, color: t.ink, lineHeight: 1.1, margin: 0 }}>Yostin se equivoca</p>
+                {sub && <p style={{ fontFamily: NUN, fontWeight: 700, fontSize: 12, color: t.ink2, marginTop: 2, marginBottom: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{sub}</p>}
+            </div>
+            {marker}
+            <RoundBtn t={t} onClick={() => window.PeriploGamebar && window.PeriploGamebar.open()} label="Pausa">
+                <Ico d={P_PAUSE} size={20} sw={3} color={t.ink2}/>
+            </RoundBtn>
+        </header>
+    );
+    const Pill = ({ t, children }) => (
+        <div style={{ height: 44, padding: '0 12px', borderRadius: 14, display: 'flex', alignItems: 'center', gap: 8,
+                      background: t.card, color: t.ink, fontFamily: FRED, fontWeight: 700, fontSize: 15, flexShrink: 0 }}>{children}</div>
+    );
+
+    // Yostin con su burbuja. onSay: tocarla repite lo que dijo.
+    const Yostin = ({ t, children, onSay, small, actions }) => (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', maxWidth: 560 }}>
+            <div style={{ width: small ? 44 : 52, height: small ? 44 : 52, borderRadius: 18, flexShrink: 0, background: t.stage,
+                          display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: small ? 24 : 28 }}>👷🏽‍♂️</div>
+            <div onClick={onSay} style={{ background: t.card, borderRadius: 16, padding: '10px 14px', boxShadow: t.cardShadow, flex: 1, cursor: onSay ? 'pointer' : 'default' }}>
+                <div style={{ fontFamily: NUN, fontWeight: 800, fontSize: small ? 14 : 16, color: t.ink, margin: 0 }}>{children}</div>
+                {actions && <div onClick={e => e.stopPropagation()} style={{ display: 'flex', gap: 8, marginTop: 8 }}>{actions}</div>}
+            </div>
+        </div>
+    );
+
+    // La tarjeta: de quién es y, por renglón, lo que NO y lo que SÍ.
+    const Ficha = ({ t, ficha }) => (
+        <Card t={t} style={{ width: '100%', maxWidth: 560, padding: 14 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+                <span style={{ fontSize: 26, lineHeight: 1 }}>{ficha.emoji}</span>
+                <p style={{ fontFamily: FRED, fontWeight: 700, fontSize: 17, color: t.ink, margin: 0 }}>{ficha.title}</p>
+            </div>
+            {(ficha.rows || []).map((r, i) => (
+                <div key={i} style={{ display: 'grid', gridTemplateColumns: '30px 1fr 1fr', alignItems: 'center', gap: 6, padding: '5px 0', borderTop: `1px solid ${t.line}` }}>
+                    <span style={{ fontSize: 22, lineHeight: 1, textAlign: 'center' }}>{r.e}</span>
+                    <span style={{ fontFamily: NUN, fontWeight: 700, fontSize: 14, color: t.ink, background: t.noBg, borderRadius: 10, padding: '4px 8px' }}>❌ {r.no}</span>
+                    <span style={{ fontFamily: NUN, fontWeight: 700, fontSize: 14, color: t.ink, background: t.okBg, borderRadius: 10, padding: '4px 8px' }}>✅ {r.yes}</span>
+                </div>
+            ))}
+        </Card>
+    );
+
+    // ── Pantallas ────────────────────────────────────────────────────────
+    // Molde único de instrucciones (el de Carriles / Chat / Escena / Pares): tarjeta blanca con borde tinta
+    // sobre el juego oscurecido, filas lila, botón coral. Nada de crema.
+    const Welcome = ({ t, total, onStart }) => {
+        const INK = '#2b2d42';
+        const rows = [
+            ['🪪', 'Mira la tarjeta: ❌ lo que no es, ✅ lo que sí es.'],
+            ['✏️', 'Escribe dos frases: lo que no es, y lo que sí es.'],
+            ['💡', 'Si te atoras, pide pista: te da cómo empieza cada frase.'],
+            ['🔁', 'Si fallas dos veces te digo cómo es, y esa regresa al final.'],
+        ];
+        return (
+            <div style={{ position: 'fixed', inset: 0, zIndex: 50, display: 'flex', padding: 16, background: 'rgba(43,45,66,.5)', backdropFilter: 'blur(3px)', WebkitBackdropFilter: 'blur(3px)' }}>
+                <div className="pop-in" style={{ width: '100%', maxWidth: 390, maxHeight: 'calc(100dvh - 32px)', overflowY: 'auto', margin: 'auto', background: '#fff', border: `4px solid ${INK}`, borderRadius: 28, boxShadow: `0 8px 0 ${INK}`, padding: '22px 20px 20px', textAlign: 'center', color: INK }}>
+                    <div style={{ fontSize: 54, lineHeight: 1 }}>🤦🏽‍♂️</div>
+                    <h1 style={{ fontFamily: FRED, fontWeight: 700, fontSize: 27, margin: '8px 0 12px', lineHeight: 1.1 }}>Instrucciones de la dinámica</h1>
+                    <div style={{ textAlign: 'left', marginBottom: 12 }}>
+                        <Yostin t={t} small>Hoy ando bien despistado 😅 Voy a decir {total} cosas mal. ¡Corrígeme!</Yostin>
+                    </div>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, textAlign: 'left', marginBottom: 18 }}>
+                        {rows.map(([e, txt]) => (
+                            <div key={e} style={{ display: 'flex', alignItems: 'center', gap: 10, background: '#f1f4ff', borderRadius: 14, padding: '10px 12px' }}>
+                                <span style={{ fontSize: 24, lineHeight: 1, flexShrink: 0 }}>{e}</span>
+                                <p style={{ fontFamily: FRED, fontWeight: 500, fontSize: 16, color: INK, margin: 0, lineHeight: 1.3 }}>{txt}</p>
+                            </div>
+                        ))}
+                    </div>
+                    <div style={{ position: 'sticky', bottom: 0, paddingBottom: 6, background: '#fff' }}>
+                        <button onClick={onStart} style={{ width: '100%', border: `4px solid ${INK}`, borderRadius: 18, padding: 14, background: '#ff4d6d', color: '#fff', boxShadow: `0 6px 0 ${INK}`, cursor: 'pointer', fontFamily: FRED, fontWeight: 700, fontSize: 20 }}>Entendido, ¡A jugar!</button>
+                    </div>
+                </div>
+            </div>
+        );
+    };
+
+    // Un renglón de respuesta (lo que no / lo que sí).
+    const Answer = ({ t, label, value, onChange, onEnter, state, hint, inputRef, locked, onFocus }) => {
+        const bg = state === 'ok' ? t.okBg : state === 'bad' ? t.noBg : t.cardSub;
+        return (
+            <div style={{ width: '100%' }}>
+                <p style={{ ...GLBL, fontSize: 11, color: t.ink2, margin: '0 0 4px 4px' }}>{label}</p>
+                <div style={{ position: 'relative', background: bg, borderRadius: 14, border: `2px solid ${state === 'bad' ? t.pink.f : 'transparent'}`, transition: 'background .2s' }}>
+                    <input ref={inputRef} className="ans-input" value={value} readOnly={locked} onFocus={onFocus}
+                        placeholder={hint || 'toca y escribe'}
+                        onChange={e => onChange(e.target.value)}
+                        onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); onEnter(); } }}
+                        autoCapitalize="sentences" autoCorrect="off" autoComplete="off" spellCheck={false} inputMode="text"
+                        style={{ color: t.ink, paddingRight: state === 'ok' ? 40 : 14 }}/>
+                    {state === 'ok' && <span style={{ position: 'absolute', right: 12, top: '50%', transform: 'translateY(-50%)', fontSize: 20 }}>✅</span>}
+                </div>
+            </div>
+        );
+    };
+
+    // ── Una ronda ────────────────────────────────────────────────────────
+    // onDone({ clean, shown }) — clean = las dos a la primera y sin pista; shown = se le enseñó la respuesta.
+    const Round = ({ t, ficha, round, yoIdx, onDone }) => {
+        const [vals, setVals] = useState({ no: '', yes: '' });
+        const [state, setState] = useState({ no: null, yes: null });   // null · ok · bad
+        const [tries, setTries] = useState(0);
+        const [typoUsed, setTypoUsed] = useState({});
+        const [hinted, setHinted] = useState(false);
+        const [note, setNote] = useState('');
+        const [judging, setJudging] = useState(false);
+        const [phase, setPhase] = useState('answer');                  // answer · ok · shown
+        const [shake, setShake] = useState(0);
+        const refNo = useRef(null), refYes = useRef(null);
+        const scRef = useRef(null), ansRef = useRef(null);
+        // Con el teclado abierto, la vista se centra en donde escribe: las dos cajas (Israel, 4-dic).
+        const frame = () => [0, 350, 700].forEach(ms => setTimeout(() => {
+            const sc = scRef.current, box = ansRef.current, a = document.activeElement;
+            if (!sc || !box || (a !== refNo.current && a !== refYes.current)) return;
+            const top = box.offsetTop - Math.max(8, (sc.clientHeight - box.offsetHeight) / 2);
+            sc.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+        }, ms));
+        useEffect(() => {
+            if (!window.visualViewport) return;
+            window.visualViewport.addEventListener('resize', frame);
+            return () => window.visualViewport.removeEventListener('resize', frame);
+        }, []);
+        const row = (ficha.rows || [])[round.row] || {};
+        const ask = askOf(ficha);
+
+        useEffect(() => { setTimeout(() => speak(round.wrong), 300); setTimeout(() => refNo.current && refNo.current.focus(), 60); }, []);
+
+        const setVal = (k, v) => { setVals(s => ({ ...s, [k]: v })); if (state[k] === 'bad') setState(s => ({ ...s, [k]: null })); setNote(''); };
+
+        // Revisa un renglón: lista → typo (una vez, no cuesta) → Gemini. Devuelve { ok, typo, why }.
+        const check = async (k) => {
+            const accepted = round[k] || [];
+            const input = vals[k];
+            if (isRight(accepted, input)) return { ok: true };
+            const typo = G && G.typoCheck ? G.typoCheck(accepted, stripNo(input), { extraWords: round.wrong }) : null;
+            if (typo && !typoUsed[k]) return { typo: typo.message };
+            if (!QUIZ_ID) return { ok: false };
+            const instruction = k === 'no'
+                ? `Corrige a Yostin con una oración negativa completa: lo que NO es, según la tarjeta (❌ ${row.no}).`
+                : `Di en una oración completa lo que SÍ es, según la tarjeta (✅ ${row.yes}).`;
+            const v = await judgeCall({ kind: 'transform', uid: QUIZ_UID, quizId: QUIZ_ID, original: round.wrong, instruction,
+                                        accepted, answer: stripNo(input).trim() }).then(r => r || {}, () => ({}));
+            return { ok: !!v.ok, why: v.why };
+        };
+
+        const submit = async () => {
+            if (phase !== 'answer' || judging) return;
+            const todo = ['no', 'yes'].filter(k => state[k] !== 'ok');
+            const empty = todo.find(k => !vals[k].trim());
+            if (empty) { (empty === 'no' ? refNo : refYes).current?.focus(); setNote(empty === 'no' ? `Primero escribe: ${ask.no.toLowerCase()}.` : `Ahora escribe: ${ask.yes.toLowerCase()}.`); return; }
+            const needsJudge = todo.some(k => !isRight(round[k] || [], vals[k]));
+            if (needsJudge && QUIZ_ID) { setJudging(true); setNote('Revisando…'); }
+            const res = {};
+            for (const k of todo) res[k] = await check(k);
+            setJudging(false); setNote('');
+            const nextState = { ...state };
+            todo.forEach(k => { nextState[k] = res[k].ok ? 'ok' : res[k].typo ? null : 'bad'; });
+            setState(nextState);
+            const typos = todo.filter(k => res[k].typo);
+            if (nextState.no === 'ok' && nextState.yes === 'ok') {
+                setPhase('ok');
+                // Pasa a la siguiente cuando acaba de leer las DOS frases (4-dic, Israel: se cortaba
+                // la segunda). Respaldo por si el audio nunca avisa el final.
+                const clean = tries === 0 && !hinted && !Object.keys(typoUsed).length;
+                let gone = false;
+                const go = () => { if (gone) return; gone = true; onDone({ clean, shown: false }); };
+                const fallback = setTimeout(go, 12000);
+                try {
+                    AUDIO.speakSeq([{ text: round.no[0], lang: 'en' }, { text: round.yes[0], lang: 'en' }],
+                        { gap: 250, onEnd: () => { clearTimeout(fallback); setTimeout(go, 700); } });
+                } catch (e) { clearTimeout(fallback); setTimeout(go, 1900); }
+                return;
+            }
+            if (typos.length && todo.every(k => res[k].ok || res[k].typo)) {
+                setTypoUsed(u => ({ ...u, ...Object.fromEntries(typos.map(k => [k, true])) }));
+                setNote(res[typos[0]].typo + ' Corrígela.');
+                setShake(s => s + 1);
+                return;
+            }
+            setTypoUsed(u => ({ ...u, ...Object.fromEntries(typos.map(k => [k, true])) }));
+            const n = tries + 1;
+            setTries(n);
+            setShake(s => s + 1);
+            if (n >= TRIES) { setPhase('shown'); speak(`${round.no[0]} ${round.yes[0]}`); return; }
+            const why = todo.map(k => res[k].why).find(Boolean);
+            setNote(why || YO_NO);
+            const firstBad = nextState.no !== 'ok' ? refNo : refYes;
+            setTimeout(() => firstBad.current && firstBad.current.focus(), 50);
+        };
+
+        const hintNo  = hinted ? skeleton(round.no[0]) : '';
+        const hintYes = hinted ? skeleton(round.yes[0]) : '';
+
+        return (
+            <div ref={scRef} style={{ position: 'relative', flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '12px 16px 0', gap: 12, minHeight: 0 }}>
+                {/* Lo que dijo Yostin va arriba de la tarjeta, con dos botones: normal y lento */}
+                <Yostin t={t} actions={phase === 'answer' && <>
+                        <Btn3D t={t} tone="purple" onClick={() => speak(round.wrong)} style={{ minHeight: 40, padding: '8px 14px', fontSize: 14 }}>🔊 Escuchar</Btn3D>
+                        <Btn3D t={t} tone="purple" onClick={() => speak(round.wrong, true)} style={{ minHeight: 40, padding: '8px 14px', fontSize: 14 }}>🐢 Lento</Btn3D>
+                    </>}>
+                    {phase === 'answer' && <>"{round.wrong}" <span style={{ color: t.ink2, fontWeight: 700 }}>¿verdad?</span></>}
+                    {phase === 'ok' && YO_OK[yoIdx % YO_OK.length]}
+                    {phase === 'shown' && YO_SHOW}
+                </Yostin>
+                <Ficha t={t} ficha={ficha}/>
+
+                <div ref={ansRef} className={shake && phase === 'answer' ? (shake % 2 ? 'shake' : 'shake2') : ''} style={{ width: '100%', maxWidth: 560, display: 'flex', flexDirection: 'column', gap: 10 }}>
+                    {phase === 'shown' ? (
+                        <Card t={t} style={{ padding: 16, background: t.midBg }}>
+                            <p style={{ fontFamily: FRED, fontWeight: 700, fontSize: 19, color: t.ink, margin: 0 }}>❌ {round.no[0]}</p>
+                            <p style={{ fontFamily: FRED, fontWeight: 700, fontSize: 19, color: t.ink, margin: '6px 0 0' }}>✅ {round.yes[0]}</p>
+                        </Card>
+                    ) : (
+                        <>
+                            <Answer t={t} label={`❌ ${ask.no}`} value={vals.no} onChange={v => setVal('no', v)} state={state.no} hint={hintNo}
+                                inputRef={refNo} locked={state.no === 'ok' || phase !== 'answer'} onFocus={frame}
+                                onEnter={() => { if (!vals.yes.trim() && state.yes !== 'ok') refYes.current && refYes.current.focus(); else submit(); }}/>
+                            <Answer t={t} label={`✅ ${ask.yes}`} value={vals.yes} onChange={v => setVal('yes', v)} state={state.yes} hint={hintYes}
+                                inputRef={refYes} locked={state.yes === 'ok' || phase !== 'answer'} onEnter={submit} onFocus={frame}/>
+                        </>
+                    )}
+                    {note && <p style={{ fontFamily: NUN, fontWeight: 800, fontSize: 14, color: t.flame.f, margin: 0, textAlign: 'center' }}>{note}</p>}
+                </div>
+
+                {/* Zona del pulgar: lo que se toca va abajo */}
+                <div className="pb-safe" style={{ marginTop: 'auto', width: '100%', maxWidth: 560, display: 'flex', gap: 10, paddingBottom: 14, paddingTop: 4 }}>
+                    {phase === 'answer' && (
+                        <>
+                            <Btn3D t={t} tone="yellow" disabled={hinted || judging} onClick={() => { setHinted(true); (state.no === 'ok' ? refYes : refNo).current?.focus(); }}>💡 Pista</Btn3D>
+                            <Btn3D t={t} tone="green" big disabled={judging} onClick={submit} style={{ flex: 1 }}>{judging ? 'Revisando…' : 'Corregir ✓'}</Btn3D>
+                        </>
+                    )}
+                    {phase === 'shown' && <Btn3D t={t} tone="flame" big onClick={() => onDone({ clean: false, shown: true })} style={{ flex: 1 }}>Siguiente ➜</Btn3D>}
+                </div>
+            </div>
+        );
+    };
+
+    // ── Reporte ──────────────────────────────────────────────────────────
+    const Results = ({ t, bank, total, cleanN, missed, stars, onRestart }) => {
+        const url = homeUrl();
+        return (
+            <div style={{ flex: 1, overflowY: 'auto', padding: 20 }}>
+                <div style={{ maxWidth: 560, margin: '0 auto' }}>
+                    <Card t={t} className="pop-in" style={{ textAlign: 'center', padding: 22, marginBottom: 14 }}>
+                        <p style={{ ...GLBL, color: t.ink2, margin: 0 }}>{bank.title}</p>
+                        <p style={{ fontFamily: FRED, fontWeight: 700, fontSize: 40, color: t.ink, margin: '6px 0 0' }}>{cleanN} <span style={{ color: t.ink2, fontSize: 24 }}>de {total}</span></p>
+                        <p style={{ fontFamily: NUN, fontWeight: 700, fontSize: 14, color: t.ink2, margin: '2px 0 0' }}>a la primera y sin pista</p>
+                        {stars && <p style={{ fontSize: 26, margin: '8px 0 0' }}>{'⭐'.repeat(stars.n)}<span style={{ opacity: .25 }}>{'⭐'.repeat(3 - stars.n)}</span></p>}
+                        {stars && <p style={{ fontFamily: NUN, fontWeight: 700, fontSize: 13, color: t.ink2, margin: '2px 0 0' }}>{stars.why}</p>}
+                    </Card>
+                    <Yostin t={t} small>{missed.length === 0 ? '¡No se te pasó ni una! Ya no te vuelvo a querer engañar 😂' : '¡Gracias por corregirme! Estas te costaron, repásalas 📚'}</Yostin>
+                    {missed.length > 0 && (
+                        <Card t={t} style={{ marginTop: 14 }}>
+                            <p style={{ ...GLBL, color: t.ink2, margin: '0 0 8px' }}>📚 Para repasar</p>
+                            {missed.map((r, i) => (
+                                <div key={i} style={{ padding: '7px 0', borderTop: `1px solid ${t.line}` }}>
+                                    <p style={{ fontFamily: FRED, fontWeight: 700, fontSize: 16, color: t.ink, margin: 0 }}>❌ {r.no[0]}</p>
+                                    <p style={{ fontFamily: FRED, fontWeight: 700, fontSize: 16, color: t.ink, margin: '2px 0 0' }}>✅ {r.yes[0]}</p>
+                                </div>
+                            ))}
+                        </Card>
+                    )}
+                    <div className="pb-safe" style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 16, paddingBottom: 10 }}>
+                        <Btn3D t={t} tone="purple" onClick={onRestart}>↺ Volver a empezar</Btn3D>
+                        {url && (!STUDENT || FROM_BOOK)
+                            ? <Btn3D t={t} tone="blue" onClick={async () => { try { await window.__retoSaving; } catch (e) {} window.location.href = url; }}>{FROM_BOOK ? '🏠 Volver al portal' : 'Terminar'}</Btn3D>
+                            : <p style={{ fontFamily: NUN, fontWeight: 700, fontSize: 14, color: t.ink2, textAlign: 'center' }}>Para salir, solo cierra esta pestaña de tu navegador.</p>}
+                    </div>
+                </div>
+            </div>
+        );
+    };
+
+    // ── App ──────────────────────────────────────────────────────────────
+    const App = () => {
+        const t = useTheme();
+        const vp = useViewport();
+        const [bank, setBank] = useState(undefined);            // undefined = cargando · null = no hay
+        const [gameState, setGameState] = useState('welcome');  // welcome · playing · end
+        const [queue, setQueue] = useState([]);
+        const [pos, setPos] = useState(0);
+        const [clean, setClean] = useState({});                 // key → true
+        const [missed, setMissed] = useState({});               // key → ronda (se le enseñó la respuesta)
+        const [yoIdx, setYoIdx] = useState(0);
+        const [stars, setStars] = useState(null);
+
+        useEffect(() => { loadBank().then(b => setBank(b), e => { console.warn(e); setBank(null); }); }, []);
+
+        const ALL = bank ? bank.fichas.flatMap((f, fi) => (f.rounds || []).map((r, ri) => ({ ...r, fi, key: `${fi}-${ri}` }))) : [];
+
+        const startGame = () => {
+            try { AUDIO && AUDIO.preload && AUDIO.preload(ALL.flatMap(r => [r.wrong, `${r.no[0]} ${r.yes[0]}`])); } catch (e) {}
+            setQueue(ALL); setPos(0); setClean({}); setMissed({}); setStars(null); setGameState('playing');
+        };
+
+        const onDone = ({ clean: c, shown }) => {
+            const cur = queue[pos];
+            const nClean = c && !cur.again ? { ...clean, [cur.key]: true } : clean;
+            setClean(nClean);
+            let q = queue;
+            if (shown) {
+                setMissed(m => ({ ...m, [cur.key]: cur }));
+                // La falla regresa al final, una vez.
+                if (!cur.again) { q = [...queue, { ...cur, again: true }]; setQueue(q); }
+            }
+            setYoIdx(i => i + 1);
+            const n = pos + 1;
+            if (n >= q.length) { finish(nClean); return; }
+            setPos(n);
+        };
+
+        const finish = (nClean) => {
+            setGameState('end');
+            const cleanN = Object.keys(nClean).length;
+            if (BP) {
+                const n = BP.pctStars(cleanN, ALL.length);
+                setStars({ n, why: BP.pctWhy(n, k => `corrige ${k} a la primera y sin pista`) });
+                if (FROM_BOOK) window.__retoSaving = BP.markReto('equivoca', n);
+            }
+        };
+
+        if (bank === undefined) return <div style={{ minHeight: '100dvh', background: t.bg }}><Header t={t} sub="Cargando…"/></div>;
+        if (!bank || !ALL.length) return (
+            <div style={{ minHeight: '100dvh', background: t.bg, color: t.ink }}>
+                <Header t={t} sub=""/>
+                <p style={{ padding: 30, fontFamily: FRED, fontSize: 18 }}>No encontré el banco de esta casilla.</p>
+            </div>
+        );
+
+        const cur = queue[pos];
+        const ficha = cur ? bank.fichas[cur.fi] : null;
+        const sub = gameState === 'playing' && ficha ? `${bank.title} · ${ficha.title}` : bank.title;
+        const marker = gameState === 'playing' ? <Pill t={t}><span style={{ color: t.ink2 }}>{pos + 1}/{queue.length}</span></Pill> : null;
+
+        return (
+            <div style={{ ...shell(vp), display: 'flex', flexDirection: 'column', background: t.bg, color: t.ink }}>
+                <Header t={t} sub={sub} marker={marker}/>
+                {gameState === 'welcome' && <Welcome t={t} bank={bank} total={ALL.length} onStart={startGame}/>}
+                {gameState === 'playing' && cur && <Round key={`${pos}-${cur.key}`} t={t} ficha={ficha} round={cur} yoIdx={yoIdx} onDone={onDone}/>}
+                {gameState === 'end' && <Results t={t} bank={bank} total={ALL.length} cleanN={Object.keys(clean).length}
+                    missed={Object.values(missed)} stars={stars} onRestart={() => setGameState('welcome')}/>}
+            </div>
+        );
+    };
+
+    createRoot(document.getElementById('root')).render(<App/>);
+</script>
+<script src="periplo-sound.js"></script>
+<script src="periplo-gamebar.js"></script>
+</body>
+</html>

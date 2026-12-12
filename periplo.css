@@ -1,0 +1,141 @@
+/* ============================================================
+   PERIPLO — Hoja de estilos compartida
+   Edita SOLO este archivo para cambiar estilos en todos los juegos a la vez
+   ============================================================ */
+
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800;900&display=swap');
+
+/* Base */
+body {
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    background-color: #09090b;
+    overflow: hidden;
+    overscroll-behavior-y: none;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: manipulation;
+}
+
+/* ---- Safe area (isla dinámica / notch arriba + barra de gestos abajo) ----
+
+   La clase va DOBLE a propósito: `.pt-safe.pt-safe` tiene especificidad (0,2,0).
+   Tailwind CDN inyecta su hoja con `document.head.append()`, o sea DESPUÉS de
+   este archivo, así que con especificidad igual cualquier `p-4` / `py-3` en el
+   mismo elemento le ganaba a `.pt-safe` y la dejaba sin efecto — sin avisar de
+   nada. Con la clase repetida ya no hay forma de que la pisen por accidente.
+
+   El `max()` garantiza un mínimo donde no hay recorte de pantalla (escritorio,
+   Android sin muesca), porque env() ahí vale 0 y el elemento se quedaba pegado
+   al borde superior. 10px arriba iguala el `py-2.5` de los banners del repo. */
+.pt-safe.pt-safe { padding-top:    max(10px, calc(env(safe-area-inset-top, 0px) + 20px)); }
+.pb-safe.pb-safe { padding-bottom: max(20px, env(safe-area-inset-bottom, 20px)); }
+
+/* Variantes para cuando el inset debe ir como margen o como alto reservado
+   (cabeceras flotantes que no pueden crecer por dentro). */
+.mt-safe.mt-safe { margin-top:     max(10px, calc(env(safe-area-inset-top, 0px) + 20px)); }
+.h-safe-top      { height:         env(safe-area-inset-top, 0px); }
+
+/* ---- Pantalla centrada que NO se come su contenido ----
+
+   `justify-content: center` con una tarjeta más alta que la pantalla reparte el
+   sobrante arriba y abajo, y esas dos mitades quedan inalcanzables: no hay
+   scroll en ningún lado y el principio de la tarjeta se pierde debajo de la
+   isla. Los márgenes automáticos hacen lo mismo cuando sobra espacio, pero se
+   colapsan a 0 en cuanto falta — que es justo lo que se necesita.
+
+   Se aplica junto a `flex flex-col items-center`; sustituye a `justify-center`
+   y a `min-h-screen-safe` (el alto tiene que ser definido para poder scrollear).
+   Clase doble por lo mismo de siempre: Tailwind se inyecta después. */
+.screen-center.screen-center {
+    height: 100dvh;
+    overflow-y: auto;
+    justify-content: flex-start;
+}
+.screen-center > * { margin-top: auto; margin-bottom: auto; }
+.min-h-screen-safe { min-height: 100vh; min-height: 100dvh; }
+.h-screen-safe { height: 100vh; height: -webkit-fill-available; height: 100dvh; }
+
+/* ---- Input de captura (teclado móvil invisible) ---- */
+/* Colocar encima del área de respuesta; elementos visuales debajo con pointer-events-none */
+.capture-input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    border: 0;
+    background: transparent;
+    color: transparent;
+    font-size: 16px; /* evita zoom automático en iOS */
+    caret-color: transparent;
+    cursor: text;
+    -webkit-user-select: text;
+    user-select: text;
+}
+
+/* ---- Flip de tarjeta 3D ---- */
+.perspective-1000   { perspective: 1000px; }
+.transform-style-3d { transform-style: preserve-3d; }
+.backface-hidden    { backface-visibility: hidden; }
+.rotate-y-180       { transform: rotateY(180deg); }
+
+/* Scrollbar personalizado */
+.custom-scrollbar::-webkit-scrollbar { width: 6px; height: 6px; }
+.custom-scrollbar::-webkit-scrollbar-thumb { background: #3f3f46; border-radius: 4px; }
+
+/* Textura de tarjeta (flashcards, anagram, emojispell) */
+.card-texture {
+    background-color: #18181b;
+    background-image: url("data:image/svg+xml,%3Csvg width='100' height='100' viewBox='0 0 100 100' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100' height='100' filter='url(%23noise)' opacity='0.02'/%3E%3C/svg%3E");
+}
+
+/* ---- Animaciones compartidas ---- */
+
+@keyframes spin-slow { 100% { transform: rotate(360deg); } }
+.animate-spin-slow { animation: spin-slow 8s linear infinite; }
+
+/* shake — respuesta visual a error de input */
+@keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    20%       { transform: translateX(-8px) rotate(-1deg); }
+    40%       { transform: translateX(8px)  rotate(1deg); }
+    60%       { transform: translateX(-8px) rotate(-1deg); }
+    80%       { transform: translateX(8px)  rotate(1deg); }
+}
+.animate-shake { animation: shake 0.4s cubic-bezier(.36,.07,.19,.97) both; }
+
+/* fade-in — entrada suave de pantallas */
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+.fade-in { animation: fade-in 0.3s ease-out; }
+
+/* explode — partículas de celebración */
+@keyframes explodeUp {
+    0%   { transform: translateY(0) scale(0.5); opacity: 1; }
+    100% { transform: translateY(-80px) scale(1.5); opacity: 0; }
+}
+.particle { animation: explodeUp 1s ease-out forwards; position: absolute; font-size: 2rem; }
+
+@keyframes pop {
+    0%   { transform: scale(1); }
+    50%  { transform: scale(1.1); }
+    100% { transform: scale(1); }
+}
+.animate-pop { animation: pop 0.3s ease-out; }
+
+@keyframes zoom-in-95 {
+    from { opacity: 0; transform: scale(.95); }
+    to   { opacity: 1; transform: scale(1); }
+}
+.zoom-in-95 { animation: zoom-in-95 0.3s ease-out; }
+
+@keyframes slide-in-from-top-4 {
+    from { transform: translateY(-1rem); opacity: 0; }
+    to   { transform: translateY(0);     opacity: 1; }
+}
+.slide-in-from-top-4 { animation: slide-in-from-top-4 0.3s ease-out; }
+
+@keyframes float {
+    0%, 100% { transform: translateY(0px) rotate(-1deg); }
+    50%       { transform: translateY(-8px) rotate(1deg); }
+}
+.animate-float { animation: float 6s ease-in-out infinite; }

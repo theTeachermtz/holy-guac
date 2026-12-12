@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>El Volcán · Demo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  :root { --ink: #1f1a2e; --sun: #ffd166; --lava: #ff7a1a; }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #2a1638; touch-action: none;
+               font-family: 'Fredoka', system-ui, sans-serif; color: var(--ink); user-select: none; -webkit-user-select: none; }
+  canvas#scene { display: block; }
+  .hidden { display: none !important; }
+
+  #top { position: fixed; top: 0; left: 0; right: 0; padding: max(10px, calc(env(safe-area-inset-top, 0px) + 20px)) 12px 0; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; }
+  #qcard { width: 100%; max-width: 560px; background: #fff; border: 4px solid var(--ink); border-radius: 22px; box-shadow: 0 6px 0 var(--ink);
+           padding: 10px 14px 12px; text-align: center; transform: translateY(-140%); transition: transform .35s cubic-bezier(.3,1.4,.5,1); }
+  #qcard.in { transform: none; }
+  #qnum { font-size: 13px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #9a3412; }
+  #qtext { font-size: 22px; font-weight: 700; line-height: 1.2; margin-top: 2px; }
+  #qtext b { color: #e85d04; }
+  #timer { height: 10px; border-radius: 6px; background: #f3e8ff; border: 2px solid var(--ink); margin-top: 8px; overflow: hidden; }
+  #timer i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #ff4d00, #ffb703); transform-origin: left; }
+
+  #count { position: fixed; left: 50%; top: 46%; transform: translate(-50%, -50%); font-size: 120px; font-weight: 700; color: #fff;
+           -webkit-text-stroke: 5px var(--ink); text-shadow: 0 8px 0 var(--ink); pointer-events: none; }
+  #count { opacity: 0; }
+  #count.pop { animation: pop .9s ease-out forwards; }
+  @keyframes pop { 0% { transform: translate(-50%, -50%) scale(.3); opacity: 0; } 25% { transform: translate(-50%, -50%) scale(1.15); opacity: 1; } 100% { transform: translate(-50%, -50%) scale(1); opacity: .0; } }
+
+  #bottom { position: fixed; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; align-items: center; gap: 8px;
+            padding: 0 12px max(14px, env(safe-area-inset-bottom)); pointer-events: none; }
+  #hint { font-weight: 700; font-size: 17px; color: #fff; text-shadow: 0 2px 4px rgba(0,0,0,.8); text-align: center; min-height: 22px; }
+  #players { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+  .pl { background: #fff; border: 3px solid var(--ink); border-radius: 14px; padding: 3px 9px; font-weight: 700; font-size: 15px;
+        box-shadow: 0 3px 0 var(--ink); display: flex; align-items: center; gap: 5px; }
+  .pl.ghost { background: #e9e3ff; opacity: .8; }
+  .pl.me { outline: 3px solid var(--sun); }
+
+  .overlay { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(20,10,30,.55); backdrop-filter: blur(3px); z-index: 10; }
+  .panel { width: 100%; max-width: 420px; max-height: 92dvh; overflow: auto; background: #fff; border: 4px solid var(--ink); border-radius: 28px; box-shadow: 0 8px 0 var(--ink); padding: 20px 18px 18px; text-align: center; }
+  .panel .big { font-size: 48px; }
+  .panel h1 { font-size: 25px; margin: 6px 0 12px; }
+  .rows { display: flex; flex-direction: column; gap: 8px; text-align: left; margin-bottom: 14px; }
+  .rows div { background: #fff4e6; border-radius: 14px; padding: 9px 12px; font-weight: 500; font-size: 15px; display: flex; gap: 10px; align-items: center; }
+  .rows span { font-size: 22px; }
+  .setup { margin-bottom: 14px; text-align: left; }
+  .setup label { display: block; font-weight: 700; font-size: 14px; margin: 8px 0 6px; }
+  .seg { display: flex; gap: 6px; }
+  .seg button { flex: 1; border: 3px solid var(--ink); border-radius: 14px; background: #fff; font-family: inherit; font-weight: 700; font-size: 15px; padding: 8px 4px; cursor: pointer; }
+  .seg button.on { background: #e85d04; color: #fff; }
+  .btn { width: 100%; border: 3px solid var(--ink); border-radius: 20px; font-family: inherit; font-weight: 700; font-size: 20px; padding: 14px 22px; cursor: pointer;
+         box-shadow: 0 5px 0 var(--ink); background: var(--sun); color: var(--ink); }
+  .btn:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--ink); }
+  table { width: 100%; border-collapse: collapse; margin: 4px 0 12px; font-size: 15px; }
+  td { padding: 6px 4px; border-bottom: 2px solid #f1e7ff; text-align: left; }
+  td.n { text-align: right; font-weight: 700; }
+  .rev { text-align: left; font-size: 14px; margin-bottom: 14px; display: flex; flex-direction: column; gap: 6px; }
+  .rev div { background: #f6f2ff; border-radius: 12px; padding: 7px 10px; }
+  .rev em { font-style: normal; font-weight: 700; color: #2b9348; }
+</style>
+</head>
+<body>
+<canvas id="scene"></canvas>
+
+<div id="top" class="hidden">
+  <div id="qcard">
+    <div id="qnum"></div>
+    <div id="qtext"></div>
+    <div id="timer"><i id="bar"></i></div>
+  </div>
+</div>
+<div id="count"></div>
+<div id="bottom" class="hidden">
+  <div id="hint"></div>
+  <div id="players"></div>
+</div>
+
+<div class="overlay" id="welcome">
+  <div class="panel">
+    <div class="big">🌋</div>
+    <h1>Instrucciones de la dinámica</h1>
+    <div class="rows">
+      <div><span>📖</span>Lee la pregunta. Después de 3, 2, 1 salen cuatro plataformas con respuestas.</div>
+      <div><span>👆👆</span>Toca dos veces una plataforma para saltar a ella. Puedes cambiar de idea mientras corre el tiempo.</div>
+      <div><span>🔥</span>Las plataformas incorrectas se hunden en la lava. Si te quedas en el centro, también.</div>
+      <div><span>👻</span>Si te caes, sigues jugando como fantasma (ganas la mitad). 5 preguntas.</div>
+    </div>
+    <div class="setup" id="setup">
+      <label>Rivales (bots)</label>
+      <div class="seg" id="segBots"><button data-v="0">Solo</button><button data-v="1">1</button><button data-v="2">2</button><button data-v="3" class="on">3</button></div>
+      <label>Dificultad de los bots</label>
+      <div class="seg" id="segLvl"><button data-v="easy">Fácil</button><button data-v="normal" class="on">Normal</button><button data-v="hard">Difícil</button></div>
+    </div>
+    <button class="btn" id="startBtn">Entendido, ¡A jugar!</button>
+  </div>
+</div>
+<div class="overlay hidden" id="end">
+  <div class="panel">
+    <div class="big">🏆</div>
+    <h1>¡Se acabó el volcán!</h1>
+    <table id="scores"></table>
+    <div class="rev" id="review"></div>
+    <button class="btn" id="againBtn">Jugar de nuevo</button>
+  </div>
+</div>
+
+<script type="importmap">
+{ "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js" } }
+</script>
+<script type="module">
+import * as THREE from 'three';
+
+/* =====================================================================
+   DATOS — en el Party real vendrán de periplo-minigames.js
+   ===================================================================== */
+const QUESTIONS = [
+  { kind: 'Completa la oración', text: 'She ___ to school every day.', options: ['go', 'goes', 'going', 'gone'], answer: 1 },
+  { kind: '¿Qué significa?', text: 'What does <b>borrow</b> mean?', options: ['prestar', 'regalar', 'pedir prestado', 'devolver'], answer: 2 },
+  { kind: 'Completa la oración', text: 'If it rains, we ___ stay home.', options: ['will', 'would', 'are', 'did'], answer: 0 },
+  { kind: 'Completa la oración', text: 'I have lived here ___ 2019.', options: ['for', 'since', 'from', 'at'], answer: 1 },
+  { kind: 'Lo contrario', text: 'The opposite of <b>cheap</b> is…', options: ['poor', 'cheaper', 'free', 'expensive'], answer: 3 },
+];
+const COINS = { alive: 2, first: 1, ghost: 1 };
+const READ_SECS = 2.5, COUNT_SECS = 3, CHOOSE_SECS = 8;
+
+const PLAYERS = [
+  { name: 'Tú',    e: '🦊', color: 0xff7b54, human: true },
+  { name: 'Marco', e: '🐼', color: 0x4d96ff },
+  { name: 'Sofia', e: '🦄', color: 0xc77dff },
+  { name: 'Lee',   e: '🐸', color: 0x52b788 },
+];
+// Dentro del Party (iframe): ?embed=1&names=Ana,Marco,Sofia,Lee — al terminar regresa las monedas al tablero
+const EMBED = new URLSearchParams(location.search).get('embed') === '1';
+const NAMES = (new URLSearchParams(location.search).get('names') || '').split(',').filter(Boolean);
+NAMES.forEach((n, i) => { if (PLAYERS[i]) PLAYERS[i].name = n; });
+const BOT_SKILL = { easy: 0.5, normal: 0.68, hard: 0.85 };
+let botCount = new URLSearchParams(location.search).has('bots') ? +new URLSearchParams(location.search).get('bots') : EMBED ? Math.max(0, (NAMES.length || 4) - 1) : 3;
+let botLevel = new URLSearchParams(location.search).get('lvl') || 'normal';
+
+/* =====================================================================
+   ESCENA
+   ===================================================================== */
+const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('scene'), antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x2a1638);
+scene.fog = new THREE.Fog(0x2a1638, 26, 55);
+const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 200);
+const CAM = { pos: new THREE.Vector3(), look: new THREE.Vector3() };
+function fit() {
+  camera.aspect = innerWidth / innerHeight;
+  const portrait = camera.aspect < 0.8;
+  camera.fov = portrait ? 60 : 48;
+  CAM.pos.set(0, portrait ? 17.5 : 12.5, portrait ? 11 : 9.5);
+  CAM.look.set(0, 0, portrait ? -1.1 : -0.6);
+  camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight);
+}
+fit(); addEventListener('resize', fit);
+
+scene.add(new THREE.HemisphereLight(0xffd6a5, 0x5a189a, 0.9));
+const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+sun.position.set(-6, 16, 8); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
+Object.assign(sun.shadow.camera, { left: -10, right: 10, top: 10, bottom: -10, near: 1, far: 40 });
+scene.add(sun);
+const lavaLight = new THREE.PointLight(0xff6a00, 2.2, 0, 0); lavaLight.position.set(0, -1, 0); scene.add(lavaLight);
+
+const grad = new THREE.DataTexture(new Uint8Array([120,120,120,255, 200,200,200,255, 255,255,255,255]), 3, 1);
+grad.minFilter = grad.magFilter = THREE.NearestFilter; grad.needsUpdate = true;
+const toon = (c, extra = {}) => new THREE.MeshToonMaterial({ color: c, gradientMap: grad, ...extra });
+const OUTLINE = new THREE.MeshBasicMaterial({ color: 0x1f1a2e, side: THREE.BackSide });
+function mesh(geo, mat, { outline = 0, shadow = true } = {}) {
+  const m = new THREE.Mesh(geo, typeof mat === 'number' ? toon(mat) : mat);
+  m.castShadow = shadow; m.receiveShadow = true;
+  if (outline) { const o = new THREE.Mesh(geo, OUTLINE); o.scale.setScalar(outline); m.add(o); }
+  return m;
+}
+const at = (m, x, y, z) => { m.position.set(x, y, z); return m; };
+
+/* ---------- Lava ---------- */
+const lavaGeo = new THREE.PlaneGeometry(70, 70, 70, 70); lavaGeo.rotateX(-Math.PI / 2);
+const lava = new THREE.Mesh(lavaGeo, toon(0xff6d00, { emissive: 0xff3c00, emissiveIntensity: 0.75 }));
+scene.add(lava);
+const lavaBase = lavaGeo.attributes.position.array.slice();
+// manchas de costra
+for (let i = 0; i < 26; i++) {
+  const r = 0.6 + Math.random() * 1.6, a = Math.random() * Math.PI * 2, d = 6 + Math.random() * 14;
+  const c = mesh(new THREE.CircleGeometry(r, 7), toon(0x7f1d1d, { emissive: 0x3b0a0a }), { shadow: false });
+  c.rotation.x = -Math.PI / 2; c.position.set(Math.cos(a) * d, 0.06, Math.sin(a) * d); c.userData.ph = Math.random() * 6; scene.add(c);
+  c.userData.crust = true;
+}
+/* ---------- Cráter ---------- */
+{
+  const wall = mesh(new THREE.CylinderGeometry(24, 30, 14, 36, 3, true), toon(0x5c3d2e, { side: THREE.BackSide }), { shadow: false });
+  wall.position.y = 5; scene.add(wall);
+  for (let i = 0; i < 40; i++) {
+    const a = i / 40 * Math.PI * 2, r = 22 + Math.random() * 2;
+    const rock = mesh(new THREE.DodecahedronGeometry(1.5 + Math.random() * 2.5, 0), [0x6b4226, 0x7f5539, 0x4a2c1d][i % 3]);
+    rock.position.set(Math.cos(a) * r, Math.random() * 2, Math.sin(a) * r); rock.rotation.set(Math.random() * 3, Math.random() * 3, 0); scene.add(rock);
+  }
+}
+/* ---------- Brasas que suben ---------- */
+const EMBERS = 140;
+const emberGeo = new THREE.BufferGeometry();
+const emberPos = new Float32Array(EMBERS * 3), emberSpd = new Float32Array(EMBERS);
+for (let i = 0; i < EMBERS; i++) { emberPos[i * 3] = (Math.random() - .5) * 40; emberPos[i * 3 + 1] = Math.random() * 12; emberPos[i * 3 + 2] = (Math.random() - .5) * 40; emberSpd[i] = 0.6 + Math.random() * 1.4; }
+emberGeo.setAttribute('position', new THREE.BufferAttribute(emberPos, 3));
+scene.add(new THREE.Points(emberGeo, new THREE.PointsMaterial({ color: 0xffb703, size: 0.14, transparent: true, opacity: 0.85 })));
+
+/* ---------- Burbujas y salpicaduras ---------- */
+const bubbleGeo = new THREE.SphereGeometry(1, 10, 8);
+const bubbles = [];
+function spawnBubble(x, z, big = false) {
+  const b = new THREE.Mesh(bubbleGeo, toon(big ? 0xffb703 : 0xff8c1a, { emissive: 0xff5400, emissiveIntensity: 0.6 }));
+  b.position.set(x, 0, z); b.scale.setScalar(0.01); b.userData = { t: 0, max: big ? 0.35 : 0.2 + Math.random() * 0.25, big };
+  scene.add(b); bubbles.push(b);
+}
+const drops = [];
+function splash(x, z) {
+  for (let i = 0; i < 18; i++) {
+    const d = new THREE.Mesh(bubbleGeo, toon(i % 2 ? 0xffb703 : 0xff5400, { emissive: 0xff3c00, emissiveIntensity: 0.7 }));
+    d.scale.setScalar(0.08 + Math.random() * 0.1); d.position.set(x, 0.2, z);
+    const a = Math.random() * Math.PI * 2, s = 1.5 + Math.random() * 2.5;
+    d.userData = { v: new THREE.Vector3(Math.cos(a) * s, 4 + Math.random() * 4, Math.sin(a) * s) };
+    scene.add(d); drops.push(d);
+  }
+}
+
+/* ---------- Plataformas ---------- */
+const PLAT_DEFS = [
+  { key: 'A', color: 0xff595e, css: '#ff595e', x: -3.1, z: -3.2 },
+  { key: 'B', color: 0x1982c4, css: '#1982c4', x: 3.1, z: -3.2 },
+  { key: 'C', color: 0xffca3a, css: '#ffca3a', x: -3.1, z: 2.8 },
+  { key: 'D', color: 0x8ac926, css: '#8ac926', x: 3.1, z: 2.8 },
+  { key: '·', color: 0xb5a8c9, css: '#b5a8c9', x: 0, z: -0.2, center: true },
+];
+const UP_Y = 0.6, DOWN_Y = -3.4;
+const platHex = r => new THREE.CylinderGeometry(r, r * 1.18, 6, 8);
+const PLATS = PLAT_DEFS.map((d, i) => {
+  const r = d.center ? 1.55 : 1.45;
+  const g = new THREE.Group(); g.position.set(d.x, d.center ? UP_Y : DOWN_Y, d.z);
+  g.add(at(mesh(platHex(r), 0x5b4b49, { outline: 1.03 }), 0, -3.1, 0));
+  const rim = mesh(new THREE.CylinderGeometry(r * 1.02, r * 1.02, 0.22, 8), d.color, { outline: 1.04 }); rim.position.y = -0.05; g.add(rim);
+  // la cara de arriba lleva el texto de la respuesta
+  const c = document.createElement('canvas'); c.width = c.height = 512;
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+  tex.center.set(0.5, 0.5); tex.rotation = -Math.PI / 8;   // el octágono va girado; el texto, derecho
+  const face = new THREE.Mesh(new THREE.CircleGeometry(r * 0.96, 8), new THREE.MeshBasicMaterial({ map: tex }));
+  face.rotation.x = -Math.PI / 2; face.rotation.z = Math.PI / 8; face.position.y = 0.07; g.add(face);
+  // aro de selección
+  const ring = new THREE.Mesh(new THREE.RingGeometry(r * 1.08, r * 1.32, 8), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false }));
+  ring.rotation.x = -Math.PI / 2; ring.rotation.z = Math.PI / 8; ring.position.y = 0.09; g.add(ring);
+  scene.add(g);
+  const P = { i, ...d, r, g, face, ring, canvas: c, tex, y: g.position.y, targetY: g.position.y, shake: 0 };
+  face.userData.plat = P; rim.userData.plat = P;
+  return P;
+});
+const CENTER = PLATS[4];
+function paintFace(P, text) {
+  const c = P.canvas, g = c.getContext('2d');
+  g.clearRect(0, 0, 512, 512);
+  g.fillStyle = '#fff8ef'; g.fillRect(0, 0, 512, 512);
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  if (P.center) { g.font = '160px serif'; g.fillText('🌋', 256, 270); P.tex.needsUpdate = true; return; }
+  g.fillStyle = P.css; g.beginPath(); g.arc(256, 112, 62, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#fff'; g.font = '700 80px Fredoka, sans-serif'; g.fillText(P.key, 256, 118);
+  g.fillStyle = '#1f1a2e';
+  // texto que se ajusta: una o dos líneas
+  const words = text.split(' ');
+  let size = 104, lines;
+  for (; size >= 48; size -= 6) {
+    g.font = `700 ${size}px Fredoka, sans-serif`;
+    if (g.measureText(text).width <= 430) { lines = [text]; break; }
+    if (words.length > 1) {
+      let best = null;
+      for (let k = 1; k < words.length; k++) {
+        const a = words.slice(0, k).join(' '), b = words.slice(k).join(' ');
+        const w = Math.max(g.measureText(a).width, g.measureText(b).width);
+        if (!best || w < best.w) best = { w, l: [a, b] };
+      }
+      if (best.w <= 400) { lines = best.l; break; }
+    }
+  }
+  lines = lines || [text];
+  const y0 = lines.length === 1 ? 300 : 270;
+  lines.forEach((l, k) => g.fillText(l, 256, y0 + k * size * 1.02));
+  P.tex.needsUpdate = true;
+}
+paintFace(CENTER, '');
+
+/* ---------- Jugadores ---------- */
+function emojiSprite(e, label) {
+  const c = document.createElement('canvas'); c.width = 128; c.height = 160; const g = c.getContext('2d');
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.font = '92px serif'; g.fillText(e, 64, 60);
+  if (label) { g.font = '700 34px Fredoka, sans-serif'; g.lineWidth = 7; g.strokeStyle = '#1f1a2e'; g.strokeText(label, 64, 136); g.fillStyle = '#ffd166'; g.fillText(label, 64, 136); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false })); s.scale.set(0.72, 0.9, 1); s.renderOrder = 10; return s;
+}
+const ghostMat = new THREE.MeshToonMaterial({ color: 0xf1ecff, gradientMap: grad, transparent: true, opacity: 0.72, depthWrite: false });
+for (const p of PLAYERS) {
+  const g = new THREE.Group();
+  const body = new THREE.Group();
+  body.add(at(mesh(new THREE.CylinderGeometry(0.22, 0.3, 0.55, 12), p.color, { outline: 1.07 }), 0, 0.28, 0));
+  body.add(at(mesh(new THREE.SphereGeometry(0.24, 14, 12), 0xffe0bd, { outline: 1.06 }), 0, 0.75, 0));
+  body.add(at(mesh(new THREE.SphereGeometry(0.25, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2.3), p.color), 0, 0.79, 0));
+  for (const sx of [-0.08, 0.08]) body.add(at(mesh(new THREE.SphereGeometry(0.04, 6, 5), 0x111111, { shadow: false }), sx, 0.78, 0.21));
+  g.add(body);
+  const ghost = new THREE.Group();
+  ghost.add(at(new THREE.Mesh(new THREE.SphereGeometry(0.34, 16, 12), ghostMat), 0, 0.7, 0));
+  ghost.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.42, 0.5, 16, 1, true), ghostMat), 0, 0.45, 0));
+  for (const sx of [-0.11, 0.11]) ghost.add(at(new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), new THREE.MeshBasicMaterial({ color: 0x1f1a2e })), sx, 0.76, 0.3));
+  ghost.add(at(new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), new THREE.MeshBasicMaterial({ color: 0x1f1a2e })), 0, 0.6, 0.32));
+  ghost.visible = false; g.add(ghost);
+  const tag = emojiSprite(p.e, p.human ? 'TÚ' : ''); tag.position.y = 1.45; g.add(tag);
+  scene.add(g);
+  Object.assign(p, { mesh: g, body, ghostMesh: ghost, coins: 0, ghost: false, falling: false, plat: CENTER, ox: 0, oz: 0, jump: null, walk: null, landT: 0, rights: 0 });
+}
+function slotOn(P, me) {                  // un lugar libre en la plataforma para no encimarse
+  // primero la orilla de atrás: así el jugador no tapa el texto de la plataforma
+  const cands = [[0, -0.85], [0.62, -0.62], [-0.62, -0.62], [0.88, 0], [-0.88, 0], [0.55, 0.7], [-0.55, 0.7]];
+  // cuenta también a los que van en el aire hacia esa plataforma
+  const others = PLAYERS.filter(o => o !== me && !o.falling && (o.jump ? o.jump.P : o.plat) === P).map(o => o.jump ? [o.jump.ox, o.jump.oz] : [o.ox, o.oz]);
+  let best = cands[0], bd = -1;
+  for (const c of cands) { const d = Math.min(9, ...others.map(o => Math.hypot(o[0] - c[0], o[1] - c[1]))); if (d > bd + 0.01) { bd = d; best = c; } }
+  return best;
+}
+function placeAll() {
+  PLAYERS.forEach(p => { p.plat = CENTER; p.jump = null; p.walk = null; });
+  PLAYERS.forEach(p => { const [x, z] = slotOn(CENTER, p); p.ox = x; p.oz = z; });
+}
+
+/* ---------- Monedas flotantes ---------- */
+const floaters = [];
+function floatText(txt, pos, color = '#ffd166') {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 96; const g = c.getContext('2d');
+  g.font = '700 64px Fredoka, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.lineWidth = 10; g.strokeStyle = '#1f1a2e'; g.strokeText(txt, 128, 50); g.fillStyle = color; g.fillText(txt, 128, 50);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true })); s.scale.set(1.6, 0.6, 1); s.renderOrder = 30;
+  s.position.copy(pos); s.position.y += 1.9; s.userData.t = 0; scene.add(s); floaters.push(s);
+}
+
+/* =====================================================================
+   JUEGO
+   ===================================================================== */
+const $ = id => document.getElementById(id);
+const wait = ms => new Promise(r => setTimeout(r, ms));
+let phase = 'intro', qi = 0, chooseT = 0, botPlan = [], selected = null, history = [];
+const me = PLAYERS[0];
+
+function renderPlayers() {
+  $('players').innerHTML = PLAYERS.map(p => `<div class="pl ${p.ghost ? 'ghost' : ''} ${p.human ? 'me' : ''}">${p.ghost ? '👻' : p.e} ${p.name} · 🪙${p.coins}</div>`).join('');
+}
+function hint(t) { $('hint').textContent = t; }
+function bigCount(t) { const c = $('count'); c.textContent = t; c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop'); }
+const platY = P => P.g.position.y;
+function worldOf(p) { return new THREE.Vector3(p.plat.x + p.ox, 0, p.plat.z + p.oz); }
+
+function jumpTo(p, P, point) {
+  if (p.jump || p.falling || P === p.plat) return false;
+  if (P.targetY < 0) return false;              // plataforma hundida
+  const from = p.mesh.position.clone();
+  let ox, oz;
+  if (point) { const dx = point.x - P.x, dz = point.z - P.z, d = Math.hypot(dx, dz), m = Math.min(1, (P.r - 0.45) / (d || 1)); ox = dx * m; oz = dz * m; }
+  else [ox, oz] = slotOn(P, p);
+  p.jump = { from, P, ox, oz, t: 0, dur: p.ghost ? 0.9 : 0.62, h: p.ghost ? 0.5 : 2.4 };
+  p.walk = null;
+  return true;
+}
+
+async function playQuestion() {
+  const q = QUESTIONS[qi];
+  phase = 'read'; selected = null;
+  $('qnum').textContent = `Pregunta ${qi + 1} de ${QUESTIONS.length} · ${q.kind}`;
+  $('qtext').innerHTML = q.text;
+  $('bar').style.transform = 'scaleX(1)';
+  $('qcard').classList.add('in');
+  hint('Lee la pregunta…');
+  PLATS.slice(0, 4).forEach((P, i) => paintFace(P, q.options[i]));
+  await wait(READ_SECS * 1000);
+  for (let n = COUNT_SECS; n > 0; n--) { bigCount(n); await wait(1000); }
+  bigCount('¡YA!');
+  // suben las plataformas
+  PLATS.slice(0, 4).forEach(P => { P.targetY = UP_Y; P.shake = 0; });
+  phase = 'choose'; chooseT = 0;
+  hint(me.ghost ? '👻 Flota a la respuesta: toca dos veces la plataforma' : 'Toca dos veces la plataforma correcta para saltar');
+  // plan de los bots
+  botPlan = PLAYERS.filter(p => !p.human).map(p => {
+    const skill = BOT_SKILL[botLevel] - (p.ghost ? 0.08 : 0);
+    const pick = Math.random() < skill ? q.answer : [0, 1, 2, 3].filter(i => i !== q.answer)[Math.floor(Math.random() * 3)];
+    const plan = [{ t: 1.2 + Math.random() * 3.5, P: PLATS[pick] }];
+    if (pick !== q.answer && Math.random() < 0.35) plan.push({ t: plan[0].t + 1.5 + Math.random() * 2, P: PLATS[q.answer] });   // se corrige
+    return { p, plan };
+  });
+}
+
+async function resolve() {
+  const q = QUESTIONS[qi], right = PLATS[q.answer];
+  phase = 'resolve'; selected = null; PLATS.forEach(P => P.ring.material.opacity = 0);
+  hint('');
+  // espera a que aterricen los que van en el aire
+  for (let k = 0; k < 20 && PLAYERS.some(p => p.jump); k++) await wait(60);
+  // monedas
+  const winners = PLAYERS.filter(p => p.plat === right);
+  const firstAlive = winners.filter(p => !p.ghost).sort((a, b) => a.landT - b.landT)[0];
+  const rec = { q, who: winners.map(p => p.name) };
+  history.push(rec);
+  bigCount('✔');
+  right.shake = 0;
+  // tiemblan las incorrectas y el centro
+  PLATS.forEach(P => { if (P !== right) P.shake = 1; });
+  await wait(900);
+  PLATS.forEach(P => { if (P !== right) { P.shake = 0; P.targetY = DOWN_Y; } });
+  winners.forEach(p => {
+    const n = p.ghost ? COINS.ghost : COINS.alive + (p === firstAlive ? COINS.first : 0);
+    p.coins += n; p.rights++;
+    floatText(`+${n} 🪙`, p.mesh.position, p === firstAlive ? '#ffd166' : '#ffffff');
+    if (!p.ghost) p.cheer = 1.2;
+  });
+  if (firstAlive) setTimeout(() => floatText('¡1º!', firstAlive.mesh.position.clone().add(new THREE.Vector3(0, 0.7, 0)), '#ff9f1c'), 500);
+  renderPlayers();
+  hint(winners.length ? `Respuesta: ${q.options[q.answer]}` : `¡Nadie! Era: ${q.options[q.answer]}`);
+  await wait(2600);
+  // de regreso al centro
+  qi++;
+  if (qi >= QUESTIONS.length) { finish(); return; }
+  CENTER.targetY = UP_Y;
+  $('qcard').classList.remove('in');
+  await wait(700);
+  for (const p of PLAYERS) { if (p.falling) continue; jumpTo(p, CENTER); await wait(120); }
+  await wait(1000);
+  PLATS.slice(0, 4).forEach(P => P.targetY = DOWN_Y);
+  await wait(500);
+  playQuestion();
+}
+
+function fallIntoLava(p) {
+  p.falling = true;
+  const w = p.mesh.position;
+  splash(w.x, w.z); spawnBubble(w.x, w.z, true);
+  setTimeout(() => {
+    p.ghost = true; p.falling = false;
+    p.body.visible = false; p.ghostMesh.visible = true;
+    renderPlayers();
+    if (p.human) hint('👻 ¡Eres fantasma! Sigues contestando por la mitad de monedas');
+  }, 900);
+}
+
+function finish() {
+  phase = 'end';
+  $('qcard').classList.remove('in');
+  const rows = [...PLAYERS].sort((a, b) => b.coins - a.coins);
+  $('scores').innerHTML = rows.map((p, i) => `<tr><td>${['🥇', '🥈', '🥉', '4º'][i]} ${p.ghost ? '👻' : p.e} ${p.name}</td><td class="n">${p.rights}/5</td><td class="n">🪙 ${p.coins}</td></tr>`).join('');
+  $('review').innerHTML = history.map((h, i) => `<div>${i + 1}. ${h.q.text.replace(/<\/?b>/g, '')} → <em>${h.q.options[h.q.answer]}</em><br><small>${h.who.length ? h.who.join(', ') : 'nadie'}</small></div>`).join('');
+  setTimeout(() => $('end').classList.remove('hidden'), 900);
+}
+
+// los rivales que no juegan se van del escenario (se escoge una vez, al empezar)
+let trimmed = false;
+function trimPlayers() {
+  if (trimmed) return; trimmed = true;
+  PLAYERS.splice(1 + botCount).forEach(p => scene.remove(p.mesh));
+}
+function startGame() {
+  trimPlayers();
+  qi = 0; history = [];
+  PLAYERS.forEach(p => { p.coins = 0; p.rights = 0; p.ghost = false; p.falling = false; p.body.visible = true; p.ghostMesh.visible = false; p.cheer = 0; });
+  PLATS.forEach(P => { P.targetY = P.center ? UP_Y : DOWN_Y; P.g.position.y = P.targetY; P.shake = 0; });
+  placeAll(); renderPlayers();
+  $('top').classList.remove('hidden'); $('bottom').classList.remove('hidden');
+  playQuestion();
+}
+
+/* ---------- Controles: toca dos veces para saltar; toca tu plataforma para caminar ---------- */
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+const pickables = PLATS.flatMap(P => [P.face, P.g.children[1]]);
+let down = null;
+renderer.domElement.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY }; });
+renderer.domElement.addEventListener('pointerup', e => {
+  if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 12) return;
+  if (phase !== 'choose' || me.falling) return;
+  ndc.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera);
+  const hit = ray.intersectObjects(pickables, false)[0];
+  if (!hit) return;
+  const P = hit.object.userData.plat;
+  if (P === me.plat) {                         // caminar sobre tu plataforma
+    if (me.jump) return;
+    const dx = hit.point.x - P.x, dz = hit.point.z - P.z, d = Math.hypot(dx, dz), m = Math.min(1, (P.r - 0.45) / (d || 1));
+    me.walk = { ox: dx * m, oz: dz * m }; selected = null; return;
+  }
+  if (selected === P) { if (jumpTo(me, P, hit.point)) { selected = null; hint(''); } }
+  else { selected = P; hint(`¡Otra vez en ${P.key} para saltar!`); }
+});
+addEventListener('keydown', e => {
+  if (phase !== 'choose') return;
+  const i = { '1': 0, '2': 1, '3': 2, '4': 3, a: 0, b: 1, c: 2, d: 3 }[e.key.toLowerCase()];
+  if (i !== undefined) jumpTo(me, PLATS[i]);
+});
+for (const id of ['segBots', 'segLvl']) $(id).querySelectorAll('button').forEach(b => b.onclick = () => {
+  $(id).querySelectorAll('button').forEach(o => o.classList.toggle('on', o === b));
+  if (id === 'segBots') botCount = +b.dataset.v; else botLevel = b.dataset.v;
+});
+if (EMBED) $('setup').classList.add('hidden');
+$('startBtn').onclick = () => { $('welcome').classList.add('hidden'); startGame(); };
+$('againBtn').onclick = () => {
+  if (EMBED) { parent.postMessage({ type: 'volcan-result', coins: PLAYERS.map(p => p.coins) }, '*'); return; }
+  $('end').classList.add('hidden'); startGame();
+};
+if (EMBED) $('againBtn').textContent = 'Volver al tablero';
+
+/* =====================================================================
+   LOOP
+   ===================================================================== */
+const clock = new THREE.Clock();
+let time = 0, nextBubble = 0;
+camera.position.set(0, 22, 18);
+
+function tick() {
+  const dt = Math.min(clock.getDelta(), 0.05); time += dt;
+
+  // lava ondulante
+  const pa = lavaGeo.attributes.position.array;
+  for (let i = 0; i < pa.length; i += 3) { const x = lavaBase[i], z = lavaBase[i + 2]; pa[i + 1] = Math.sin(x * 0.45 + time * 1.3) * 0.09 + Math.cos(z * 0.5 + time * 1.1) * 0.09; }
+  lavaGeo.attributes.position.needsUpdate = true; lavaGeo.computeVertexNormals();
+  lavaLight.intensity = 2.0 + Math.sin(time * 3) * 0.3;
+  if (time > nextBubble) { const a = Math.random() * Math.PI * 2, d = 2 + Math.random() * 12; spawnBubble(Math.cos(a) * d, Math.sin(a) * d); nextBubble = time + 0.15 + Math.random() * 0.3; }
+  for (let i = bubbles.length - 1; i >= 0; i--) {
+    const b = bubbles[i]; b.userData.t += dt * (b.userData.big ? 1.6 : 1);
+    const k = b.userData.t; b.scale.setScalar(Math.max(0.01, Math.sin(Math.min(k, 1) * Math.PI) * b.userData.max * (b.userData.big ? 3 : 1)));
+    if (k >= 1) { scene.remove(b); b.material.dispose(); bubbles.splice(i, 1); }
+  }
+  for (let i = drops.length - 1; i >= 0; i--) {
+    const d = drops[i]; d.userData.v.y -= 14 * dt; d.position.addScaledVector(d.userData.v, dt);
+    if (d.position.y < -0.3) { scene.remove(d); d.material.dispose(); drops.splice(i, 1); }
+  }
+  for (let i = 0; i < EMBERS; i++) { emberPos[i * 3 + 1] += emberSpd[i] * dt; emberPos[i * 3] += Math.sin(time + i) * dt * 0.3; if (emberPos[i * 3 + 1] > 13) emberPos[i * 3 + 1] = 0; }
+  emberGeo.attributes.position.needsUpdate = true;
+
+  // plataformas
+  for (const P of PLATS) {
+    const sp = P.targetY > P.g.position.y ? 4.5 : 2.6;
+    const dy = P.targetY - P.g.position.y; P.g.position.y += Math.sign(dy) * Math.min(Math.abs(dy), sp * dt);
+    const sh = P.shake ? Math.sin(time * 60) * 0.06 : 0;
+    P.g.position.x = P.x + sh; P.g.position.z = P.z;
+    const isSel = P === selected && phase === 'choose';
+    P.ring.material.opacity = isSel ? 0.6 + Math.sin(time * 10) * 0.35 : Math.max(0, P.ring.material.opacity - dt * 3);
+  }
+
+  // jugadores
+  const q = QUESTIONS[qi];
+  for (const p of PLAYERS) {
+    if (p.jump) {
+      const j = p.jump; j.t += dt / j.dur; const k = Math.min(1, j.t);
+      const toY = Math.max(platY(j.P), 0) + 0.07 + (p.ghost ? 0.5 : 0);
+      const tx = j.P.x + j.ox, tz = j.P.z + j.oz;
+      p.mesh.position.set(THREE.MathUtils.lerp(j.from.x, tx, k), THREE.MathUtils.lerp(j.from.y, toY, k) + Math.sin(k * Math.PI) * j.h, THREE.MathUtils.lerp(j.from.z, tz, k));
+      p.mesh.rotation.y = Math.atan2(tx - j.from.x, tz - j.from.z);
+      if (k >= 1) { p.plat = j.P; p.ox = j.ox; p.oz = j.oz; p.jump = null; p.landT = time; }
+      continue;
+    }
+    if (p.walk) {
+      const dx = p.walk.ox - p.ox, dz = p.walk.oz - p.oz, d = Math.hypot(dx, dz), st = 2.6 * dt;
+      if (d <= st) { p.ox = p.walk.ox; p.oz = p.walk.oz; p.walk = null; } else { p.ox += dx / d * st; p.oz += dz / d * st; p.mesh.rotation.y = Math.atan2(dx, dz); }
+    }
+    let y;
+    if (p.ghost) y = Math.max(platY(p.plat), 0) + 0.6 + Math.sin(time * 2.4 + p.color) * 0.15;
+    else {
+      y = platY(p.plat) + 0.07;
+      if (!p.falling && y < -0.1 && phase !== 'intro') fallIntoLava(p);
+      if (p.falling) y = Math.min(y, p.mesh.position.y - dt * 3);
+    }
+    if (p.cheer > 0) { p.cheer -= dt; y += Math.abs(Math.sin(p.cheer * 9)) * 0.45; }
+    p.mesh.position.set(p.plat.x + p.ox + (p.plat.shake ? Math.sin(time * 60) * 0.06 : 0), y, p.plat.z + p.oz);
+    if (!p.walk && !p.jump) p.mesh.rotation.y += (0 - p.mesh.rotation.y) * Math.min(1, dt * 4);
+  }
+
+  // turno de elegir: reloj y bots
+  if (phase === 'choose') {
+    chooseT += dt;
+    $('bar').style.transform = `scaleX(${Math.max(0, 1 - chooseT / CHOOSE_SECS)})`;
+    for (const b of botPlan) while (b.plan.length && chooseT >= b.plan[0].t) jumpTo(b.p, b.plan.shift().P);
+    if (chooseT >= CHOOSE_SECS) resolve();
+  }
+
+  // monedas flotantes
+  for (let i = floaters.length - 1; i >= 0; i--) {
+    const f = floaters[i]; f.userData.t += dt; f.position.y += dt * 1.1; f.material.opacity = Math.max(0, 1 - Math.max(0, f.userData.t - 0.9) / 0.7);
+    if (f.userData.t > 1.6) { scene.remove(f); f.material.map.dispose(); f.material.dispose(); floaters.splice(i, 1); }
+  }
+
+  // cámara
+  if (phase === 'intro') { camera.position.set(Math.sin(time * 0.2) * 14, 11, Math.cos(time * 0.2) * 14); camera.lookAt(0, 0, 0); }
+  else { camera.position.lerp(CAM.pos, Math.min(1, dt * 2.5)); camera.lookAt(CAM.look); }
+
+  renderer.render(scene, camera);
+  requestAnimationFrame(tick);
+}
+placeAll();
+PLAYERS.forEach(p => p.mesh.position.copy(worldOf(p)).setY(UP_Y + 0.07));
+tick();
+</script>
+</body>
+</html>

@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>El Tianguis · Demo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  :root { --ink: #22223b; --sun: #ffd166; --tg: #e76f51; }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #ffe8d6; touch-action: none;
+               font-family: 'Fredoka', system-ui, sans-serif; color: var(--ink); user-select: none; -webkit-user-select: none; }
+  canvas#scene { display: block; }
+  .hidden { display: none !important; }
+  #top { position: fixed; top: 0; left: 0; right: 0; padding: max(10px, calc(env(safe-area-inset-top, 0px) + 20px)) 12px 0; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; }
+  #qcard { width: 100%; max-width: 560px; background: #fff; border: 4px solid var(--ink); border-radius: 22px; box-shadow: 0 6px 0 var(--ink); padding: 8px 14px 10px; text-align: center; }
+  #qnum { font-size: 13px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--tg); }
+  #qtext { font-size: 18px; font-weight: 700; margin-top: 2px; }
+  #timer { height: 10px; border-radius: 6px; background: #ffe8d6; border: 2px solid var(--ink); margin-top: 6px; overflow: hidden; }
+  #timer i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #e76f51, #ffb703); transform-origin: left; }
+  #count { position: fixed; left: 50%; top: 46%; transform: translate(-50%, -50%); font-size: 100px; font-weight: 700; color: #fff; opacity: 0;
+           -webkit-text-stroke: 5px var(--ink); text-shadow: 0 8px 0 var(--ink); pointer-events: none; white-space: nowrap; }
+  #count.pop { animation: pop 1.1s ease-out forwards; }
+  @keyframes pop { 0% { transform: translate(-50%, -50%) scale(.3); opacity: 0; } 25% { transform: translate(-50%, -50%) scale(1.1); opacity: 1; } 100% { transform: translate(-50%, -50%) scale(1); opacity: 0; } }
+  #bottom { position: fixed; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 0 12px max(14px, env(safe-area-inset-bottom)); pointer-events: none; }
+  #hint { font-weight: 700; font-size: 17px; color: #fff; text-shadow: 0 2px 4px rgba(0,0,0,.8); text-align: center; min-height: 22px; }
+  #players { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+  .pl { background: #fff; border: 3px solid var(--ink); border-radius: 14px; padding: 3px 9px; font-weight: 700; font-size: 14px; box-shadow: 0 3px 0 var(--ink); }
+  .pl.me { outline: 3px solid var(--sun); }
+  .pl.vendor { background: #ffe8d6; }
+  .overlay { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(30,20,40,.45); backdrop-filter: blur(3px); z-index: 10; }
+  .panel { width: 100%; max-width: 420px; max-height: 92dvh; overflow: auto; background: #fff; border: 4px solid var(--ink); border-radius: 28px; box-shadow: 0 8px 0 var(--ink); padding: 20px 18px 18px; text-align: center; }
+  .panel .big { font-size: 48px; }
+  .panel h1 { font-size: 25px; margin: 6px 0 12px; }
+  .rows { display: flex; flex-direction: column; gap: 8px; text-align: left; margin-bottom: 14px; }
+  .rows div { background: #fff1e6; border-radius: 14px; padding: 9px 12px; font-weight: 500; font-size: 15px; display: flex; gap: 10px; align-items: center; }
+  .rows span { font-size: 22px; }
+  .setup { margin-bottom: 14px; text-align: left; }
+  .setup label { display: block; font-weight: 700; font-size: 14px; margin: 8px 0 6px; }
+  .setup p { font-size: 13px; opacity: .75; margin-top: 4px; }
+  .seg { display: flex; gap: 6px; }
+  .seg button { flex: 1; border: 3px solid var(--ink); border-radius: 14px; background: #fff; font-family: inherit; font-weight: 700; font-size: 15px; padding: 8px 4px; cursor: pointer; }
+  .seg button.on { background: var(--tg); color: #fff; }
+  .btn { width: 100%; border: 3px solid var(--ink); border-radius: 20px; font-family: inherit; font-weight: 700; font-size: 20px; padding: 14px 22px; cursor: pointer; box-shadow: 0 5px 0 var(--ink); background: var(--sun); color: var(--ink); }
+  .btn:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--ink); }
+  table { width: 100%; border-collapse: collapse; margin: 4px 0 12px; font-size: 15px; }
+  td { padding: 6px 4px; border-bottom: 2px solid #fff1e6; text-align: left; }
+  td.n { text-align: right; font-weight: 700; }
+  .rev { text-align: left; font-size: 14px; margin-bottom: 14px; }
+  .rev div { background: #fff1e6; border-radius: 12px; padding: 7px 10px; margin-bottom: 6px; }
+</style>
+</head>
+<body>
+<canvas id="scene"></canvas>
+<div id="top" class="hidden">
+  <div id="qcard">
+    <div id="qnum">El Tianguis</div>
+    <div id="qtext"></div>
+    <div id="timer"><i id="bar"></i></div>
+  </div>
+</div>
+<div id="count"></div>
+<div id="bottom" class="hidden">
+  <div id="hint"></div>
+  <div id="players"></div>
+</div>
+
+<div class="overlay" id="welcome">
+  <div class="panel">
+    <div class="big">🧺</div>
+    <h1>Instrucciones de la dinámica</h1>
+    <div class="rows">
+      <div><span>📦</span>El vendedor avienta cajas con palabras a la plaza.</div>
+      <div><span>👆</span>Toca una caja para ir por ella y luego toca el puesto donde va (por ejemplo: Countable o Uncountable).</div>
+      <div><span>🪙</span>Caja bien acomodada: +1 🪙. Si te equivocas, se rompe y te mareas.</div>
+      <div><span>😈</span>Si un jugador es el vendedor, gana con cada caja que se rompe o que nadie recoge.</div>
+    </div>
+    <div class="setup" id="setup">
+      <label>Rivales (bots)</label>
+      <div class="seg" id="segBots"><button data-v="0">Solo</button><button data-v="1">1</button><button data-v="2">2</button><button data-v="3" class="on">3</button></div>
+      <p id="fmt"></p>
+      <label>Dificultad de los bots</label>
+      <div class="seg" id="segLvl"><button data-v="easy">Fácil</button><button data-v="normal" class="on">Normal</button><button data-v="hard">Difícil</button></div>
+    </div>
+    <button class="btn" id="startBtn">Entendido, ¡A jugar!</button>
+  </div>
+</div>
+<div class="overlay hidden" id="end">
+  <div class="panel">
+    <div class="big">🏆</div>
+    <h1>¡Se cerró el tianguis!</h1>
+    <table id="scores"></table>
+    <div class="rev" id="review"></div>
+    <button class="btn" id="againBtn">Jugar de nuevo</button>
+  </div>
+</div>
+
+<script type="importmap">
+{ "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js" } }
+</script>
+<script type="module">
+import * as THREE from 'three';
+
+/* =====================================================================
+   DATOS — clasificar: { title, cats: [puesto, …], items: [[palabra, índiceDelPuesto]] }
+   (2 o 3 puestos; con Advanced: for / since, past simple / present perfect, etc.)
+   ===================================================================== */
+const SET = {
+  title: 'Countable or uncountable?',
+  cats: ['Countable', 'Uncountable'],
+  items: [['apple', 0], ['water', 1], ['chair', 0], ['money', 1], ['book', 0], ['rice', 1], ['car', 0], ['information', 1],
+          ['bread', 1], ['egg', 0], ['music', 1], ['dog', 0], ['advice', 1], ['phone', 0], ['milk', 1], ['friend', 0],
+          ['homework', 1], ['banana', 0], ['furniture', 1], ['bottle', 0]],
+};
+const PLAY_SECS = 50, EXPIRE_SECS = 9;
+const BOT_LEVELS = {
+  easy:   { acc: 0.6,  speed: 3.0, throwEvery: 2.3 },
+  normal: { acc: 0.78, speed: 3.5, throwEvery: 1.7 },
+  hard:   { acc: 0.92, speed: 4.1, throwEvery: 1.25 },
+};
+const ROSTER = [
+  { name: 'Tú',    e: '🦊', color: 0xff7b54 },
+  { name: 'Marco', e: '🐼', color: 0x4d96ff },
+  { name: 'Sofia', e: '🦄', color: 0xc77dff },
+  { name: 'Lee',   e: '🐸', color: 0x52b788 },
+];
+const Q = new URLSearchParams(location.search);
+const EMBED = Q.get('embed') === '1';
+const NAMES = (Q.get('names') || '').split(',').filter(Boolean);
+NAMES.forEach((n, i) => { if (ROSTER[i]) ROSTER[i].name = n; });
+let botCount = Q.has('bots') ? +Q.get('bots') : EMBED ? Math.max(0, (NAMES.length || 4) - 1) : 3;
+let botLevel = Q.get('lvl') || 'normal';
+const FORMAT = { 1: 'Solo: un bot avienta, tú acomodas', 2: '1 contra 1: a la mitad cambian de rol', 3: 'Los 3 acomodan; un bot avienta', 4: '1 contra 3: uno es el vendedor' };
+
+/* =====================================================================
+   ESCENA
+   ===================================================================== */
+const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('scene'), antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xffe8d6);
+scene.fog = new THREE.Fog(0xffe8d6, 30, 60);
+const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 200);
+addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+scene.add(new THREE.HemisphereLight(0xffffff, 0xddb892, 1.0));
+const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+sun.position.set(-6, 18, 10); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
+Object.assign(sun.shadow.camera, { left: -10, right: 10, top: 10, bottom: -10, near: 1, far: 50 });
+scene.add(sun);
+const grad = new THREE.DataTexture(new Uint8Array([120,120,120,255, 200,200,200,255, 255,255,255,255]), 3, 1);
+grad.minFilter = grad.magFilter = THREE.NearestFilter; grad.needsUpdate = true;
+const toon = (c, extra = {}) => new THREE.MeshToonMaterial({ color: c, gradientMap: grad, ...extra });
+const OUTLINE = new THREE.MeshBasicMaterial({ color: 0x22223b, side: THREE.BackSide });
+function mesh(geo, mat, { outline = 0, shadow = true } = {}) {
+  const m = new THREE.Mesh(geo, typeof mat === 'number' ? toon(mat) : mat);
+  m.castShadow = shadow; m.receiveShadow = true;
+  if (outline) { const o = new THREE.Mesh(geo, OUTLINE); o.scale.setScalar(outline); m.add(o); }
+  return m;
+}
+const at = (m, x, y, z) => { m.position.set(x, y, z); return m; };
+function label(text, { size = 56, bg = '#fff', fg = '#22223b', scale = 0.8 } = {}) {
+  const c = document.createElement('canvas'); const g = c.getContext('2d');
+  g.font = `700 ${size}px Fredoka, sans-serif`; const w = Math.max(140, g.measureText(text).width + 46);
+  c.width = w; c.height = size + 38;
+  g.fillStyle = bg; g.strokeStyle = '#22223b'; g.lineWidth = 7; g.beginPath(); g.roundRect(5, 5, w - 10, size + 28, (size + 28) / 2); g.fill(); g.stroke();
+  g.fillStyle = fg; g.font = `700 ${size}px Fredoka, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, w / 2, (size + 38) / 2 + 2);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true })); s.scale.set(w / (size + 38) * scale, scale, 1); s.renderOrder = 15; return s;
+}
+
+const AREA = { x: 6, z0: -3, z1: 4.5 };        // donde caen las cajas
+{
+  const floor = mesh(new THREE.PlaneGeometry(80, 80), 0xddb892, { shadow: false }); floor.rotation.x = -Math.PI / 2; scene.add(floor);
+  const plaza = mesh(new THREE.BoxGeometry(15, 0.15, 13), 0xe9c46a, { outline: 1.01 }); plaza.position.set(0, -0.05, 0.5); scene.add(plaza);
+}
+// puestos
+const STALL_COLORS = [0xff70a6, 0x4cc9f0, 0x8ac926];
+const STALL_CSS = ['#ff70a6', '#4cc9f0', '#8ac926'];
+const stalls = SET.cats.map((name, i) => {
+  const n = SET.cats.length, x = (i - (n - 1) / 2) * (n === 2 ? 6.5 : 4.8), z = -5.6;
+  const g = new THREE.Group();
+  g.add(at(mesh(new THREE.BoxGeometry(3.4, 1.0, 1.4), 0x9c6644, { outline: 1.03 }), 0, 0.5, 0));
+  for (const [px, pz] of [[-1.6, -0.6], [1.6, -0.6], [-1.6, 0.6], [1.6, 0.6]]) g.add(at(mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.6, 6), 0xffffff), px, 1.3, pz));
+  const aw = at(mesh(new THREE.BoxGeometry(3.8, 0.12, 2.0), STALL_COLORS[i], { outline: 1.03 }), 0, 2.6, 0.15); aw.rotation.x = 0.22; g.add(aw);
+  const sign = label(name, { size: 60, bg: STALL_CSS[i], fg: '#fff', scale: 1.0 }); sign.position.set(0, 3.5, 0); g.add(sign);
+  // zona de entrega frente al puesto
+  const zone = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 1.8), new THREE.MeshBasicMaterial({ color: STALL_COLORS[i], transparent: true, opacity: 0.35, depthWrite: false }));
+  zone.rotation.x = -Math.PI / 2; zone.position.set(0, 0.04, 1.8); g.add(zone);
+  g.position.set(x, 0, z); scene.add(g);
+  zone.userData.stall = i; aw.userData.stall = i; g.children[0].userData.stall = i;
+  return { i, name, g, zone, center: new THREE.Vector3(x, 0, z + 1.8), pick: [zone, aw, g.children[0]] };
+});
+// carreta del vendedor
+const cart = new THREE.Group();
+cart.add(at(mesh(new THREE.BoxGeometry(2.4, 0.8, 1.4), 0xbc6c25, { outline: 1.03 }), 0, 0.8, 0));
+for (const sx of [-1, 1]) cart.add(at(mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.2, 14), 0x6b3e26, { outline: 1.05 }), sx * 0.9, 0.45, 0.75).rotateX(Math.PI / 2));
+for (let k = 0; k < 4; k++) cart.add(at(mesh(new THREE.BoxGeometry(0.5, 0.5, 0.5), 0xd4a373, { outline: 1.05 }), -0.7 + k * 0.45, 1.45, (k % 2) * 0.2 - 0.1));
+cart.position.set(0, 0, 7.3); scene.add(cart);
+const CART_FROM = new THREE.Vector3(0, 1.8, 7.3);
+
+/* ---------- Cajas ---------- */
+const crateGeo = new THREE.BoxGeometry(0.62, 0.5, 0.62);
+let crates = [];
+function throwCrate(target) {
+  const [word, cat] = deck.shift() || SET.items[Math.floor(Math.random() * SET.items.length)];
+  if (!deck.length) deck = shuffled();
+  const g = new THREE.Group();
+  g.add(mesh(crateGeo, 0xd4a373, { outline: 1.06 }));
+  const tag = label(word, { size: 54, scale: 0.75 }); tag.position.y = 0.85; g.add(tag);
+  g.position.copy(CART_FROM); scene.add(g);
+  const c = { g, word, cat, from: CART_FROM.clone(), to: target.clone(), t: 0, landed: false, age: 0, carrier: null, claim: null };
+  g.children[0].userData.crate = c; crates.push(c);
+  return c;
+}
+const shuffled = () => SET.items.slice().sort(() => Math.random() - 0.5);
+let deck = shuffled();
+function removeCrate(c) { scene.remove(c.g); crates = crates.filter(o => o !== c); }
+
+/* ---------- Jugadores ---------- */
+function emojiSprite(e, lbl) {
+  const c = document.createElement('canvas'); c.width = 128; c.height = 160; const g = c.getContext('2d');
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '92px serif'; g.fillText(e, 64, 60);
+  if (lbl) { g.font = '700 34px Fredoka, sans-serif'; g.lineWidth = 7; g.strokeStyle = '#22223b'; g.strokeText(lbl, 64, 136); g.fillStyle = '#ffd166'; g.fillText(lbl, 64, 136); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false })); s.scale.set(0.72, 0.9, 1); s.renderOrder = 10; return s;
+}
+function makePlayer(p) {
+  const g = new THREE.Group();
+  g.add(at(mesh(new THREE.CylinderGeometry(0.22, 0.3, 0.55, 12), p.color, { outline: 1.07 }), 0, 0.28, 0));
+  g.add(at(mesh(new THREE.SphereGeometry(0.24, 14, 12), 0xffe0bd, { outline: 1.06 }), 0, 0.75, 0));
+  g.add(at(mesh(new THREE.SphereGeometry(0.25, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2.3), p.color), 0, 0.79, 0));
+  for (const sx of [-0.08, 0.08]) g.add(at(mesh(new THREE.SphereGeometry(0.04, 6, 5), 0x111111, { shadow: false }), sx, 0.78, 0.21));
+  const tag = emojiSprite(p.e, p.human ? 'TÚ' : ''); tag.position.y = 1.45; g.add(tag);
+  const dizzy = new THREE.Group();
+  for (let k = 0; k < 3; k++) { const s = new THREE.Mesh(new THREE.OctahedronGeometry(0.1), new THREE.MeshBasicMaterial({ color: 0xffd60a })); s.position.set(Math.cos(k * 2.1) * 0.4, 0, Math.sin(k * 2.1) * 0.4); dizzy.add(s); }
+  dizzy.position.y = 1.15; dizzy.visible = false; g.add(dizzy);
+  scene.add(g); return { mesh: g, dizzyMesh: dizzy };
+}
+let PLAYERS = [];
+function buildPlayers() {
+  PLAYERS.forEach(p => scene.remove(p.mesh));
+  PLAYERS = ROSTER.slice(0, 1 + botCount).map((r, i) => {
+    const p = { ...r, human: i === 0, coins: 0, ok: 0, bad: 0, pos: new THREE.Vector3(-3 + i * 2, 0, 1.5), goal: null, carry: null, dizzy: 0, vendor: false, cool: 0 };
+    Object.assign(p, makePlayer(p)); p.mesh.position.copy(p.pos); return p;
+  });
+}
+
+/* =====================================================================
+   JUEGO
+   ===================================================================== */
+const $ = id => document.getElementById(id);
+const wait = ms => new Promise(r => setTimeout(r, ms));
+let phase = 'intro', playT = 0, vendor = null, botVendorT = 0, swapped = false, broken = [];
+const me = () => PLAYERS[0];
+// quién es el vendedor según cuántos juegan (null = un bot que no cuenta como jugador)
+function pickVendor() {
+  const n = PLAYERS.length;
+  if (n === 4) return PLAYERS[3];
+  if (n === 2) return swapped ? PLAYERS[0] : PLAYERS[1];
+  return null;
+}
+function setVendor() {
+  PLAYERS.forEach(p => { p.vendor = false; });
+  vendor = pickVendor();
+  if (vendor) { vendor.vendor = true; vendor.goal = null; if (vendor.carry) { dropCarry(vendor); } vendor.pos.set(1.6, 0, 7.4); }
+  renderPlayers(); updateHint();
+}
+function renderPlayers() {
+  $('players').innerHTML = PLAYERS.map(p => `<div class="pl ${p.human ? 'me' : ''} ${p.vendor ? 'vendor' : ''}">${p.vendor ? '😈' : ''}${p.e} ${p.name} · 🪙${p.coins}</div>`).join('');
+}
+function hint(t) { $('hint').textContent = t; }
+function updateHint() {
+  if (phase !== 'play') return;
+  if (me().vendor) hint(`😈 Eres el vendedor: toca la plaza para aventar "${(deck[0] || ['?'])[0]}"`);
+  else if (me().carry) hint(`Llevas "${me().carry.word}": toca el puesto donde va`);
+  else hint('Toca una caja para ir por ella');
+}
+function bigCount(t) { const c = $('count'); c.textContent = t; c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop'); }
+
+async function startGame() {
+  crates.forEach(c => scene.remove(c.g)); crates = []; broken = [];
+  deck = shuffled(); swapped = false;
+  buildPlayers();
+  $('top').classList.remove('hidden'); $('bottom').classList.remove('hidden');
+  $('qtext').textContent = SET.title;
+  $('bar').style.transform = 'scaleX(1)';
+  phase = 'ready'; setVendor();
+  hint(vendor ? `😈 ${vendor.name} es el vendedor` : 'Acomoda cada caja en su puesto');
+  await wait(1600);
+  for (let n = 3; n > 0; n--) { bigCount(n); await wait(800); }
+  bigCount('¡YA!');
+  phase = 'play'; playT = 0; botVendorT = 0.3;
+  updateHint();
+}
+
+function dropCarry(p) { const c = p.carry; if (!c) return; p.carry = null; c.carrier = null; c.landed = true; c.age = 0; c.g.position.set(p.pos.x, 0.25, p.pos.z + 0.6); }
+
+function deliver(p, s) {
+  const c = p.carry; if (!c) return;
+  p.carry = null; removeCrate(c);
+  if (c.cat === s.i) {
+    p.coins += 1; p.ok++; p.cheer = 0.8;
+    floatText('+1 🪙', s.center, '#ffd166');
+  } else {
+    p.dizzy = 1.4; p.bad++; broken.push(`${c.word} → ${SET.cats[c.cat]}`);
+    floatText('💥', s.center, '#ffffff');
+    if (vendor) { vendor.coins += 1; floatText('😈 +1', CART_FROM, '#ffd166'); }
+  }
+  renderPlayers(); updateHint();
+}
+async function endGame() {
+  phase = 'end'; hint('');
+  await wait(800);
+  const rows = [...PLAYERS].sort((a, b) => b.coins - a.coins);
+  $('scores').innerHTML = rows.map((p, i) => `<tr><td>${['🥇', '🥈', '🥉', '4º'][i]} ${p.e} ${p.name}</td><td class="n">✔ ${p.ok}</td><td class="n">🪙 ${p.coins}</td></tr>`).join('');
+  $('review').innerHTML = SET.cats.map((cat, i) => `<div><b>${cat}:</b> ${SET.items.filter(it => it[1] === i).map(it => it[0]).join(', ')}</div>`).join('');
+  $('end').classList.remove('hidden');
+}
+
+// a dónde aventar: lejos de los que acomodan (el vendedor bot es travieso)
+function sneakySpot() {
+  let best = null, bd = -1;
+  for (let k = 0; k < 10; k++) {
+    const p = new THREE.Vector3((Math.random() * 2 - 1) * AREA.x, 0.25, AREA.z0 + Math.random() * (AREA.z1 - AREA.z0));
+    const d = Math.min(...PLAYERS.filter(o => !o.vendor).map(o => o.pos.distanceTo(p)), ...crates.map(c => c.to.distanceTo(p) * 1.5));
+    if (d > bd) { bd = d; best = p; }
+  }
+  return best;
+}
+function botSorter(p) {
+  const L = BOT_LEVELS[botLevel];
+  if (p.carry) {
+    if (p.goal?.stall === undefined) {
+      const right = p.carry.cat, pick = Math.random() < L.acc ? right : (right + 1 + Math.floor(Math.random() * (SET.cats.length - 1))) % SET.cats.length;
+      p.goal = { stall: pick, at: stalls[pick].center.clone().add(new THREE.Vector3((Math.random() - .5) * 2, 0, 0)) };
+    }
+    return;
+  }
+  if (p.goal?.crate && (p.goal.crate.carrier || !crates.includes(p.goal.crate))) p.goal = null;
+  if (!p.goal) {
+    const free = crates.filter(c => c.landed && !c.carrier && (!c.claim || c.claim === p));
+    if (!free.length) return;
+    free.sort((a, b) => a.g.position.distanceTo(p.pos) - b.g.position.distanceTo(p.pos));
+    const c = free[0]; c.claim = p; p.goal = { crate: c, at: c.g.position.clone().setY(0) };
+  }
+}
+
+/* ---------- Monedas flotantes ---------- */
+const floaters = [];
+function floatText(txt, pos, color) {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 96; const g = c.getContext('2d');
+  g.font = '700 64px Fredoka, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.lineWidth = 10; g.strokeStyle = '#22223b'; g.strokeText(txt, 128, 50); g.fillStyle = color; g.fillText(txt, 128, 50);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true })); s.scale.set(1.6, 0.6, 1); s.renderOrder = 30;
+  s.position.copy(pos); s.position.y += 1.9; s.userData.t = 0; scene.add(s); floaters.push(s);
+}
+
+/* ---------- Controles ---------- */
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hitP = new THREE.Vector3();
+let down = null;
+renderer.domElement.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY }; });
+renderer.domElement.addEventListener('pointerup', e => {
+  if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 14 || phase !== 'play') return;
+  ndc.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera);
+  const p = me();
+  if (p.vendor) {
+    // el vendedor avienta donde toca
+    if (p.cool > 0 || !ray.ray.intersectPlane(plane, hitP)) return;
+    hitP.x = THREE.MathUtils.clamp(hitP.x, -AREA.x, AREA.x); hitP.z = THREE.MathUtils.clamp(hitP.z, AREA.z0, AREA.z1); hitP.y = 0.25;
+    throwCrate(hitP); p.cool = 1.0; updateHint(); return;
+  }
+  if (p.carry) {
+    const hit = ray.intersectObjects(stalls.flatMap(s => s.pick), false)[0];
+    if (hit) { const s = stalls[hit.object.userData.stall]; p.goal = { stall: s.i, at: s.center.clone().add(new THREE.Vector3(THREE.MathUtils.clamp(hit.point.x - s.center.x, -1.4, 1.4), 0, 0)) }; }
+    else if (ray.ray.intersectPlane(plane, hitP)) p.goal = { at: hitP.clone() };
+    return;
+  }
+  const hit = ray.intersectObjects(crates.filter(c => c.landed && !c.carrier).map(c => c.g.children[0]), false)[0];
+  if (hit) { const c = hit.object.userData.crate; p.goal = { crate: c, at: c.g.position.clone().setY(0) }; }
+  else if (ray.ray.intersectPlane(plane, hitP)) p.goal = { at: hitP.clone() };
+});
+function syncFmt() { $('fmt').textContent = `Formato: ${FORMAT[1 + botCount]}`; }
+for (const id of ['segBots', 'segLvl']) $(id).querySelectorAll('button').forEach(b => b.onclick = () => {
+  $(id).querySelectorAll('button').forEach(o => o.classList.toggle('on', o === b));
+  if (id === 'segBots') botCount = +b.dataset.v; else botLevel = b.dataset.v;
+  syncFmt();
+});
+syncFmt();
+if (EMBED) $('setup').classList.add('hidden');
+$('startBtn').onclick = () => { $('welcome').classList.add('hidden'); startGame(); };
+$('againBtn').onclick = () => {
+  if (EMBED) { parent.postMessage({ type: 'minigame-result', coins: PLAYERS.map(p => p.coins) }, '*'); return; }
+  $('end').classList.add('hidden'); startGame();
+};
+if (EMBED) $('againBtn').textContent = 'Volver al tablero';
+
+/* =====================================================================
+   LOOP
+   ===================================================================== */
+const clock = new THREE.Clock();
+let time = 0;
+camera.position.set(0, 18, 16);
+
+function tick() {
+  const dt = Math.min(clock.getDelta(), 0.05); time += dt;
+
+  if (phase === 'play') {
+    playT += dt;
+    $('bar').style.transform = `scaleX(${Math.max(0, 1 - playT / PLAY_SECS)})`;
+    // 1 contra 1: a la mitad cambian de rol
+    if (PLAYERS.length === 2 && !swapped && playT >= PLAY_SECS / 2) { swapped = true; setVendor(); bigCount('¡Cambio!'); }
+    // vendedor bot (o el bot neutral cuando no hay vendedor jugador)
+    if (!vendor || !vendor.human) {
+      botVendorT -= dt;
+      if (botVendorT <= 0 && crates.filter(c => !c.carrier).length < 6) { throwCrate(sneakySpot()); botVendorT = BOT_LEVELS[botLevel].throwEvery * (0.8 + Math.random() * 0.4); }
+    }
+    if (playT >= PLAY_SECS) endGame();
+  }
+
+  // cajas volando / en el piso / caducando
+  for (const c of [...crates]) {
+    if (!c.landed && !c.carrier) {
+      c.t = Math.min(1, c.t + dt / 0.8);
+      c.g.position.lerpVectors(c.from, c.to, c.t); c.g.position.y = THREE.MathUtils.lerp(c.from.y, 0.25, c.t) + Math.sin(c.t * Math.PI) * 2.5;
+      c.g.rotation.y += dt * 6;
+      if (c.t >= 1) { c.landed = true; c.age = 0; c.g.rotation.y = 0; }
+    } else if (c.carrier) {
+      const p = c.carrier; c.g.position.set(p.pos.x, 1.25, p.pos.z); c.g.rotation.y = 0;
+    } else if (phase === 'play') {
+      c.age += dt;
+      const blink = c.age > EXPIRE_SECS - 2.5 && Math.sin(time * 18) > 0;
+      c.g.children[0].visible = !blink;
+      if (c.age > EXPIRE_SECS) {
+        removeCrate(c);
+        if (vendor) { vendor.coins += 1; floatText('😈 +1', c.g.position, '#ffd166'); renderPlayers(); }
+      }
+    }
+  }
+
+  // jugadores
+  for (const p of PLAYERS) {
+    if (p.cool > 0) p.cool -= dt;
+    if (p.vendor) {
+      // el vendedor se queda junto a su carreta
+      const home = new THREE.Vector3(1.6, 0, 7.4); p.pos.lerp(home, Math.min(1, dt * 3));
+      p.mesh.position.set(p.pos.x, Math.abs(Math.sin(time * 3)) * 0.05, p.pos.z); p.mesh.rotation.y = Math.PI;
+      continue;
+    }
+    if (p.dizzy > 0) { p.dizzy -= dt; p.dizzyMesh.visible = true; p.dizzyMesh.rotation.y += dt * 6; p.mesh.rotation.y += dt * 9; p.mesh.position.set(p.pos.x, 0, p.pos.z); continue; }
+    p.dizzyMesh.visible = false;
+    if (!p.human && phase === 'play') botSorter(p);
+    const speed = p.human ? 4.2 : BOT_LEVELS[botLevel].speed;
+    if (p.goal && phase === 'play') {
+      if (p.goal.crate) p.goal.at.copy(p.goal.crate.g.position).setY(0);
+      const d = p.goal.at.clone().sub(p.pos); d.y = 0;
+      if (d.length() < 0.35) {
+        if (p.goal.crate && !p.carry && !p.goal.crate.carrier && crates.includes(p.goal.crate)) { p.carry = p.goal.crate; p.carry.carrier = p; p.carry.claim = null; p.carry.g.children[0].visible = true; if (p.human) updateHint(); }
+        else if (p.goal.stall !== undefined) deliver(p, stalls[p.goal.stall]);
+        p.goal = null;
+      } else {
+        d.normalize(); p.pos.addScaledVector(d, speed * dt);
+        const want = Math.atan2(d.x, d.z); let dA = want - p.mesh.rotation.y; dA = Math.atan2(Math.sin(dA), Math.cos(dA)); p.mesh.rotation.y += dA * Math.min(1, dt * 12);
+      }
+    }
+    // pasar por encima de una caja (con las manos libres) = levantarla
+    if (!p.carry && phase === 'play' && (!p.human || !p.goal || p.goal.crate)) {
+      const c = crates.find(c => c.landed && !c.carrier && Math.hypot(c.g.position.x - p.pos.x, c.g.position.z - p.pos.z) < 0.5 && (!c.claim || c.claim === p || p.human));
+      if (c) { p.carry = c; c.carrier = p; c.claim = null; c.g.children[0].visible = true; if (p.goal?.crate && p.goal.crate !== c) p.goal = null; if (p.human) updateHint(); }
+    }
+    // entrar a la zona de un puesto con caja = entregarla
+    if (p.carry && phase === 'play') for (const s of stalls) if (Math.abs(p.pos.x - s.center.x) < 1.8 && Math.abs(p.pos.z - s.center.z) < 0.9) { deliver(p, s); p.goal = null; break; }
+    p.pos.x = THREE.MathUtils.clamp(p.pos.x, -7, 7); p.pos.z = THREE.MathUtils.clamp(p.pos.z, -4.7, 6.5);
+    let y = 0;
+    if (p.cheer > 0) { p.cheer -= dt; y = Math.abs(Math.sin(p.cheer * 10)) * 0.4; } else if (p.goal) y = Math.abs(Math.sin(time * 14)) * 0.08;
+    p.mesh.position.set(p.pos.x, y, p.pos.z);
+  }
+  for (let i = 0; i < PLAYERS.length; i++) for (let j = i + 1; j < PLAYERS.length; j++) {
+    if (PLAYERS[i].vendor || PLAYERS[j].vendor) continue;
+    const a = PLAYERS[i].pos, b = PLAYERS[j].pos, d = a.distanceTo(b);
+    if (d > 0 && d < 0.6) { const push = b.clone().sub(a).setLength((0.6 - d) / 2); a.sub(push); b.add(push); }
+  }
+  stalls.forEach(s => { s.zone.material.opacity = me()?.carry && !me().vendor ? 0.35 + Math.abs(Math.sin(time * 4)) * 0.3 : 0.3; });
+
+  for (let i = floaters.length - 1; i >= 0; i--) {
+    const f = floaters[i]; f.userData.t += dt; f.position.y += dt * 1.1; f.material.opacity = Math.max(0, 1 - Math.max(0, f.userData.t - 0.9) / 0.7);
+    if (f.userData.t > 1.6) { scene.remove(f); f.material.map.dispose(); f.material.dispose(); floaters.splice(i, 1); }
+  }
+
+  const portrait = camera.aspect < 0.8;
+  camera.fov = portrait ? 62 : 46; camera.updateProjectionMatrix();
+  const want = phase === 'intro' ? new THREE.Vector3(Math.sin(time * 0.2) * 15, 11, Math.cos(time * 0.2) * 15)
+    : portrait ? new THREE.Vector3(0, 20, 11) : new THREE.Vector3(0, 14, 11);
+  camera.position.lerp(want, Math.min(1, dt * 2.5)); camera.lookAt(0, 0, portrait ? 0.6 : 0.6);
+
+  renderer.render(scene, camera);
+  requestAnimationFrame(tick);
+}
+buildPlayers();
+tick();
+</script>
+</body>
+</html>

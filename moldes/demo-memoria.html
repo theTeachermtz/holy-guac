@@ -1,0 +1,1247 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Memoria auditiva · Demo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@700;800&display=swap" rel="stylesheet">
+<style>
+  /* Tokens del encabezado: los mismos de fortress / spell-the-phrase (tema del portal) */
+  :root { --ink: #2b2d42;
+          --nav-bg: rgba(255,255,255,0.92); --nav-edge: rgba(50,40,30,0.07); --h-ink: #33303B; --h-ink2: #8A8295;
+          --h-card: #FFFFFF; --h-card-edge: #EAD9BE; --p-f: #8B6CF0; --p-e: #6747D2; }
+  :root[data-theme="dark"] { --nav-bg: rgba(36,30,68,0.94); --nav-edge: rgba(255,255,255,0.08); --h-ink: #FBF7FF; --h-ink2: #A79FC9;
+          --h-card: #2A2350; --h-card-edge: #15102E; --p-f: #A98BFF; --p-e: #7553E0; }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #3d2c6b; touch-action: none;
+               font-family: 'Fredoka', system-ui, sans-serif; color: var(--ink); user-select: none; -webkit-user-select: none; }
+  body { display: flex; flex-direction: column; }
+  canvas { display: block; touch-action: none; }
+
+  /* ── Encabezado estándar de renderer: [P] Nombre / subtítulo · marcador · ⏸ ── */
+  header { flex-shrink: 0; display: flex; align-items: center; gap: 8px; z-index: 5;
+           padding: max(12px, calc(env(safe-area-inset-top, 0px) + 20px)) 12px 10px 12px;
+           background: var(--nav-bg); border-bottom: 1px solid var(--nav-edge); backdrop-filter: blur(8px); }
+  .g-tile { transition: transform .08s ease, box-shadow .08s ease; box-shadow: 0 3px 0 var(--c2); }
+  .g-tile:active { transform: translateY(3px); box-shadow: 0 0 0 var(--c2); }
+  .pbadge { --c2: var(--p-e); width: 44px; height: 44px; flex-shrink: 0; border-radius: 14px; border: none;
+            background: linear-gradient(150deg, var(--p-f), var(--p-e)); cursor: pointer; display: flex; align-items: center;
+            justify-content: center; color: #fff; font-family: Fredoka, sans-serif; font-weight: 700; font-size: 19px; }
+  div.pbadge { cursor: default; }
+  .h-title { flex: 1; min-width: 0; }
+  .h-title p:first-child { font-family: Fredoka, sans-serif; font-weight: 700; font-size: 17px; color: var(--h-ink); line-height: 1.1;
+                           white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .h-title p:last-child { font-family: Nunito, sans-serif; font-weight: 700; font-size: 12px; color: var(--h-ink2); margin-top: 2px; }
+  .h-score { flex-shrink: 0; height: 44px; display: flex; align-items: center; gap: 5px; padding: 0 12px; border-radius: 14px;
+             background: var(--h-card); box-shadow: 0 3px 0 var(--h-card-edge); font-family: Fredoka, sans-serif; font-weight: 700; font-size: 16px; color: var(--h-ink); }
+  .heart { display: inline-block; font-size: 17px; line-height: 1; transition: opacity .3s, filter .3s; }
+  .heart.lost { opacity: .25; filter: grayscale(1); }
+  .heart.break { animation: heartbreak .6s ease-out; }
+  @keyframes heartbreak { 0% { transform: scale(1.6); opacity: 1; filter: none; } 40% { transform: scale(.7) rotate(-18deg); } 100% { transform: scale(1); } }
+  .roundbtn { --c2: var(--h-card-edge); width: 44px; height: 44px; border-radius: 14px; flex-shrink: 0; background: var(--h-card);
+              border: none; color: var(--h-ink2); cursor: pointer; display: flex; align-items: center; justify-content: center; }
+
+  #stage { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+  #progress { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); pointer-events: none; visibility: hidden;
+              display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; max-width: 80%;
+              background: #fff; border: 3px solid var(--ink); border-radius: 999px; padding: 7px 12px; box-shadow: 0 4px 0 var(--ink); }
+  #progress i { width: 11px; height: 11px; border-radius: 50%; border: 2px solid var(--ink); background: #fff; display: block; }
+  #progress i.on { background: #2ec27e; }
+  #zoomBtn { position: absolute; right: 14px; bottom: max(16px, env(safe-area-inset-bottom)); width: 56px; height: 56px; border-radius: 18px;
+             border: 3px solid var(--ink); background: #fff; box-shadow: 0 5px 0 var(--ink); cursor: pointer;
+             display: flex; align-items: center; justify-content: center; color: var(--ink); }
+  #zoomBtn:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--ink); }
+  #zoomBtn.on { background: #ffd166; }
+
+  #big { position: absolute; left: 0; right: 0; top: 42%; transform: translateY(-50%); text-align: center; pointer-events: none;
+         font-size: 92px; font-weight: 700; color: #fff; -webkit-text-stroke: 4px var(--ink); paint-order: stroke fill;
+         text-shadow: 0 7px 0 var(--ink); opacity: 0; }
+  #big.show { animation: bigpop .9s ease-out forwards; }
+  @keyframes bigpop { 0% { opacity: 0; transform: translateY(-50%) scale(.4); } 25% { opacity: 1; transform: translateY(-50%) scale(1.15); }
+                      40% { transform: translateY(-50%) scale(1); } 80% { opacity: 1; } 100% { opacity: 0; transform: translateY(-50%) scale(1.05); } }
+  #banner { position: absolute; left: 50%; top: 28%; transform: translate(-50%, -50%) scale(.6); opacity: 0; pointer-events: none;
+            background: #ffd166; border: 4px solid var(--ink); border-radius: 22px; box-shadow: 0 6px 0 var(--ink);
+            padding: 10px 22px; font-size: 28px; font-weight: 700; white-space: nowrap; transition: opacity .25s, transform .25s; }
+  #banner.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+
+  .overlay { position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; padding: 16px;
+             background: rgba(43,45,66,.5); backdrop-filter: blur(3px); }
+  .overlay.hidden { display: none; }
+  .panel { width: 100%; max-width: 390px; max-height: calc(100dvh - 32px); overflow-y: auto; background: #fff; border: 4px solid var(--ink);
+           border-radius: 28px; box-shadow: 0 8px 0 var(--ink); padding: 22px 20px 20px; text-align: center; }
+  .panel .big { font-size: 54px; line-height: 1; }
+  .panel h1 { font-size: 27px; margin: 8px 0 12px; line-height: 1.1; }
+  .rows { display: flex; flex-direction: column; gap: 8px; text-align: left; margin-bottom: 18px; }
+  .rows div { background: #f1f4ff; border-radius: 14px; padding: 10px 12px; font-weight: 500; font-size: 16px; display: flex; gap: 10px; align-items: center; }
+  .rows span { font-size: 24px; }
+  .rows p { margin: 0; }
+  .btn { pointer-events: auto; width: 100%; border: 4px solid var(--ink); border-radius: 18px; background: #ff4d6d; color: #fff;
+         font-family: inherit; font-weight: 700; font-size: 20px; padding: 14px; box-shadow: 0 6px 0 var(--ink); cursor: pointer; }
+  .btn:active { transform: translateY(4px); box-shadow: 0 2px 0 var(--ink); }
+  .btn.ghost { background: #fff; color: var(--ink); font-size: 17px; padding: 11px; margin-top: 12px; box-shadow: 0 4px 0 var(--ink); }
+  #etLead { background: #e6fbef; border: 2px solid #2ec27e; border-radius: 14px; padding: 10px 12px; font-size: 16px; font-weight: 500; margin-bottom: 12px; }
+  #etLead:empty { display: none; }
+  #wLead { background: #e6fbef; border: 2px solid #2ec27e; border-radius: 14px; padding: 10px 12px; font-size: 16px; font-weight: 500; margin-bottom: 12px; }
+  #wLead:empty { display: none; }
+  #endMsg { font-size: 19px; font-weight: 700; }
+  #endSub { font-size: 16px; font-weight: 500; opacity: .8; margin: 4px 0 6px; }
+  #endMiss { font-size: 15px; font-weight: 500; background: #ffe3e8; border-radius: 12px; padding: 6px 10px; margin: 8px 0 4px; }
+  #endMiss:empty { display: none; }
+  #endStars { font-size: 15px; font-weight: 600; margin: 6px 0 4px; }
+  #endStars:empty { display: none; }
+  #endStars span { display: block; font-size: 30px; letter-spacing: 4px; margin-bottom: 2px; }
+  #endStars i { font-style: normal; filter: grayscale(1); opacity: .3; }
+  .table-title { font-size: 14px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; opacity: .6; margin: 14px 0 6px; }
+  #vocab { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 14px; }
+  #vocab button { pointer-events: auto; font-family: inherit; border: 2px solid var(--ink); border-radius: 12px; background: #f1f4ff;
+                  padding: 6px 8px; cursor: pointer; text-align: left; line-height: 1.15; }
+  #vocab b { display: block; font-size: 17px; }
+  #vocab small { font-size: 13px; opacity: .7; }
+  #record { font-size: 15px; font-weight: 700; margin-bottom: 14px; }
+  #studentExit { font-size: 13px; font-weight: 700; opacity: .6; margin-top: 12px; }
+</style>
+<!-- Pinta el <html> antes del primer cuadro: sin esto la safe area sale en blanco en iOS -->
+<script>
+  // Abierto desde el libro (?from=book): todas las salidas (P, Pausa → Salir, "Volver")
+  // regresan al libro, conservando demo y maqueta. Va aquí, en un <script> plano, porque
+  // periplo-gamebar.js lo lee antes de que corra el módulo del juego.
+  (function () {
+    var q = new URLSearchParams(location.search);
+    if (q.get('from') !== 'book') return;
+    var back = new URLSearchParams();
+    ['demo', 'mock'].forEach(function (k) { if (q.get(k) === '1') back.set(k, '1'); });
+    window.PERIPLO_HOME_URL = 'student_book.html' + (back.toString() ? '?' + back.toString() : '');
+  })();
+</script>
+<script id="paint-chrome-boot">(function(){try{
+  var d = localStorage.getItem('periplo-portal-theme') === 'dark';
+  document.documentElement.setAttribute('data-theme', d ? 'dark' : 'light');
+  document.documentElement.style.background = d ? '#120F26' : '#F6DEB4';
+}catch(e){}})();</script>
+</head>
+<body>
+
+<header>
+  <div id="pbadgeSlot"></div>
+  <div class="h-title">
+    <p>Memoria auditiva</p>
+    <p id="subtitle">Escucha y repite</p>
+  </div>
+  <div class="h-score" id="lives" aria-label="Vidas"></div>
+  <button class="roundbtn g-tile" id="pauseBtn" aria-label="Pausa">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5v14M16 5v14"/></svg>
+  </button>
+</header>
+
+<div id="stage">
+  <div id="progress"></div>
+  <div id="big"></div>
+  <div id="banner"></div>
+  <button id="zoomBtn" aria-label="Acercar a los botones"></button>
+</div>
+
+<div class="overlay" id="welcome">
+  <div class="panel">
+    <div class="big">🧠</div>
+    <h1 id="wTitle">Instrucciones de la dinámica</h1>
+    <p id="wLead"></p>
+    <div class="rows">
+      <div><span>🟢</span>Con la luz verde, el amo dice unas palabras en inglés, una por una. Escucha bien.</div>
+      <div><span>🔴</span>Con la luz roja te toca: pisa los botones en el mismo orden.</div>
+      <div><span>➕</span>Empiezas con 3. Cada ronda son las mismas de antes más una nueva.</div>
+      <div><span>❤️</span>Tienes 3 vidas: si te equivocas, pierdes una y repites la ronda.</div>
+      <div><span>🏆</span>Llega a 9 para superar el reto. Después… se pone más difícil.</div>
+    </div>
+    <button class="btn" id="startBtn">Entendido, ¡A jugar!</button>
+    <button class="btn ghost" id="fromStartBtn" hidden>Empezar desde la etapa 1</button>
+  </div>
+</div>
+
+<div class="overlay hidden" id="etapaIntro">
+  <div class="panel">
+    <div class="big" id="etIcon">🇲🇽</div>
+    <h1 id="etTitle">Etapa 2</h1>
+    <p id="etLead"></p>
+    <div class="rows" id="etRows"></div>
+    <button class="btn" id="etBtn">¡Va!</button>
+    <button class="btn ghost" id="etExit">Volver al portal</button>
+  </div>
+</div>
+
+<div class="overlay hidden" id="over">
+  <div class="panel">
+    <div class="big" id="endIcon">🏆</div>
+    <h1 id="endTitle">¡Reto superado!</h1>
+    <p id="endMsg"></p>
+    <p id="endSub"></p>
+    <p id="endMiss"></p>
+    <p id="endStars"></p>
+    <p class="table-title">Tus palabras de hoy · toca para oír</p>
+    <div id="vocab"></div>
+    <p id="record"></p>
+    <button class="btn" id="againBtn">Jugar de nuevo</button>
+    <button class="btn" id="bookBtn" hidden style="margin-top:10px">🏠 Volver al portal</button>
+    <p id="studentExit" hidden>Para salir, solo cierra esta pestaña de tu navegador.</p>
+  </div>
+</div>
+
+<script src="periplo-config.js"></script>
+<script src="periplo-cinta.js"></script>
+<script src="periplo-phonics.js"></script>
+<script src="periplo-audio.js"></script>
+<script src="periplo-combustible-store.js"></script>
+<script src="periplo-book-progress.js"></script>
+<script type="importmap">
+{ "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js" } }
+</script>
+<script type="module">
+import * as THREE from 'three';
+
+/* ================= Datos ================= */
+// El juego es MOTOR: las palabras vienen de un mazo WORDPACK de Firestore (?id=, el mismo
+// que hace dashboard-fc y usan las flashcards: wordEn = inglés, wordEs = traducción).
+// Sin ?id= (o si el mazo trae menos de 9), cae al respaldo: los verbos de la cinta
+// (?mod=A1&week=1) con la traducción de abajo.
+const ES = {
+  swim: 'nadar', drive: 'manejar', cook: 'cocinar', speak: 'hablar', play: 'jugar · tocar', pass: 'pasar',
+  open: 'abrir', understand: 'entender', bring: 'traer', go: 'ir', help: 'ayudar', lend: 'prestar'
+};
+const params = new URLSearchParams(location.search);
+const STUDENT = params.get('student') === 'true';
+const MOD = params.get('mod') || 'A1';
+const WEEK = +(params.get('week') || 1);
+const QUIZ_ID = params.get('id');
+const QUIZ_UID = params.get('uid') || 'teacher_builder_001';
+function loadPool() {
+  try {
+    const v = window.PERIPLO_CINTA.getVocab(MOD, WEEK).verbs;
+    if (v && v.length >= 9) return v;
+  } catch (e) {}
+  return Object.keys(ES);
+}
+let POOL = loadPool();
+
+// ── Modo pronunciación (?ph=1.1) ──────────────────────────────────────
+// Las palabras salen del subtema de periplo-phonics.js. En el piso van repartidas
+// entre las caras (1.1: 4 de cat + 5 de cake, o al revés) y entre ellas 3 parejas
+// completas (hat y hate): si el amo dice "hate", la otra también está ahí y hay que
+// distinguirla de oído, no de memoria (Israel, 18-nov). Bajo cada palabra, su cara.
+const PH = params.get('ph');
+const SUB = PH && window.PERIPLO_PHONICS ? window.PERIPLO_PHONICS.getSubtopic(PH) : null;
+const faceName = f => f.label.replace(/^(La|El)\s+/i, '');
+function phBoard() {
+  const F = SUB.faces, n = F.length, faceOf = {};
+  F.forEach((f, i) => (f.words || []).forEach(w => { faceOf[w] = i; }));
+  const pairs = shuffle((SUB.pairs || []).filter(p => p.length >= 2)).slice(0, 3);
+  const out = [], cnt = F.map(() => 0);
+  pairs.forEach(p => p.slice(0, 2).forEach((w, k) => { if (!out.includes(w)) { const i = faceOf[w] ?? k; faceOf[w] = i; out.push(w); cnt[i]++; } }));
+  // Cupo por cara: 9 repartido parejo; la que lleva uno de más, al azar.
+  const quota = F.map((_, i) => Math.floor(9 / n)); shuffle([...F.keys()]).slice(0, 9 % n).forEach(i => quota[i]++);
+  F.forEach((f, i) => shuffle((f.words || []).filter(w => !out.includes(w))).forEach(w => { if (cnt[i] < quota[i] && out.length < 9) { out.push(w); cnt[i]++; } }));
+  F.forEach((f, i) => shuffle(f.words || []).forEach(w => { if (out.length < 9 && !out.includes(w)) out.push(w); }));
+  Object.keys(ES).forEach(k => delete ES[k]);
+  out.forEach(w => { ES[w] = faceName(F[faceOf[w] ?? 0]); });
+  return shuffle(out);
+}
+const makeBoard = () => SUB ? phBoard() : shuffle(POOL).slice(0, 9);
+async function loadDeck() {
+  if (!QUIZ_ID) return;
+  try {
+    const FB = 'https://www.gstatic.com/firebasejs/10.7.1/';
+    const [appMod, fs] = await Promise.all([import(FB + 'firebase-app.js'), import(FB + 'firebase-firestore.js')]);
+    const app = appMod.getApps().length ? appMod.getApp() : appMod.initializeApp(window.PERIPLO_FIREBASE_CONFIG);
+    const snap = await fs.getDoc(fs.doc(fs.getFirestore(app), `artifacts/periplo-app-v1/users/${QUIZ_UID}/quizzes`, QUIZ_ID));
+    if (!snap.exists()) return;
+    const cards = ((snap.data().content || {}).cards || []).filter(c => c.wordEn && c.wordEn.trim());
+    const seen = new Set(), words = [];
+    cards.forEach(c => { const en = c.wordEn.trim(); if (!seen.has(en)) { seen.add(en); words.push([en, (c.wordEs || '').trim()]); } });
+    if (words.length < 9) { console.warn('memoria: el mazo trae menos de 9 palabras; uso la cinta'); return; }
+    Object.keys(ES).forEach(k => delete ES[k]);
+    words.forEach(([en, es]) => { ES[en] = es; });
+    POOL = words.map(w => w[0]);
+  } catch (e) { console.warn('memoria: no pude leer el mazo, uso la cinta', e); }
+}
+const START = 3;                                  // primera ronda: 3 palabras; cada ronda, +1
+const LIVES = 3;                                  // un error quita una vida y repite la misma ronda
+let lives = LIVES, heartLost = -1;                // heartLost: índice del corazón que se acaba de romper (para animarlo)
+const AUD = window.PERIPLO_AUDIO;
+const say = (w, lang = 'en-US') => { try { AUD && AUD.speak(w, lang); } catch (e) {} };
+// Tres etapas, cada una de 3 a 9 palabras. En cada etapa hay menos ayuda:
+//   1 · el amo enseña y dice en inglés     · botones en inglés + español · al pisar suena inglés
+//   2 · el amo enseña en español, CALLADO  · botones solo en inglés      · al pisar suena inglés
+//   3 · el amo solo dice en inglés (audio) · botones solo en español     · al pisar suena inglés
+// (Israel, 18-nov: en la etapa 2 nadie dice nada en español. Cada tarjeta que sale suena
+//  con un "tin" para que no se pase sin que el alumno lo note si se distrae.)
+// Ganar la de 9 de la etapa 3 = te acabaste el juego.
+const ETAPAS = SUB ? {
+  // Pronunciación: desde el inicio es de oído (ver la palabra escrita lo volvería lectura).
+  //   1 · solo audio · botones con la palabra + su cara ("A de cake") · el reto
+  //   2 · solo audio · botones solo con la palabra
+  1: { card: null, voice: 'en', btn: 'both', tap: 'en' },
+  2: { card: null, voice: 'en', btn: 'en',   tap: 'en' }
+} : {
+  1: { card: 'en', voice: 'en', btn: 'both', tap: 'en' },
+  2: { card: 'es', voice: null, btn: 'en',   tap: 'en' },
+  3: { card: null, voice: 'en', btn: 'es',   tap: 'en' }
+};
+const LAST = SUB ? 2 : 3;
+const MAX = 9;
+let etapa = 1;
+const E = () => ETAPAS[etapa];
+const esOf = v => ES[v] || v;
+const esSay = v => esOf(v).replace(' · ', ', ');
+const sayIn = (v, lang) => !lang ? null : lang === 'es' ? say(esSay(v), 'es-MX') : say(v);
+// Baja de una vez los audios de la partida (inglés + español + la cuenta): en iPhone y con
+// red lenta, sin esto la primera vez que suena cada palabra llega tarde.
+const preloadBoard = () => { try { AUD && AUD.preload && AUD.preload([...board, 'three', 'two', 'one', 'Ready?', 'Go!']); } catch (e) {} };
+const score = () => (etapa - 1) * MAX + reached;      // récord: palabras acumuladas entre etapas
+const store = { get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } },
+                set(k, v) { try { localStorage.setItem(k, String(v)); } catch (e) {} } };
+
+const BEST_KEY = SUB ? `periplo-memoria-best-ph-${PH}` : 'periplo-memoria-best';
+// Punto de guardado (como Ninja y Carriles): al terminar una etapa, la siguiente partida
+// —"Jugar de nuevo", reiniciar o volver otro día— arranca en la etapa que sigue. Al acabarse
+// el juego entero se borra y vuelve a la 1. Desde el libro va a la cuenta del alumno.
+const BPm = window.PERIPLO_BOOK_PROGRESS;
+const FROM_BOOK = !!(BPm && BPm.ACTIVE);
+const CKPT_KEY = `periplo-memoria-ckpt-${SUB ? 'ph-' + PH : QUIZ_ID || MOD + '-' + WEEK}`;
+let ckptCache = null;
+// Estrellas (regla común, motores/README.md · Avance en el libro): etapa 1 = el reto, las demás = lo
+// opcional; perder una vida = error. Empezar desde la etapa 1 = intento nuevo.
+const ATT = BPm && BPm.attempt ? BPm.attempt() : null;
+const getCkpt = () => { const v = FROM_BOOK ? +(ckptCache || 0) : +store.get(CKPT_KEY, 0); return v >= 2 && v <= LAST ? v : 1; };
+const setCkpt = n => {
+  const v = n >= 2 && n <= LAST ? n : 0;
+  if (FROM_BOOK) { ckptCache = v || null; try { BPm.save({ ckpt: ckptCache }); } catch (e) {} return; }
+  try { if (v) localStorage.setItem(CKPT_KEY, String(v)); else localStorage.removeItem(CKPT_KEY); } catch (e) {}
+};
+let best = +store.get(BEST_KEY, 0);
+let zoomLevel = +store.get('periplo-memoria-zoom', 0);   // 0 = toda la plaza · 1 = pegado a los botones
+
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const rnd = (a, b) => a + Math.random() * (b - a);
+const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+const $ = id => document.getElementById(id);
+
+/* ================= Encabezado y tema ================= */
+// La P: salida rápida. En modo alumno es un <div> — no hay forma de llegar al hub.
+(function badge() {
+  const el = document.createElement(STUDENT ? 'div' : 'button');
+  el.className = 'pbadge' + (STUDENT ? '' : ' g-tile'); el.textContent = 'P';
+  if (!STUDENT) { el.setAttribute('aria-label', 'Volver al portal'); el.onclick = () => { location.href = window.PERIPLO_HOME_URL || 'hub.html'; }; }
+  $('pbadgeSlot').replaceWith(el);
+})();
+function applyTheme(k) {
+  const dark = k === 'dark';
+  document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+  document.documentElement.style.background = dark ? '#120F26' : '#F6DEB4';
+}
+applyTheme(store.get('periplo-portal-theme', 'light'));
+addEventListener('periplo:theme', e => applyTheme(e.detail));
+$('pauseBtn').onclick = () => window.PeriploGamebar && window.PeriploGamebar.open();
+let paused = false;
+addEventListener('periplo:pause', () => { paused = true; try { AUD && AUD.stop(); } catch (e) {} });
+addEventListener('periplo:resume', () => { paused = false; });
+
+/* ================= Escena ================= */
+const stageEl = $('stage');
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+stageEl.prepend(renderer.domElement);
+
+const scene = new THREE.Scene();
+// Cielo de atardecer en Laredo (18:40 hrs): violeta arriba, naranja en el horizonte.
+(function sky() {
+  const c = document.createElement('canvas'); c.width = 4; c.height = 256;
+  const g = c.getContext('2d'); const gr = g.createLinearGradient(0, 0, 0, 256);
+  gr.addColorStop(0, '#2e2160'); gr.addColorStop(0.45, '#7b3f8c'); gr.addColorStop(0.75, '#f26b38'); gr.addColorStop(1, '#ffc46b');
+  g.fillStyle = gr; g.fillRect(0, 0, 4, 256);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; scene.background = t;
+})();
+scene.fog = new THREE.Fog(0xf08a4b, 45, 120);
+
+const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 300);
+
+scene.add(new THREE.HemisphereLight(0xffd9b0, 0x6a4c93, 1.35));
+const sun = new THREE.DirectionalLight(0xffc48a, 1.7);
+sun.position.set(-9, 13, 7);
+sun.castShadow = true;
+sun.shadow.mapSize.set(1024, 1024);
+Object.assign(sun.shadow.camera, { left: -13, right: 13, top: 13, bottom: -13, near: 1, far: 45 });
+scene.add(sun);
+
+/* ---------- Materiales caricatura ---------- */
+const grad = new THREE.DataTexture(new Uint8Array([110,110,110,255, 190,190,190,255, 255,255,255,255]), 3, 1);
+grad.minFilter = grad.magFilter = THREE.NearestFilter; grad.needsUpdate = true;
+const toon = (c, extra = {}) => new THREE.MeshToonMaterial({ color: c, gradientMap: grad, ...extra });
+const OUTLINE = new THREE.MeshBasicMaterial({ color: 0x2b2d42, side: THREE.BackSide });
+function mesh(geo, color, { outline = 1.07, shadow = true, mat } = {}) {
+  const m = new THREE.Mesh(geo, mat || toon(color));
+  m.castShadow = shadow; m.receiveShadow = true;
+  if (outline) { const o = new THREE.Mesh(geo, OUTLINE); o.scale.setScalar(outline); m.add(o); }
+  return m;
+}
+const glow = c => new THREE.MeshBasicMaterial({ color: c });
+// Rectángulo con esquinas redondeadas, extruido hacia arriba y centrado en su base
+function roundedSlab(w, d, h, r) {
+  const s = new THREE.Shape(), x = -w / 2, y = -d / 2;
+  s.moveTo(x + r, y); s.lineTo(x + w - r, y); s.quadraticCurveTo(x + w, y, x + w, y + r);
+  s.lineTo(x + w, y + d - r); s.quadraticCurveTo(x + w, y + d, x + w - r, y + d);
+  s.lineTo(x + r, y + d); s.quadraticCurveTo(x, y + d, x, y + d - r);
+  s.lineTo(x, y + r); s.quadraticCurveTo(x, y, x + r, y);
+  const g = new THREE.ExtrudeGeometry(s, { depth: h, bevelEnabled: false, curveSegments: 6 });
+  g.rotateX(-Math.PI / 2); g.translate(0, 0, 0);
+  return g;
+}
+
+/* ================= Mundo: plaza junto al río ================= */
+const plaza = new THREE.Mesh(new THREE.PlaneGeometry(120, 60), toon(0xd99a6c));
+plaza.rotation.x = -Math.PI / 2; plaza.position.set(0, 0, 4); plaza.receiveShadow = true; scene.add(plaza);
+
+// Río Bravo y la otra orilla (Nuevo Laredo)
+const river = new THREE.Mesh(new THREE.PlaneGeometry(240, 16), toon(0x3a7bd5));
+river.rotation.x = -Math.PI / 2; river.position.set(0, -0.05, -34); scene.add(river);
+const farBank = new THREE.Mesh(new THREE.PlaneGeometry(240, 80), toon(0xa8746a));
+farBank.rotation.x = -Math.PI / 2; farBank.position.set(0, 0, -82); scene.add(farBank);
+const ripples = [];
+for (let i = 0; i < 26; i++) {
+  const r = new THREE.Mesh(new THREE.PlaneGeometry(rnd(1.5, 4), 0.12), new THREE.MeshBasicMaterial({ color: 0xbfe0ff, transparent: true, opacity: 0.7 }));
+  r.rotation.x = -Math.PI / 2; r.position.set(rnd(-50, 50), 0.0, rnd(-40, -28)); scene.add(r); ripples.push(r);
+}
+
+// Puente Internacional: tablero con arcos y faroles
+const bridge = new THREE.Group(); bridge.position.set(0, 0, -34); scene.add(bridge);
+const deck = mesh(new THREE.BoxGeometry(90, 0.9, 4.2), 0xe9d8c4, { outline: 1.02 }); deck.position.y = 3.6; bridge.add(deck);
+for (let x = -44; x <= 44; x += 8) {
+  const pier = mesh(new THREE.BoxGeometry(1.2, 3.6, 3.4), 0xcdb8a0, { outline: 1.04 }); pier.position.set(x, 1.6, 0); bridge.add(pier);
+  const arch = new THREE.Mesh(new THREE.TorusGeometry(3.4, 0.35, 6, 18, Math.PI), toon(0xcdb8a0)); arch.position.set(x + 4, 3.15, 1.8); arch.scale.y = 0.55; bridge.add(arch);
+  const post = mesh(new THREE.CylinderGeometry(0.08, 0.08, 2.2, 6), 0x2b2d42, { outline: 0 }); post.position.set(x + 4, 5.1, 1.9); bridge.add(post);
+  const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 8), glow(0xfff1b8)); bulb.position.set(x + 4, 6.25, 1.9); bridge.add(bulb);
+}
+const rail = mesh(new THREE.BoxGeometry(90, 0.5, 0.25), 0xb59a80, { outline: 0 }); rail.position.set(0, 4.3, 2); bridge.add(rail);
+// Las dos banderas a medio puente: los dos Laredos
+function flagTex(kind) {
+  const c = document.createElement('canvas'); c.width = 120; c.height = 72; const g = c.getContext('2d');
+  if (kind === 'mx') { ['#00843d', '#ffffff', '#ce1126'].forEach((col, i) => { g.fillStyle = col; g.fillRect(i * 40, 0, 40, 72); }); g.fillStyle = '#8a5a2b'; g.beginPath(); g.arc(60, 36, 8, 0, 7); g.fill(); }
+  else { for (let i = 0; i < 13; i++) { g.fillStyle = i % 2 ? '#ffffff' : '#b22234'; g.fillRect(0, i * 72 / 13, 120, 72 / 13 + 1); } g.fillStyle = '#3c3b6e'; g.fillRect(0, 0, 50, 39); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+const flags = [];
+[['mx', -2.4], ['us', 2.4]].forEach(([k, x]) => {
+  const pole = mesh(new THREE.CylinderGeometry(0.07, 0.07, 5, 6), 0xdddddd, { outline: 0 }); pole.position.set(x, 6.5, 0); bridge.add(pole);
+  const f = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.3, 8, 1), new THREE.MeshBasicMaterial({ map: flagTex(k), side: THREE.DoubleSide }));
+  f.position.set(x + 1.15, 8.3, 0); bridge.add(f); flags.push(f);
+});
+
+// Siluetas de la ciudad del otro lado, con ventanas prendidas
+const cityMat = toon(0x5b3a6e);
+const winMat = glow(0xffd27a);
+for (let i = 0; i < 34; i++) {
+  const w = rnd(3, 7), h = rnd(3, 14), x = -70 + i * 4.2 + rnd(-1, 1), z = rnd(-60, -48);
+  const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, 4), cityMat); b.position.set(x, h / 2, z); scene.add(b);
+  for (let k = 0; k < Math.floor(h / 2.5); k++) if (Math.random() < 0.6) {
+    const win = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.8), winMat); win.position.set(x + rnd(-w / 3, w / 3), 1.5 + k * 2.2, z + 2.01); scene.add(win);
+  }
+}
+
+// Palmeras
+function palm(x, z, s = 1) {
+  const g = new THREE.Group(); g.position.set(x, 0, z); g.scale.setScalar(s); scene.add(g);
+  const lean = rnd(-0.15, 0.15);
+  for (let i = 0; i < 6; i++) {
+    const seg = mesh(new THREE.CylinderGeometry(0.22, 0.28, 1.1, 7), i % 2 ? 0x9c6b3f : 0x8a5a33, { outline: 1.05 });
+    seg.position.set(lean * i * 1.1, 0.55 + i * 1.05, 0); g.add(seg);
+  }
+  const top = new THREE.Group(); top.position.set(lean * 6.6, 6.5, 0); g.add(top);
+  for (let i = 0; i < 7; i++) {
+    const leaf = mesh(new THREE.ConeGeometry(0.45, 3.2, 4), 0x3fa34d, { outline: 1.05 });
+    leaf.rotation.set(Math.PI / 2 - 0.5, 0, 0); leaf.position.z = 1.4;
+    const holder = new THREE.Group(); holder.rotation.y = i * Math.PI * 2 / 7; holder.add(leaf); top.add(holder);
+  }
+}
+[[-13, -9, 1.1], [13, -9, 1.1], [-17, 1, 1], [17, 1, 1], [-22, -16, 1.3], [22, -16, 1.3], [-9, -20, 1.2], [9, -20, 1.2]].forEach(p => palm(...p));
+
+// Papel picado y foquitos colgando sobre la plaza
+const picado = [];
+const PICADO = [0xff4d6d, 0xffd166, 0x06d6a0, 0x4cc9f0, 0xf15bb5, 0xff9f1c];
+function stringLine(a, b, sag) {
+  const n = 18;
+  for (let i = 0; i <= n; i++) {
+    const k = i / n; const p = new THREE.Vector3().lerpVectors(a, b, k); p.y -= Math.sin(k * Math.PI) * sag;
+    if (i % 2 === 0) {
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 6), glow(0xfff1b8)); bulb.position.copy(p).y -= 0.15; scene.add(bulb);
+    } else {
+      const f = new THREE.Mesh(new THREE.PlaneGeometry(0.75, 0.6), new THREE.MeshBasicMaterial({ color: pick(PICADO), side: THREE.DoubleSide }));
+      f.position.copy(p).y -= 0.35; scene.add(f); picado.push({ f, ph: Math.random() * 6 });
+    }
+  }
+}
+stringLine(new THREE.Vector3(-14, 8, -9), new THREE.Vector3(14, 8, -9), 1.4);
+stringLine(new THREE.Vector3(-14, 7.5, -9), new THREE.Vector3(-12, 7.5, 6), 1.2);
+stringLine(new THREE.Vector3(14, 7.5, -9), new THREE.Vector3(12, 7.5, 6), 1.2);
+for (const [x, z] of [[-14, -9], [14, -9], [-12, 6], [12, 6]]) {
+  const pole = mesh(new THREE.CylinderGeometry(0.12, 0.14, 8, 7), 0x5c4033, { outline: 1.06 }); pole.position.set(x, 4, z); scene.add(pole);
+}
+
+/* ================= La tarima con los 9 botones ================= */
+// Dos acomodos: en el cel (vertical) los botones son más altos que anchos para
+// aprovechar lo largo de la pantalla; en compu, más anchos.
+const PLAT = 0.5;
+const BTN_COLORS = [0xff4d6d, 0xff9f1c, 0xffd166, 0x06d6a0, 0x4cc9f0, 0x7b6cff, 0xf15bb5, 0x2ec4b6, 0xef476f];
+const LAYOUTS = {
+  tall: { w: 2.2, d: 2.0, gap: 0.28 },
+  wide: { w: 2.75, d: 1.65, gap: 0.3 }
+};
+let layoutKey = null, L = null;
+let stageGroup = null;
+const buttons = [];          // { group, cap, labelMat, verb, pressT, flash }
+let pickables = [];
+const rim = [];
+let rimMode = 'idle', rimColor = 0xffd166;
+
+// Acomoda un texto en 1 o 2 renglones: si en uno solo quedaría más chico que `min`,
+// lo parte en el espacio que deja los renglones más parejos ("understand / the math problem").
+function fitText(g, text, maxW, start, min, floor) {
+  const size = (lines, f0) => { let f = f0; g.font = `700 ${f}px Fredoka`;
+    while (Math.max(...lines.map(l => g.measureText(l).width)) > maxW && f > floor) { f -= 2; g.font = `700 ${f}px Fredoka`; } return f; };
+  let f1 = size([text], start);
+  const sp = [...text.matchAll(/ /g)].map(m => m.index);
+  if (f1 >= min || !sp.length) { g.font = `700 ${f1}px Fredoka`; return { lines: [text], fs: f1 }; }
+  g.font = `700 ${start}px Fredoka`;
+  const cut = sp.reduce((b, i) => Math.abs(g.measureText(text.slice(0, i)).width - g.measureText(text.slice(i + 1)).width) <
+    Math.abs(g.measureText(text.slice(0, b)).width - g.measureText(text.slice(b + 1)).width) ? i : b, sp[0]);
+  const lines = [text.slice(0, cut), text.slice(cut + 1)];
+  const f2 = size(lines, Math.round(start * 0.78));
+  if (f2 <= f1) { g.font = `700 ${f1}px Fredoka`; return { lines: [text], fs: f1 }; }
+  return { lines, fs: f2 };
+}
+function drawLines(g, fit, x, y, gap = 1.02) {
+  const n = fit.lines.length;
+  fit.lines.forEach((l, i) => { const yy = y + (i - (n - 1) / 2) * fit.fs * gap; g.strokeText(l, x, yy); g.fillText(l, x, yy); });
+}
+function labelTexture(en, es, w, d) {
+  const W = 512, H = Math.round(512 * d / w);
+  const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+  const maxW = W * 0.9;
+  const fe = fitText(g, en, maxW, Math.min(150, H * (es ? 0.42 : 0.56)), H * (es ? 0.26 : 0.3), 30);
+  const yEn = es ? (fe.lines.length > 1 ? H * 0.34 : H * 0.40) : H * 0.5;
+  g.lineWidth = fe.fs * 0.16; g.strokeStyle = '#2b2d42'; g.fillStyle = '#ffffff'; drawLines(g, fe, W / 2, yEn);
+  if (es) {
+    // El español con tamaño propio: que no se encoja solo porque el inglés es largo
+    const fs2 = fitText(g, es, maxW, Math.min(H * 0.26, 100), H * 0.16, 26);
+    const yEs = fe.lines.length > 1 || fs2.lines.length > 1 ? H * 0.78 : H * 0.76;
+    g.lineWidth = fs2.fs * 0.2; g.fillStyle = '#fff3c4'; drawLines(g, fs2, W / 2, yEs, 0.98);
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+}
+
+function buildStage(key) {
+  layoutKey = key; L = LAYOUTS[key];
+  if (stageGroup) {
+    scene.remove(stageGroup);
+    stageGroup.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material && o.material !== OUTLINE) { if (o.material.map && o.material.map !== null && o.material.map.isCanvasTexture) o.material.map.dispose(); o.material.dispose && o.material.dispose(); } });
+  }
+  stageGroup = new THREE.Group(); scene.add(stageGroup);
+  buttons.length = 0; pickables = []; rim.length = 0;
+  const gw = 3 * L.w + 2 * L.gap, gd = 3 * L.d + 2 * L.gap;
+  const sw = gw + 1.3, sd = gd + 1.5;
+  const tarima = mesh(roundedSlab(sw, sd, PLAT, 0.8), 0x4a3f6b, { outline: 1.015 }); stageGroup.add(tarima);
+  const top = new THREE.Mesh(roundedSlab(sw - 0.3, sd - 0.3, 0.02, 0.65), toon(0x6b5ca5)); top.position.y = PLAT; top.receiveShadow = true; stageGroup.add(top);
+  // Foquitos de feria por todo el borde
+  const per = [], n = 34;
+  for (let i = 0; i < n; i++) {
+    const k = i / n * 2 * (sw + sd); let x, z;
+    if (k < sw) { x = -sw / 2 + k; z = sd / 2; }
+    else if (k < sw + sd) { x = sw / 2; z = sd / 2 - (k - sw); }
+    else if (k < 2 * sw + sd) { x = sw / 2 - (k - sw - sd); z = -sd / 2; }
+    else { x = -sw / 2; z = -sd / 2 + (k - 2 * sw - sd); }
+    per.push([x * 0.985, z * 0.975]);
+  }
+  per.forEach(([x, z]) => {
+    const b = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 6), new THREE.MeshBasicMaterial({ color: 0x664d3d }));
+    b.position.set(x, PLAT * 0.55, z); stageGroup.add(b); rim.push(b);
+  });
+  const baseGeo = roundedSlab(L.w + 0.18, L.d + 0.18, 0.26, 0.32);
+  const capGeo = roundedSlab(L.w, L.d, 0.28, 0.26);
+  for (let i = 0; i < 9; i++) {
+    const row = Math.floor(i / 3), col = i % 3;
+    const g = new THREE.Group(); g.position.set((col - 1) * (L.w + L.gap), PLAT, (row - 1) * (L.d + L.gap)); stageGroup.add(g);
+    const base = mesh(baseGeo, 0x2b2d42, { outline: 0 }); g.add(base);
+    const cap = mesh(capGeo, BTN_COLORS[i], { outline: 1.03 }); cap.position.y = 0.16; g.add(cap);
+    const labelMat = new THREE.MeshBasicMaterial({ transparent: true });
+    const label = new THREE.Mesh(new THREE.PlaneGeometry(L.w * 0.98, L.d * 0.98), labelMat);
+    label.rotation.x = -Math.PI / 2; label.position.y = 0.285; cap.add(label);
+    base.userData.btn = cap.userData.btn = i; pickables.push(base, cap);
+    buttons.push({ group: g, cap, labelMat, verb: '', pressT: -9, flash: null });
+  }
+  if (board.length) setBoard(board);
+  computeFrames();
+}
+function setBoard(verbs) {
+  verbs.forEach((v, i) => {
+    const b = buttons[i]; if (!b) return; b.verb = v;
+    if (b.labelMat.map) b.labelMat.map.dispose();
+    // Qué muestra el botón depende de la etapa: inglés + español · solo inglés · solo español
+    const mode = ETAPAS[etapa].btn;
+    b.labelMat.map = mode === 'es' ? labelTexture(ES[v] || v, '', L.w, L.d) : labelTexture(v, mode === 'both' ? (ES[v] || '') : '', L.w, L.d);
+    b.labelMat.needsUpdate = true;
+  });
+}
+function flashBtn(i, color, dur = 0.45, blinks = 1) { buttons[i].flash = { color, t0: now, dur, blinks }; }
+function pressBtn(i) { buttons[i].pressT = now; }
+
+/* ================= El amo: la tira de arriba ================= */
+const AMO_W = 7.0, AMO_Y = 5.0, AMO_Z = -4.9;
+const amo = new THREE.Group(); amo.position.set(0, AMO_Y, AMO_Z); scene.add(amo);
+for (const x of [-AMO_W / 2 + 0.25, AMO_W / 2 - 0.25]) {
+  const post = mesh(new THREE.CylinderGeometry(0.16, 0.2, AMO_Y, 8), 0x2b2d42, { outline: 0 }); post.position.set(x, -AMO_Y / 2, -0.2); amo.add(post);
+}
+const ledCanvas = document.createElement('canvas'); ledCanvas.width = 1024; ledCanvas.height = 183;
+const ledTex = new THREE.CanvasTexture(ledCanvas); ledTex.colorSpace = THREE.SRGBColorSpace; ledTex.anisotropy = 4;
+function setAmo(text, color = '#ffb703') {
+  const g = ledCanvas.getContext('2d'), H = ledCanvas.height;
+  g.fillStyle = '#140f22'; g.fillRect(0, 0, 1024, H);
+  g.fillStyle = 'rgba(255,255,255,0.05)';
+  for (let x = 6; x < 1024; x += 12) for (let y = 6; y < H; y += 12) g.fillRect(x, y, 4, 4);
+  if (text) {
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    let fs = 104; g.font = `700 ${fs}px Fredoka`; while (g.measureText(text).width > 960 && fs > 40) { fs -= 4; g.font = `700 ${fs}px Fredoka`; }
+    g.shadowColor = color; g.shadowBlur = 24; g.fillStyle = color; g.fillText(text, 512, H / 2 + 6); g.shadowBlur = 0; g.fillText(text, 512, H / 2 + 6);
+  }
+  ledTex.needsUpdate = true;
+}
+const barPivot = new THREE.Group(); amo.add(barPivot);
+const frameMat = toon(0x2b2d42);
+const ledMat = new THREE.MeshBasicMaterial({ map: ledTex });
+const blankMat = new THREE.MeshBasicMaterial({ color: 0x140f22 });
+// Prisma: frente y espalda llevan la pantalla; arriba y abajo van apagadas para no repetir el letrero.
+const bar = new THREE.Mesh(new THREE.BoxGeometry(AMO_W, 1.25, 1.25), [frameMat, frameMat, blankMat, blankMat, ledMat, ledMat]);
+bar.castShadow = true; barPivot.add(bar);
+const barEdge = new THREE.Mesh(new THREE.BoxGeometry(AMO_W, 1.25, 1.25), OUTLINE); barEdge.scale.set(1.012, 1.08, 1.08); barPivot.add(barEdge);
+// Focos verde y rojo, como semáforo, sobre las puntas de la tira
+function lamp(x, col) {
+  const housing = mesh(new THREE.CylinderGeometry(0.42, 0.46, 0.34, 20), 0x2b2d42, { outline: 0 }); housing.position.set(x, 0.8, 0); amo.add(housing);
+  const lens = new THREE.Mesh(new THREE.SphereGeometry(0.4, 20, 14), new THREE.MeshBasicMaterial({ color: col }));
+  lens.position.set(x, 1.0, 0); amo.add(lens);
+  const light = new THREE.PointLight(col, 0, 9); light.position.set(x, 1.2, 1.2); amo.add(light);
+  return { lens, light, on: new THREE.Color(col), off: new THREE.Color(col).multiplyScalar(0.18) };
+}
+const lampG = lamp(-AMO_W / 2 + 0.55, 0x2ee86a), lampR = lamp(AMO_W / 2 - 0.55, 0xff3048);
+function setLamp(which) {
+  for (const [l, k] of [[lampG, 'green'], [lampR, 'red']]) {
+    const on = which === k; l.lens.material.color.copy(on ? l.on : l.off); l.light.intensity = on ? 18 : 0;
+  }
+}
+setLamp(null);
+// Ojos del amo: miran al alumno y parpadean
+const eyes = [];
+for (const x of [-0.75, 0.75]) {
+  const eye = mesh(new THREE.SphereGeometry(0.42, 18, 14), 0xffffff, { outline: 1.08 }); eye.position.set(x, 1.12, -0.1); amo.add(eye);
+  const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 10), new THREE.MeshBasicMaterial({ color: 0x2b2d42 })); pupil.position.set(0, 0, 0.32); eye.add(pupil);
+  eyes.push({ eye, pupil });
+}
+let blinkT = 2;
+
+// Tarjetas de palabra que salen de la tira
+let liveCards = [];
+function makeCard(word) {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 200; const g = c.getContext('2d');
+  g.fillStyle = '#2b2d42'; g.beginPath(); g.roundRect(4, 4, 504, 192, 40); g.fill();
+  g.fillStyle = '#ffd166'; g.beginPath(); g.roundRect(14, 14, 484, 172, 32); g.fill();
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#2b2d42';
+  const fit = fitText(g, word, 440, 112, 64, 34); g.lineWidth = 0; g.strokeStyle = 'transparent';
+  drawLines(g, fit, 256, 106, 0.98);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(2.5, 0.98), new THREE.MeshBasicMaterial({ map: t, transparent: true, side: THREE.DoubleSide }));
+  scene.add(m); liveCards.push(m); return m;
+}
+function killCard(m) { scene.remove(m); m.material.map.dispose(); m.material.dispose(); m.geometry.dispose(); liveCards = liveCards.filter(x => x !== m); }
+
+/* ================= La gente alrededor ================= */
+const SKIN = [0x8d5524, 0xa86b3c, 0xc68642, 0xe0ac69, 0x6b4226];
+const SHIRT = [0xff4d6d, 0x4cc9f0, 0x06d6a0, 0xffd166, 0xf15bb5, 0xffffff, 0x7b6cff, 0xff9f1c];
+function monito({ shirt = pick(SHIRT), skin = pick(SKIN), hat = Math.random() } = {}) {
+  const g = new THREE.Group();
+  const body = mesh(new THREE.CapsuleGeometry(0.34, 0.5, 4, 10), shirt, { outline: 1.08 }); body.position.y = 0.6; g.add(body);
+  const head = mesh(new THREE.SphereGeometry(0.33, 14, 10), skin, { outline: 1.08 }); head.position.y = 1.35; g.add(head);
+  for (const x of [-0.12, 0.12]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 6), glow(0x2b2d42)); e.position.set(x, 1.4, 0.3); g.add(e); }
+  if (hat < 0.25) {          // sombrero
+    const brim = mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.05, 18), 0xe9c46a, { outline: 1.04 }); brim.position.y = 1.6; g.add(brim);
+    const crown = mesh(new THREE.ConeGeometry(0.28, 0.45, 14), 0xe9c46a, { outline: 1.06 }); crown.position.y = 1.83; g.add(crown);
+  } else if (hat < 0.5) {    // gorra
+    const capT = mesh(new THREE.SphereGeometry(0.34, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), pick(SHIRT), { outline: 1.06 }); capT.position.y = 1.42; g.add(capT);
+    const visor = mesh(new THREE.BoxGeometry(0.4, 0.04, 0.3), 0x2b2d42, { outline: 0 }); visor.position.set(0, 1.45, 0.38); g.add(visor);
+  }
+  return g;
+}
+const crowd = [];
+for (let i = 0; i < 30; i++) {
+  const a = THREE.MathUtils.degToRad(165 + (i / 29) * 210);   // de un lado al otro, por atrás; el frente queda libre para la cámara
+  const r = 8.4 + (i % 2) * 1.3 + rnd(-0.3, 0.3);
+  const m = monito(); m.position.set(Math.cos(a) * r, 0, Math.sin(a) * r);
+  m.lookAt(0, 0, 0); scene.add(m);
+  crowd.push({ m, ph: Math.random() * 6, mode: 'idle', t0: 0 });
+}
+function crowdReact(mode) { crowd.forEach(c => { c.mode = mode; c.t0 = now + Math.random() * 0.25; }); }
+
+/* ================= El alumno ================= */
+const player = monito({ shirt: 0xff7a00, skin: 0xc68642, hat: 0.3 });
+player.scale.setScalar(0.85); player.visible = false; scene.add(player);
+// El monito espera en la esquina delantera derecha de la tarima, fuera de los botones
+const home = () => new THREE.Vector3((3 * L.w + 2 * L.gap) / 2 + 0.3, PLAT, (3 * L.d + 2 * L.gap) / 2 + 0.4);
+let hop = null;            // { from, to, t0, dur }
+function hopTo(i) {
+  const b = buttons[i].group.position;
+  hop = { from: player.position.clone(), to: new THREE.Vector3(b.x, PLAT + 0.44, b.z + 0.1), t0: now, dur: 0.22 };
+  player.rotation.y = 0;
+}
+let dizzy = 0;
+
+/* ================= Cámara: encuadre automático + zoom ================= */
+// La cámara se calcula para que quepa justo lo que importa (la tarima y el amo),
+// no un número fijo: así la plaza no se come la pantalla en ningún tamaño.
+// Mientras el amo habla, toma completa; en tu turno, se acerca según el zoom.
+const fitCam = new THREE.PerspectiveCamera(50, 1, 0.1, 300);
+const frames = { wide: null, close: null };
+function frameFor(points, elevDeg, mx, myTop, myBot) {
+  fitCam.fov = camera.fov; fitCam.aspect = camera.aspect; fitCam.updateProjectionMatrix();
+  const e = THREE.MathUtils.degToRad(elevDeg);
+  const dir = new THREE.Vector3(0, Math.sin(e), Math.cos(e));
+  const up = new THREE.Vector3(0, Math.cos(e), -Math.sin(e));
+  const target = points.reduce((a, p) => a.add(p), new THREE.Vector3()).multiplyScalar(1 / points.length);
+  const v = new THREE.Vector3();
+  const bounds = d => {
+    fitCam.position.copy(target).addScaledVector(dir, d); fitCam.lookAt(target); fitCam.updateMatrixWorld();
+    let x0 = 9, x1 = -9, y0 = 9, y1 = -9;
+    for (const p of points) { v.copy(p).project(fitCam); x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y); }
+    return { x0, x1, y0, y1 };
+  };
+  let d = 20;
+  for (let it = 0; it < 4; it++) {
+    let lo = 2, hi = 120;
+    for (let k = 0; k < 26; k++) {
+      const mid = (lo + hi) / 2, b = bounds(mid);
+      if (b.x0 >= -mx && b.x1 <= mx && b.y0 >= -myBot && b.y1 <= myTop) hi = mid; else lo = mid;
+    }
+    d = hi; const b = bounds(d);
+    const hh = d * Math.tan(THREE.MathUtils.degToRad(fitCam.fov / 2)), hw = hh * fitCam.aspect;
+    target.x += (b.x0 + b.x1) / 2 * hw;
+    target.addScaledVector(up, ((b.y0 + b.y1) / 2 - (myTop - myBot) / 2) * hh);
+  }
+  return { pos: target.clone().addScaledVector(dir, d), target: target.clone() };
+}
+function computeFrames() {
+  if (!L) return;
+  const gw = 3 * L.w + 2 * L.gap, gd = 3 * L.d + 2 * L.gap;
+  const grid = [];
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) for (const y of [PLAT, PLAT + 0.45]) grid.push(new THREE.Vector3(sx * gw / 2, y, sz * gd / 2));
+  const amoPts = [];
+  for (const sx of [-1, 1]) for (const y of [AMO_Y - 0.7, AMO_Y + 1.6]) amoPts.push(new THREE.Vector3(sx * AMO_W / 2, y, AMO_Z));
+  const front = [new THREE.Vector3(gw / 2 + 0.75, PLAT, gd / 2 + 0.9), new THREE.Vector3(gw / 2 + 0.75, PLAT + 1.7, gd / 2 + 0.4)];   // que se vea el monito en su esquina
+  // Arriba deja hueco para la pastilla de progreso; abajo, para el botón de zoom.
+  frames.wide = frameFor([...grid, ...amoPts, ...front], 44, 0.93, 0.9, 0.92);
+  frames.close = frameFor([...grid, ...front], 62, 0.97, 0.8, 0.8);
+}
+const camPos = new THREE.Vector3(0, 14, 16), camTgt = new THREE.Vector3(0, 2, -1);
+let camSnap = true;
+function resize() {
+  const w = stageEl.clientWidth, h = stageEl.clientHeight;
+  if (!w || !h) return;
+  renderer.setSize(w, h);
+  camera.aspect = w / h; camera.updateProjectionMatrix();
+  const key = camera.aspect < 0.9 ? 'tall' : 'wide';
+  if (key !== layoutKey) buildStage(key); else computeFrames();
+  camSnap = true;
+}
+new ResizeObserver(resize).observe(stageEl);
+
+/* ================= Fuegos artificiales ================= */
+const bursts = [];
+function firework(x = rnd(-9, 9), y = rnd(9, 14), z = rnd(-16, -8)) {
+  const n = 90, pos = new Float32Array(n * 3), vel = [];
+  for (let i = 0; i < n; i++) { pos.set([x, y, z], i * 3); vel.push(new THREE.Vector3().randomDirection().multiplyScalar(rnd(4, 7))); }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const mat = new THREE.PointsMaterial({ color: pick([0xffd166, 0xff4d6d, 0x4cc9f0, 0x06d6a0, 0xf15bb5]), size: 0.35, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+  const pts = new THREE.Points(geo, mat); scene.add(pts);
+  bursts.push({ pts, vel, t0: now });
+  sfx.pop();
+}
+
+/* ================= Sonido (WebAudio) ================= */
+// Efectos = canal de AMBIENTE de periplo-sound.js (el interruptor de la hoja de Pausa).
+let AC = null;
+const fxMuted = () => !!(window.PERIPLO_SOUND && window.PERIPLO_SOUND.isMuted());
+const sfx = {
+  init() { if (!AC) try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} if (AC && AC.state === 'suspended') AC.resume(); },
+  tone(freq, dur, { type = 'sine', vol = 0.18, slide = 0, delay = 0 } = {}) {
+    if (!AC || fxMuted()) return; const t = AC.currentTime + delay;
+    const o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.setValueAtTime(freq, t);
+    if (slide) o.frequency.exponentialRampToValueAtTime(slide, t + dur);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.01); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.connect(g).connect(AC.destination); o.start(t); o.stop(t + dur + 0.02);
+  },
+  noise(dur, { freq = 1200, q = 0.8, vol = 0.25, delay = 0 } = {}) {
+    if (!AC || fxMuted()) return; const t = AC.currentTime + delay;
+    const buf = AC.createBuffer(1, AC.sampleRate * dur, AC.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const s = AC.createBufferSource(); s.buffer = buf;
+    const f = AC.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = q;
+    const g = AC.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.15); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    s.connect(f).connect(g).connect(AC.destination); s.start(t);
+  },
+  beep(hi) { this.tone(hi ? 1320 : 880, hi ? 0.35 : 0.18, { type: 'square', vol: 0.09 }); },
+  whistle() {
+    if (!AC || fxMuted()) return;
+    [[0, 0.13], [0.2, 0.55]].forEach(([d, len]) => {
+      const t = AC.currentTime + d;
+      const o = AC.createOscillator(), lfo = AC.createOscillator(), lg = AC.createGain(), g = AC.createGain();
+      o.type = 'sine'; o.frequency.value = 2700; lfo.frequency.value = 28; lg.gain.value = 180;
+      lfo.connect(lg).connect(o.frequency);
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.16, t + 0.02); g.gain.setValueAtTime(0.16, t + len - 0.04); g.gain.linearRampToValueAtTime(0, t + len);
+      o.connect(g).connect(AC.destination); o.start(t); lfo.start(t); o.stop(t + len + 0.02); lfo.stop(t + len + 0.02);
+    });
+  },
+  click() { this.tone(520, 0.06, { type: 'triangle', vol: 0.12 }); },
+  ding() { this.tone(1046, 0.28, { type: 'sine', vol: 0.16 }); this.tone(1568, 0.22, { type: 'sine', vol: 0.06, delay: 0.02 }); },
+  good() { [523, 659, 784, 1047].forEach((f, i) => this.tone(f, 0.22, { type: 'triangle', vol: 0.14, delay: i * 0.08 })); this.noise(1.4, { freq: 1400, vol: 0.16, delay: 0.1 }); },
+  bad() { this.tone(180, 0.55, { type: 'sawtooth', vol: 0.12, slide: 80 }); this.tone(330, 0.9, { type: 'triangle', vol: 0.07, slide: 190, delay: 0.35 }); },
+  spin() { this.tone(300, 0.6, { type: 'triangle', vol: 0.07, slide: 900 }); },
+  pop() { this.noise(0.5, { freq: 600, q: 0.5, vol: 0.2 }); }
+};
+
+/* ================= Tiempo y tweens ================= */
+// Todo corre sobre `now`, que se congela en pausa: así la hoja de Pausa detiene
+// de verdad la ronda (las esperas también son tweens, no setTimeout).
+let now = 0;
+const tweens = new Set();
+const tween = (dur, fn) => new Promise(res => tweens.add({ t0: now, dur, fn, res }));
+const sleep = s => tween(s, () => {});
+const easeOutBack = k => 1 + 2.7 * Math.pow(k - 1, 3) + 1.7 * Math.pow(k - 1, 2);
+const easeInOut = k => k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+const easeOutBounce = k => { const n = 7.5625, d = 2.75; if (k < 1 / d) return n * k * k; if (k < 2 / d) return n * (k -= 1.5 / d) * k + 0.75; if (k < 2.5 / d) return n * (k -= 2.25 / d) * k + 0.9375; return n * (k -= 2.625 / d) * k + 0.984375; };
+
+/* ================= HUD ================= */
+function bigText(text) { const el = $('big'); el.textContent = text; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show'); }
+function banner(text, secs = 1.6) { const el = $('banner'); el.textContent = text; el.classList.add('show'); setTimeout(() => el.classList.remove('show'), secs * 1000); }
+function renderProgress() {
+  const el = $('progress');
+  if (state !== 'input') { el.style.visibility = 'hidden'; return; }
+  el.style.visibility = 'visible';
+  el.innerHTML = seq.map((_, i) => `<i class="${i < pos ? 'on' : ''}"></i>`).join('');
+}
+function renderHud() {
+  $('lives').innerHTML = Array.from({ length: LIVES }, (_, i) =>
+    `<span class="heart${i >= lives ? ' lost' : ''}${i === heartLost ? ' break' : ''}">❤️</span>`).join('');
+  heartLost = -1;
+  $('subtitle').textContent = state === 'welcome' ? (SUB ? `Pronunciación · ${SUB.id} ${SUB.title}` : 'Escucha y repite') : `Etapa ${etapa} · ${seq.length || START} palabras`;
+  renderProgress();
+}
+const ZOOM_IN = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21M10.5 7.5v6M7.5 10.5h6"/></svg>';
+const ZOOM_OUT = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21M7.5 10.5h6"/></svg>';
+function renderZoom() {
+  const on = zoomLevel > 0.5;
+  $('zoomBtn').innerHTML = on ? ZOOM_OUT : ZOOM_IN;
+  $('zoomBtn').classList.toggle('on', on);
+  $('zoomBtn').setAttribute('aria-label', on ? 'Alejar' : 'Acercar a los botones');
+}
+$('zoomBtn').addEventListener('click', () => { zoomLevel = zoomLevel > 0.5 ? 0 : 1; store.set('periplo-memoria-zoom', zoomLevel); renderZoom(); });
+
+/* ================= Juego ================= */
+let state = 'welcome';    // welcome · busy · reading · input · over
+let runId = 0, round = 0, seq = [], pos = 0, board = [], reached = 0, miss = null;
+
+// La secuencia crece: la ronda nueva es la anterior + una palabra al final.
+// Primero entran las que aún no han salido; nunca la misma dos veces seguidas.
+function growSeq() {
+  const unused = board.filter(v => !seq.includes(v));
+  const pool = (unused.length ? unused : board).filter(v => v !== seq[seq.length - 1]);
+  seq.push(pick(pool));
+}
+
+async function newGame() {
+  const my = ++runId;
+  liveCards.slice().forEach(killCard);
+  board = makeBoard();                        // cada partida, 9 palabras distintas
+  etapa = getCkpt(); setBoard(board); preloadBoard();
+  if (etapa === 1 && ATT) ATT.fresh();
+  round = 0; reached = 0; miss = null; seq = []; state = 'busy'; dizzy = 0; lives = LIVES; heartLost = -1;
+  player.visible = false; setLamp(null); rimMode = 'idle';
+  renderHud();
+  setAmo(etapa > 1 ? `ETAPA ${etapa} · ¿LISTO?` : '¿LISTO?');
+  await sleep(0.4); if (my !== runId) return;
+  for (const n of ['3', '2', '1']) {
+    setAmo(n, '#ffffff'); bigText(n); sfx.beep(false); say(n === '3' ? 'three' : n === '2' ? 'two' : 'one');
+    await sleep(1); if (my !== runId) return;
+  }
+  while (seq.length < START) growSeq();
+  playRound(my);
+}
+
+async function playRound(my) {
+  const n = seq.length;
+  pos = 0; state = 'busy'; renderHud();
+  setAmo(round === 0 ? (etapa === 1 ? `${n} PALABRAS` : `ETAPA ${etapa} · ${n} PALABRAS`) : `LAS MISMAS + 1 · SON ${n}`, '#ffffff');
+  if (player.visible) await tween(0.45, k => { player.position.y = PLAT + 0.44 + k * 14; });
+  player.visible = false; hop = null;
+  await sleep(0.9); if (my !== runId) return;
+
+  // Luz verde: la tira gira y suelta las palabras de izquierda a derecha
+  state = 'reading';
+  setLamp('green'); rimMode = 'chase'; rimColor = 0x2ee86a; sfx.spin();
+  setAmo('');
+  await tween(0.75, k => { barPivot.rotation.x = easeInOut(k) * Math.PI * 2; }); barPivot.rotation.x = 0;
+  if (my !== runId) return;
+  setAmo(!E().voice ? '👀  MIRA  👀' : '♪  ESCUCHA  ♪', '#2ee86a');
+  const hold = Math.max(0.5, 0.8 - round * 0.03) + (E().card === 'es' ? 0.25 : 0);
+  for (let i = 0; i < n; i++) {
+    if (my !== runId) return;
+    const x = n === 1 ? 0 : -2.2 + 4.4 * i / (n - 1);
+    // Etapa 3: la tarjeta no trae palabra, solo la bocina (marca el ritmo de izq. a der.)
+    const card = makeCard(E().card === 'es' ? esOf(seq[i]) : E().card === 'en' ? seq[i] : '🔊');
+    card.position.set(x, AMO_Y, AMO_Z + 0.85);
+    await tween(0.26, k => { card.rotation.y = (1 - easeOutBack(k)) * -Math.PI / 2; card.scale.setScalar(Math.max(0.01, easeOutBack(k))); });
+    if (E().voice) sayIn(seq[i], E().voice); else sfx.ding();   // etapa callada: un "tin" por tarjeta
+    await sleep(hold);
+    await tween(0.24, k => { card.rotation.y = k * Math.PI; card.scale.setScalar(Math.max(0.01, 1 - k)); card.position.y = AMO_Y + k * 0.6; });
+    killCard(card);
+  }
+  if (my !== runId) return;
+
+  // Luz roja: el alumno cae del cielo, ready? go! y silbatazo
+  state = 'busy';
+  setLamp('red'); rimMode = 'idle';
+  setAmo('TU TURNO', '#ff3048');
+  const h = home();
+  player.visible = true; player.rotation.set(0, 0, 0);
+  const dropFrom = h.y + 12;
+  bigText('Ready?'); say('Ready?');
+  await tween(0.7, k => { player.position.set(h.x, dropFrom - (dropFrom - h.y) * easeOutBounce(k), h.z); });
+  await sleep(0.35); if (my !== runId) return;
+  bigText('GO!'); say('Go!'); sfx.whistle();
+  state = 'input'; renderHud();
+}
+
+function onPress(i) {
+  if (state !== 'input' || paused) return;
+  const v = buttons[i].verb;
+  sayIn(v, E().tap); sfx.click(); pressBtn(i); hopTo(i);
+  if (v === seq[pos]) {
+    flashBtn(i, 0x2ee86a, 0.35);
+    pos++; renderProgress();
+    if (pos === seq.length) roundCleared(runId);
+  } else {
+    miss = { pressed: v, expected: seq[pos] };
+    fail(runId, i);
+  }
+}
+
+async function roundCleared(my) {
+  state = 'busy'; reached = seq.length; renderProgress();
+  if (hop) { player.position.copy(hop.to); hop = null; }
+  setLamp(null); sfx.good(); crowdReact('cheer'); rimMode = 'flash'; rimColor = 0x2ee86a;
+  const etapaDone = reached === MAX;
+  if (etapaDone) {
+    // El pase es terminar la etapa 1; lo que sigue ya es puro orgullo. Desde el libro, queda registrado.
+    // Estrellas: al pasar la etapa 1 (⭐⭐ sin perder vidas · ⭐) y al acabarse el juego (⭐⭐⭐ · ⭐⭐).
+    if (BPm && ATT && (etapa === 1 || etapa === LAST)) BPm.markReto('memoria', ATT.stars(etapa === LAST));
+    setAmo(etapa === LAST ? '¡TE ACABASTE EL JUEGO!' : etapa === 1 ? '¡RETO SUPERADO!' : '¡ETAPA 2 LISTA!', '#ffd166');
+    banner(etapa === LAST ? '👑 ¡Te acabaste el juego!' : etapa === 1 ? '🏆 ¡Reto superado! 9 de 9' : '🔥 ¡9 de 9 en la etapa 2!', 2.2);
+    for (let k = 0; k < (etapa === LAST ? 8 : 5); k++) setTimeout(() => firework(), k * 260);
+  }
+  else setAmo('¡ESO!', '#2ee86a');
+  // Brinquito de festejo
+  const y0 = player.position.y;
+  await tween(0.5, k => { player.position.y = y0 + Math.sin(k * Math.PI) * 1.4; player.rotation.y = k * Math.PI * 2; });
+  await sleep(etapaDone ? 1.8 : 0.8); if (my !== runId) return;
+  rimMode = 'idle';
+  if (etapaDone) { setCkpt(etapa === LAST ? 0 : etapa + 1); if (etapa === LAST) endGame(true); else showEtapaIntro(etapa + 1); return; }
+  round++; growSeq(); playRound(my);
+}
+
+// Aviso entre etapas: qué cambia, y un solo botón para seguir
+const ETAPA_INTRO = {
+  2: { icon: '🏆', title: '¡Reto superado!', go: 'Seguir a la etapa 2',
+       lead: '<b>Ya cumpliste</b> con este juego. Lo que sigue es opcional: juega para subir tu prestigio, o vuelve al portal.', rows: [
+        ['👀', 'Ahora el amo te enseña las palabras <b>en español</b>, sin decirlas: cada una suena con un <i>tin</i>.'],
+        ['🔤', 'Los botones ya solo están <b>en inglés</b>: búscalas y písalas en orden. Al pisarlas las oyes en inglés.'],
+        ['➕', 'Empiezas otra vez con 3. ¿Puedes volver a llegar a 9?']] },
+  3: { icon: '🎧', title: 'Etapa 3 · solo oído', go: 'Seguir a la etapa 3', lead: '', rows: [
+        ['🔊', 'El amo ya no enseña nada: <b>solo lo oyes en inglés</b>.'],
+        ['🇲🇽', 'Los botones están <b>en español</b>; al pisarlos oyes el inglés.'],
+        ['👑', 'Si llegas a 9 aquí, te acabas el juego.']] }
+};
+if (SUB) ETAPA_INTRO[2] = { icon: '🏆', title: '¡Reto superado!', go: 'Seguir a la etapa 2',
+  lead: '<b>Ya cumpliste</b> con este juego. Lo que sigue es opcional: para tu prestigio.', rows: [
+    ['🎧', 'Los botones ya no dicen qué cara es: <b>solo la palabra</b>.'],
+    ['👂', 'Todo depende de tu oído: <i>hat</i> y <i>hate</i> se ven casi igual.'],
+    ['👑', 'Si llegas a 9 aquí, te acabas el juego.']] };
+function showEtapaIntro(n) {
+  state = 'busy'; renderHud();
+  const it = ETAPA_INTRO[n];
+  $('etIcon').textContent = it.icon; $('etTitle').textContent = it.title;
+  $('etLead').innerHTML = it.lead; $('etBtn').textContent = it.go;
+  // Salir aquí NO es perder: ya pasó el reto. El alumno vuelve a su portal; el teacher, al hub.
+  $('etExit').onclick = () => { location.href = window.PERIPLO_HOME_URL || (STUDENT ? 'student_portal.html' : 'hub.html'); };
+  $('etRows').innerHTML = it.rows.map(([e, t]) => `<div><span>${e}</span><p>${t}</p></div>`).join('');
+  $('etapaIntro').classList.remove('hidden');
+  const my = runId;
+  $('etBtn').onclick = () => {
+    if (my !== runId) return;
+    sfx.init(); $('etapaIntro').classList.add('hidden');
+    etapa = n; round = 0; reached = 0; seq = []; setBoard(board);
+    while (seq.length < START) growSeq();
+    playRound(my);
+  };
+}
+
+async function fail(my, i) {
+  state = 'busy'; renderProgress();
+  flashBtn(i, 0xff3048, 0.9);
+  const exp = buttons.findIndex(b => b.verb === miss.expected);
+  if (exp >= 0) flashBtn(exp, 0x2ee86a, 1.4, 3);
+  setLamp(null); sfx.bad(); crowdReact('aww'); rimMode = 'flash'; rimColor = 0xff3048;
+  const shown = E().btn === 'es' ? esOf(miss.expected) : miss.expected;
+  setAmo(`¡UY! ERA: ${shown.toUpperCase()}`, '#ff3048');
+  dizzy = now;
+  lives--; heartLost = lives; renderHud();
+  if (ATT) ATT.add('e');
+  await sleep(1.0); if (my !== runId) return;
+  sayIn(miss.expected, E().voice || E().tap);
+  await sleep(1.4); if (my !== runId) return;
+  if (lives <= 0) { endGame(false); return; }
+  // Le quedan vidas: el amo repite la MISMA ronda desde el principio
+  setAmo(lives === 1 ? 'TE QUEDA 1 VIDA · OTRA VEZ' : `TE QUEDAN ${lives} VIDAS · OTRA VEZ`, '#ffd166');
+  banner(lives === 1 ? '❤️ Te queda 1 vida' : `❤️ Te quedan ${lives} vidas`, 1.6);
+  await sleep(1.6); if (my !== runId) return;
+  rimMode = 'idle'; miss = null; playRound(my);
+}
+
+function endGame(finished) {
+  state = 'over'; rimMode = 'idle';
+  const pts = score();
+  const newBest = pts > best;
+  if (newBest) { best = pts; store.set(BEST_KEY, best); }
+  renderHud();
+  const ok = finished || etapa > 1;          // el pase = haber terminado la etapa 1
+  let icon, title, msg, sub;
+  if (finished) {
+    icon = '👑'; title = '¡Te acabaste el juego!';
+    msg = `Las ${LAST} etapas, 9 de 9 en cada una.`; sub = 'Ahora sí: el amo eres tú 😎';
+  } else if (etapa > 1) {
+    icon = '🏆'; title = '¡Reto superado!';
+    msg = `Etapa ${etapa}: llegaste a ${reached} palabras.`;
+    sub = etapa === 2 ? 'La etapa 2 ya es puro orgullo 😎' : 'Estuviste a nada de acabarte el juego 😎';
+  } else {
+    icon = '💪'; title = '¡Casi!';
+    msg = reached ? `Llegaste a ${reached} palabras seguidas.` : 'Se te fue en la primera ronda.';
+    sub = `El reto es terminar la etapa 1: llegar a ${MAX}. ¡Otra y sale!`;
+  }
+  $('endIcon').textContent = icon; $('endTitle').textContent = title;
+  $('endMsg').textContent = msg; $('endSub').textContent = sub;
+  $('endMiss').innerHTML = miss && !finished ? `Tocaste <b>${miss.pressed}</b> (${esOf(miss.pressed)}) · era <b>${miss.expected}</b> (${esOf(miss.expected)})` : '';
+  $('vocab').innerHTML = board.map(v => `<button data-v="${v}"><b>${v}</b><small>${ES[v] || ''}</small></button>`).join('');
+  // Estrellas de este intento y por qué (solo si ya pasó el reto)
+  if (ok && ATT) {
+    const falta = etapa === LAST ? `la etapa ${LAST}` : `las etapas ${etapa} y ${LAST}`;
+    const st = ATT.stars(finished);
+    const why = ATT.why(finished, falta).replace('el nivel 1', 'la etapa 1')
+      .replace(/(\d+) errores/, '$1 vidas perdidas').replace(/1 error\b/, '1 vida perdida')
+      .replace('sin errores ni ayudas', 'sin perder vidas').replace('sin errores', 'sin perder vidas');
+    $('endStars').innerHTML = `<span>${'⭐'.repeat(st)}${'<i>⭐</i>'.repeat(3 - st)}</span>${why}`;
+  } else $('endStars').innerHTML = '';
+  $('record').textContent = newBest && pts ? `🎉 ¡Nuevo récord: ${best}!` : `🏆 Tu récord: ${best}`;
+  // Abierto desde el libro: botón para regresar (cerrar la pestaña no aplica ahí).
+  const fromBook = params.get('from') === 'book';
+  $('bookBtn').hidden = !fromBook;
+  $('studentExit').hidden = !STUDENT || fromBook;
+  const nextEt = getCkpt();
+  $('againBtn').textContent = nextEt > 1 ? `Seguir en la etapa ${nextEt}` : 'Jugar de nuevo';
+  setAmo(finished ? 'EL AMO ERES TÚ' : ok ? '¡BIEN HECHO!' : 'OTRA Y SALE', '#ffb703');
+  setTimeout(() => $('over').classList.remove('hidden'), finished ? 1200 : 300);
+  if (ok) for (let k = 0; k < (finished ? 8 : 4); k++) setTimeout(() => firework(), k * 350);
+}
+
+$('bookBtn').onclick = () => { location.href = window.PERIPLO_HOME_URL || 'student_book.html'; };
+$('vocab').addEventListener('click', e => { const b = e.target.closest('button'); if (b) say(b.dataset.v); });
+function renderWelcome() {
+  const et = getCkpt();
+  $('fromStartBtn').hidden = et < 2;
+  $('wLead').innerHTML = et < 2 ? '' : `<b>Ya superaste el reto.</b> Sigues en la etapa ${et}, por el orgullo.`;
+  $('wTitle').textContent = et < 2 ? 'Instrucciones de la dinámica' : `Sigues en la etapa ${et}`;
+  if (!$('startBtn').disabled) $('startBtn').textContent = et < 2 ? 'Entendido, ¡A jugar!' : `Seguir en la etapa ${et}`;
+}
+$('startBtn').addEventListener('click', () => { sfx.init(); say(' '); $('welcome').classList.add('hidden'); newGame(); });
+$('fromStartBtn').addEventListener('click', () => { sfx.init(); say(' '); setCkpt(0); $('welcome').classList.add('hidden'); newGame(); });
+$('againBtn').addEventListener('click', () => { sfx.init(); $('over').classList.add('hidden'); newGame(); });
+// Reiniciar desde la hoja de Pausa = partida nueva, sin recargar
+(function hookGamebar() {
+  if (window.PeriploGamebar) window.PeriploGamebar.onRestart(() => { sfx.init(); ['welcome', 'over', 'etapaIntro'].forEach(id => $(id).classList.add('hidden')); newGame(); });
+  else setTimeout(hookGamebar, 200);
+})();
+
+/* ================= Toques: botones del suelo + pellizco para zoom ================= */
+// El botón se pisa al SOLTAR el dedo: así un pellizco que empieza encima de un
+// botón no lo cuenta como respuesta.
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+const ptrs = new Map(); let tap = null, pinch = null;
+const cvs = renderer.domElement;
+const pinchDist = () => { const [a, b] = [...ptrs.values()]; return Math.hypot(a.x - b.x, a.y - b.y) || 1; };
+cvs.addEventListener('pointerdown', e => {
+  try { cvs.setPointerCapture(e.pointerId); } catch (err) {}
+  ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (ptrs.size === 1) tap = { id: e.pointerId, x: e.clientX, y: e.clientY };
+  else { tap = null; pinch = { d0: pinchDist(), z0: zoomLevel }; }
+});
+cvs.addEventListener('pointermove', e => {
+  if (!ptrs.has(e.pointerId)) return;
+  ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (tap && tap.id === e.pointerId && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) > 16) tap = null;
+  if (pinch && ptrs.size >= 2) { zoomLevel = THREE.MathUtils.clamp(pinch.z0 + (pinchDist() / pinch.d0 - 1) * 1.6, 0, 1); renderZoom(); }
+});
+function endPtr(e, cancelled) {
+  if (!ptrs.has(e.pointerId)) return;
+  ptrs.delete(e.pointerId);
+  if (!cancelled && tap && tap.id === e.pointerId) {
+    const r = cvs.getBoundingClientRect();
+    ndc.set((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(ndc, camera);
+    const hit = ray.intersectObjects(pickables, false)[0];
+    if (hit) onPress(hit.object.userData.btn);
+  }
+  if (tap && tap.id === e.pointerId) tap = null;
+  if (ptrs.size < 2 && pinch) { pinch = null; store.set('periplo-memoria-zoom', zoomLevel); }
+}
+cvs.addEventListener('pointerup', e => endPtr(e, false));
+cvs.addEventListener('pointercancel', e => endPtr(e, true));
+cvs.addEventListener('wheel', e => { e.preventDefault(); zoomLevel = THREE.MathUtils.clamp(zoomLevel - e.deltaY * 0.0025, 0, 1); renderZoom(); store.set('periplo-memoria-zoom', zoomLevel); }, { passive: false });
+
+/* ================= Arranque ================= */
+if (SUB) {   // textos del modo pronunciación
+  document.querySelector('#welcome .rows').innerHTML = [
+    ['👂', `Con la luz verde, el amo dice unas palabras en inglés. <b>No las ves: solo las oyes.</b>`],
+    ['🔴', 'Con la luz roja te toca: pisa los botones en el mismo orden.'],
+    ['⚠️', `Ojo: en el piso hay parejas casi iguales (${(SUB.pairs[0] || []).join(' · ')}). Fíjate si es ${SUB.faces.map(f => f.label.charAt(0).toLowerCase() + f.label.slice(1)).join(' o ')}.`],
+    ['❤️', 'Empiezas con 3, cada ronda una más. Tienes 3 vidas.'],
+    ['🏆', 'Llega a 9 para superar el reto.']
+  ].map(([e, t]) => `<div><span>${e}</span><p>${t}</p></div>`).join('');
+  document.querySelector('#over .table-title').textContent = `Tus palabras de hoy · ${SUB.id} ${SUB.title} · toca para oír`;
+}
+setAmo('MEMORIA AUDITIVA', '#ffb703');
+renderWelcome();
+if (FROM_BOOK) BPm.entry().then(e => { ckptCache = (e && e.ckpt) || null; if (ATT && e && e.att) ATT.resume(); renderWelcome(); }).catch(() => {});
+board = makeBoard();
+resize();
+renderHud(); renderZoom();
+document.fonts && document.fonts.load('700 80px Fredoka').then(() => { setBoard(board); if (state === 'welcome') setAmo('MEMORIA AUDITIVA', '#ffb703'); });
+// Con ?id= el botón de empezar espera al mazo (si no, arrancaría con los verbos de respaldo)
+if (QUIZ_ID && !SUB) {
+  const sb = $('startBtn'), label = sb.textContent;
+  sb.disabled = true; sb.textContent = 'Cargando palabras…'; sb.style.opacity = 0.6;
+  loadDeck().then(() => {
+    if (state === 'welcome') { board = makeBoard(); setBoard(board); }
+    sb.disabled = false; sb.textContent = label; sb.style.opacity = ''; renderWelcome();
+  });
+}
+// ?preview=1 · solo para revisar la escena (preview=zoom: en tu turno con zoom)
+if (params.get('preview')) {
+  $('welcome').classList.add('hidden'); setLamp('green'); setAmo('♪  ESCUCHA  ♪', '#2ee86a');
+  const c = makeCard(board[0]); c.position.set(-2.2, AMO_Y, AMO_Z + 0.85);
+  player.visible = true; player.position.copy(home());
+  if (params.get('preview') === 'zoom') { zoomLevel = 1; seq = board.slice(0, 5); state = 'input'; renderHud(); }
+}
+
+/* ================= Loop ================= */
+const clock = new THREE.Clock();
+const tmpV = new THREE.Vector3(), wantPos = new THREE.Vector3(), wantTgt = new THREE.Vector3(), eyeW = new THREE.Vector3();
+function tick() {
+  const realDt = Math.min(clock.getDelta(), 0.05);
+  const dt = paused ? 0 : realDt;
+  now += dt;
+
+  for (const tw of [...tweens]) { const k = Math.min(1, (now - tw.t0) / tw.dur); tw.fn(k); if (k >= 1) { tweens.delete(tw); tw.res(); } }
+
+  // Botones: hundirse al pisar + destello
+  for (const b of buttons) {
+    const p = Math.max(0, 1 - (now - b.pressT) / 0.22);
+    b.cap.position.y = 0.16 - 0.14 * Math.sin(p * Math.PI / 2);
+    const em = b.cap.material.emissive;
+    if (b.flash) {
+      const k = (now - b.flash.t0) / b.flash.dur;
+      if (k >= 1) { b.flash = null; em.setHex(0); }
+      else { const on = Math.sin(k * Math.PI * b.flash.blinks) ** 2; em.setHex(b.flash.color).multiplyScalar(on * 0.9); }
+    } else em.setHex(0);
+  }
+
+  // Foquitos de la tarima
+  rim.forEach((r, i) => {
+    let on;
+    if (rimMode === 'chase') on = ((i - Math.floor(now * 14)) % 8 + 8) % 8 === 0;
+    else if (rimMode === 'flash') on = Math.floor(now * 8) % 2 === 0;
+    else on = i % 2 === Math.floor(now * 1.5) % 2;
+    r.material.color.setHex(on ? (rimMode === 'idle' ? 0xffd166 : rimColor) : 0x553f33);
+  });
+
+  // Alumno: brinco hacia el botón o mareo al fallar
+  if (hop) {
+    const k = Math.min(1, (now - hop.t0) / hop.dur);
+    player.position.lerpVectors(hop.from, hop.to, k); player.position.y += Math.sin(k * Math.PI) * 1.1;
+    if (k >= 1) hop = null;
+  }
+  if (dizzy && now - dizzy < 2.4) { player.rotation.y += dt * 10; player.rotation.z = Math.sin(now * 9) * 0.25; }
+  else if (dizzy) { dizzy = 0; player.rotation.z = 0; }
+
+  // Gente
+  crowd.forEach(c => {
+    const t = now - c.t0;
+    if (c.mode === 'cheer' && t >= 0 && t < 1.6) { c.m.position.y = Math.abs(Math.sin(t * 9)) * 0.7; }
+    else if (c.mode === 'aww' && t >= 0 && t < 1.8) { c.m.position.y = -0.12; c.m.scale.y = 0.9; }
+    else { c.mode = 'idle'; c.m.position.y = Math.max(0, Math.sin(now * 2.2 + c.ph)) * 0.08; c.m.scale.y = 1; }
+  });
+
+  // Ojos del amo: siguen al alumno (o pasean por la tarima) y parpadean
+  const look = player.visible ? player.position : tmpV.set(Math.sin(now * 0.6) * 3, PLAT, 1);
+  eyes.forEach(({ eye, pupil }) => {
+    eye.getWorldPosition(eyeW);
+    const dir = look.clone().sub(eyeW).normalize();
+    pupil.position.set(dir.x * 0.32, dir.y * 0.3, Math.max(0.18, dir.z * 0.32 + 0.12));
+  });
+  blinkT -= dt;
+  const blink = blinkT < 0.12 ? 0.1 : 1; if (blinkT < 0) blinkT = rnd(2, 5);
+  eyes.forEach(({ eye }) => { eye.scale.y = blink; });
+
+  // Ambiente
+  picado.forEach(p => { p.f.rotation.x = Math.sin(now * 2 + p.ph) * 0.35; });
+  flags.forEach((f, i) => { const pa = f.geometry.attributes.position; for (let j = 0; j < pa.count; j++) { const x = pa.getX(j); pa.setZ(j, Math.sin(x * 2.5 - now * 4 + i) * 0.12 * (x + 1.1)); } pa.needsUpdate = true; });
+  ripples.forEach((r, i) => { r.position.x += dt * (0.6 + (i % 3) * 0.3); if (r.position.x > 55) r.position.x = -55; });
+  for (const b of [...bursts]) {
+    const t = now - b.t0, pa = b.pts.geometry.attributes.position;
+    for (let i = 0; i < b.vel.length; i++) { const v = b.vel[i]; v.y -= 4 * dt; v.multiplyScalar(0.985); pa.setXYZ(i, pa.getX(i) + v.x * dt, pa.getY(i) + v.y * dt, pa.getZ(i) + v.z * dt); }
+    pa.needsUpdate = true; b.pts.material.opacity = Math.max(0, 1 - t / 1.8);
+    if (t > 1.8) { scene.remove(b.pts); b.pts.geometry.dispose(); b.pts.material.dispose(); bursts.splice(bursts.indexOf(b), 1); }
+  }
+
+  // Cámara: toma completa mientras el amo habla; en lo demás, mezcla según el zoom
+  if (frames.wide) {
+    const z = (state === 'reading' || state === 'welcome' || state === 'over') ? 0 : zoomLevel;
+    wantPos.lerpVectors(frames.wide.pos, frames.close.pos, z);
+    wantTgt.lerpVectors(frames.wide.target, frames.close.target, z);
+    const k = camSnap ? 1 : 1 - Math.exp(-realDt * 3.5);
+    camPos.lerp(wantPos, k); camTgt.lerp(wantTgt, k); camSnap = false;
+    camera.position.set(camPos.x + Math.sin(now * 0.3) * 0.12, camPos.y + Math.sin(now * 0.45) * 0.06, camPos.z);
+    camera.lookAt(camTgt);
+  }
+
+  renderer.render(scene, camera);
+  requestAnimationFrame(tick);
+}
+tick();
+</script>
+<script src="periplo-sound.js"></script>
+<script src="periplo-gamebar.js"></script>
+</body>
+</html>

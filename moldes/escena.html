@@ -1,0 +1,730 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Escena</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+  /* Tokens: los dos temas llevan EXACTAMENTE las mismas llaves (una llave solo en light sale invisible en dark) */
+  :root { --ink: #2b2d42;
+          --nav-bg: rgba(255,255,255,0.92); --nav-edge: rgba(50,40,30,0.07); --h-ink: #33303B; --h-ink2: #8A8295;
+          --h-card: #FFFFFF; --h-card-edge: #EAD9BE; --p-f: #8B6CF0; --p-e: #6747D2;
+          --page-bg: #F6EEDF; --muted: #8A8295; --text: #2b2d42;
+          --m0-bg: #FFF4D6; --m0-edge: #E9C873; --m1-bg: #E8F0FF; --m1-edge: #9DB5EC;
+          --m2-bg: #E9F8EF; --m2-edge: #8ED1A8; --m3-bg: #FDE8F1; --m3-edge: #EBA3C2;
+          --glow: #FFB020; --gap-bg: #FFFFFF; --gap-edge: #CFC3E8;
+          --opt-bg: #FFFFFF; --opt-edge: #CFC3E8; --opt-ink: #2b2d42;
+          --wall: #FFF7E8; --floor: #E9D3B0; --sky: #DDF0FF; --walk: #D9D4CC; --board-edge: #E2CFAE; --spot: #8B6CF0; --lbl-bg: rgba(255,255,255,.85); --wood: #B07A4A; --fridge: #F4F7FA; --fridge-edge: #AEBBC7; }
+  :root[data-theme="dark"] { --ink: #2b2d42;
+          --nav-bg: rgba(36,30,68,0.94); --nav-edge: rgba(255,255,255,0.08); --h-ink: #FBF7FF; --h-ink2: #A79FC9;
+          --h-card: #2A2350; --h-card-edge: #15102E; --p-f: #A98BFF; --p-e: #7553E0;
+          --page-bg: #17132E; --muted: #A79FC9; --text: #FBF7FF;
+          --m0-bg: #3A3216; --m0-edge: #15102E; --m1-bg: #25305A; --m1-edge: #15102E;
+          --m2-bg: #1F3D33; --m2-edge: #15102E; --m3-bg: #45233A; --m3-edge: #15102E;
+          --glow: #FFC24D; --gap-bg: #2A2350; --gap-edge: #5B4FA0;
+          --opt-bg: #2A2350; --opt-edge: #15102E; --opt-ink: #FBF7FF;
+          --wall: #2E2856; --floor: #3E3364; --sky: #1E2A52; --walk: #3A3658; --board-edge: #15102E; --spot: #C9B6FF; --lbl-bg: rgba(23,19,46,.8); --wood: #9A6A40; --fridge: #C9D2DC; --fridge-edge: #7D8A99; }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Fredoka', system-ui, sans-serif; color: var(--ink);
+               user-select: none; -webkit-user-select: none; }
+  body { display: flex; flex-direction: column; background: var(--page-bg); }
+
+  /* ── Encabezado estándar de renderer: [P] Nombre / subtítulo · marcador · ⏸ ── */
+  header { flex-shrink: 0; display: flex; align-items: center; gap: 8px; z-index: 5;
+           padding: max(12px, calc(env(safe-area-inset-top, 0px) + 20px)) 12px 10px 12px;
+           background: var(--nav-bg); border-bottom: 1px solid var(--nav-edge); backdrop-filter: blur(8px); }
+  .g-tile { transition: transform .08s ease, box-shadow .08s ease; box-shadow: 0 3px 0 var(--c2); }
+  .g-tile:active { transform: translateY(3px); box-shadow: 0 0 0 var(--c2); }
+  .pbadge { --c2: var(--p-e); width: 44px; height: 44px; flex-shrink: 0; border-radius: 14px; border: none;
+            background: linear-gradient(150deg, var(--p-f), var(--p-e)); cursor: pointer; display: flex; align-items: center;
+            justify-content: center; color: #fff; font-family: Fredoka, sans-serif; font-weight: 700; font-size: 19px; }
+  div.pbadge { cursor: default; }
+  .h-title { flex: 1; min-width: 0; }
+  .h-title p:first-child { font-family: Fredoka, sans-serif; font-weight: 700; font-size: 17px; color: var(--h-ink); line-height: 1.1; }
+  .h-title p:last-child { font-family: Nunito, sans-serif; font-weight: 700; font-size: 12px; color: var(--h-ink2); margin-top: 2px;
+                          white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .h-score { flex-shrink: 0; height: 44px; display: flex; align-items: center; gap: 4px; padding: 0 12px; border-radius: 14px;
+             background: var(--h-card); box-shadow: 0 3px 0 var(--h-card-edge); font-family: Fredoka, sans-serif; font-weight: 700; font-size: 18px; color: var(--h-ink); }
+  .h-score small { font-size: 13px; color: var(--h-ink2); font-weight: 600; }
+  .roundbtn { --c2: var(--h-card-edge); width: 44px; height: 44px; border-radius: 14px; flex-shrink: 0; background: var(--h-card);
+              border: none; color: var(--h-ink2); cursor: pointer; display: flex; align-items: center; justify-content: center; }
+
+  /* ── Pantalla: escena arriba · frase en medio · respuestas abajo (zona del pulgar). Sin scroll. ── */
+  #page { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 560px; margin: 0 auto;
+          padding: 10px 12px max(14px, env(safe-area-inset-bottom)); }
+  #sceneTag { text-align: center; font-family: Nunito, sans-serif; font-weight: 800; font-size: 12px; color: var(--muted); }
+  #scene { display: grid; gap: 8px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #scene.n3 .mat:last-child { grid-column: 1 / -1; }
+  .mat { border: none; border-radius: 18px; padding: 10px 8px 12px; min-height: 118px; display: flex; flex-direction: column;
+         align-items: center; gap: 4px; font-family: inherit; color: var(--text); cursor: default; position: relative;
+         transition: transform .15s ease, box-shadow .15s ease, outline-color .15s; outline: 3px solid transparent; outline-offset: 2px; }
+  .mat[data-c="0"] { background: var(--m0-bg); box-shadow: 0 4px 0 var(--m0-edge); }
+  .mat[data-c="1"] { background: var(--m1-bg); box-shadow: 0 4px 0 var(--m1-edge); }
+  .mat[data-c="2"] { background: var(--m2-bg); box-shadow: 0 4px 0 var(--m2-edge); }
+  .mat[data-c="3"] { background: var(--m3-bg); box-shadow: 0 4px 0 var(--m3-edge); }
+  .mat.tap { cursor: pointer; }
+  .mat.tap:active { transform: translateY(3px); }
+  .who { display: flex; align-items: center; gap: 6px; font-weight: 700; font-size: 18px; line-height: 1; }
+  .who span { font-size: 36px; }
+  .things { display: flex; gap: 8px; min-height: 50px; align-items: center; justify-content: center; flex-wrap: wrap; }
+  .thing { font-size: 40px; line-height: 1; border-radius: 12px; padding: 2px 4px; transition: transform .2s, background .2s, box-shadow .2s; }
+  .thing.lit { background: var(--glow); box-shadow: 0 0 0 4px var(--glow); transform: scale(1.15); animation: pulse 1s ease-in-out infinite; }
+  .mat.good { outline-color: #2ec27e; animation: pop .4s; }
+  .mat.show { outline-color: var(--glow); }
+  .mat.bad { animation: shake .35s; }
+  @keyframes pulse { 0%, 100% { transform: scale(1.12); } 50% { transform: scale(1.22); } }
+  @keyframes pop { 50% { transform: scale(1.05); } }
+  @keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+
+  /* ── Modo place: un solo dibujo (cuarto o calle) con las cosas acomodadas por posición (x, y en %) ── */
+  /* isolation: las capas (z) de las cosas se quedan dentro del dibujo; sin esto se pintaban encima del panel final */
+  #scene.board { display: block; position: relative; isolation: isolate; height: min(44dvh, 320px); border-radius: 20px; overflow: hidden;
+                 box-shadow: 0 4px 0 var(--board-edge); }
+  #scene.bg-room { background: linear-gradient(var(--wall) 0 62%, var(--floor) 62% 100%); }
+  #scene.bg-street { background: linear-gradient(var(--sky) 0 70%, var(--walk) 70% 100%); }
+  .pthing { position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center;
+            line-height: 1; border-radius: 12px; padding: 2px; transition: box-shadow .2s, background .2s; }
+  .pthing .em { font-size: calc(46px * var(--s, 1)); line-height: 1; }
+  .shape-table { display: block; position: relative; width: calc(84px * var(--s, 1)); height: calc(42px * var(--s, 1));
+                 border-top: calc(10px * var(--s, 1)) solid var(--wood); border-radius: 4px; }
+  .shape-table::before, .shape-table::after { content: ''; position: absolute; top: 0; bottom: 0; width: calc(7px * var(--s, 1)); background: var(--wood); }
+  .shape-table::before { left: 8%; } .shape-table::after { right: 8%; }
+  .shape-fridge { display: block; position: relative; width: calc(60px * var(--s, 1)); height: calc(112px * var(--s, 1)); background: var(--fridge);
+                  border: 3px solid var(--fridge-edge); border-radius: 10px; }
+  .shape-fridge::before { content: ''; position: absolute; left: 0; right: 0; top: 34%; border-top: 3px solid var(--fridge-edge); }
+  .shape-fridge::after { content: ''; position: absolute; right: 6px; top: 12%; width: 4px; height: 14%; border-radius: 2px; background: var(--fridge-edge); }
+  .pthing.back .em { filter: saturate(.75) brightness(.95); }
+  .pthing .lbl { margin-top: 2px; font-family: Nunito, sans-serif; font-weight: 800; font-size: 11px; color: var(--text);
+                 background: var(--lbl-bg); border-radius: 6px; padding: 1px 5px; white-space: nowrap; }
+  .pthing.lit { background: var(--glow); box-shadow: 0 0 0 4px var(--glow); animation: pulse2 1s ease-in-out infinite; }
+  .pthing.ref { box-shadow: 0 0 0 3px var(--spot); }
+  .pthing.good { box-shadow: 0 0 0 4px #2ec27e; }
+  .pthing.landed { animation: pop .4s; }
+  @keyframes pulse2 { 0%, 100% { transform: translate(-50%, -50%) scale(1.06); } 50% { transform: translate(-50%, -50%) scale(1.16); } }
+  .spot { position: absolute; transform: translate(-50%, -50%); width: 54px; height: 54px; border-radius: 50%; z-index: 50;
+          border: 3px dashed var(--spot); background: rgba(139,108,240,.12); cursor: pointer; padding: 0; }
+  .spot:active { transform: translate(-50%, -50%) scale(.92); }
+  .spot.good { border-style: solid; border-color: #2ec27e; background: rgba(46,194,126,.25); }
+  .spot.show { border-style: solid; border-color: var(--glow); background: rgba(255,176,32,.25); }
+  .spot.bad { border-color: #d94b66; background: rgba(255,143,163,.35); animation: shake .35s; }
+
+  /* ── Tipo action (am/is/are + -ing): una persona en grande; las acciones son botones de emoji ── */
+  #scene.n1 { grid-template-columns: minmax(0, 1fr); }
+  #scene.n1 .mat { min-height: 132px; justify-content: center; }
+  #scene.n1 .who span { font-size: 64px; }
+  .mat.point { outline-color: var(--glow); animation: pop .5s; }
+  .mat.point::after { content: '👇'; position: absolute; top: -18px; left: 50%; transform: translateX(-50%); font-size: 30px; animation: bob .8s ease-in-out infinite; }
+  @keyframes bob { 0%, 100% { margin-top: 0; } 50% { margin-top: 6px; } }
+  #answers.grid4 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  #answers.grid4 .opt { max-width: none; font-size: 40px; line-height: 1; padding: 14px 6px; letter-spacing: -2px; }
+  #answers.col { flex-direction: column; align-items: stretch; }
+  #answers.col .opt { max-width: none; font-size: 18px; padding: 12px 8px; }
+
+  #prompt { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; }
+  #sentence { font-family: Nunito, sans-serif; font-weight: 800; font-size: 22px; line-height: 1.35; color: var(--text); padding: 0 4px; }
+  #sentence .gap { display: inline-block; min-width: 76px; padding: 0 8px; border-radius: 10px; background: var(--gap-bg);
+                   box-shadow: 0 3px 0 var(--gap-edge); color: var(--p-e); }
+  #sentence .gap.good { background: #6ee7a8; color: #2b2d42; box-shadow: 0 3px 0 #2ec27e; }
+  #sentence .gap.fix { background: var(--glow); color: #2b2d42; box-shadow: 0 3px 0 #c98400; }
+  #floatThing { font-size: 64px; line-height: 1; animation: pulse 1s ease-in-out infinite; }
+  #floatThing.fly { animation: none; transition: transform .45s ease-in, opacity .45s ease-in; }
+  #listenBtn { --c2: var(--h-card-edge); border: none; border-radius: 18px; background: var(--h-card); color: var(--h-ink);
+               font-family: inherit; font-weight: 700; font-size: 18px; padding: 10px 18px; cursor: pointer; }
+  #said { font-family: Nunito, sans-serif; font-weight: 800; font-size: 18px; color: var(--text); min-height: 24px; }
+
+  #answers { flex-shrink: 0; display: flex; gap: 8px; justify-content: center; min-height: 60px; align-items: stretch; }
+  .opt { --c2: var(--opt-edge); flex: 1; max-width: 160px; border: none; border-radius: 16px; background: var(--opt-bg); color: var(--opt-ink);
+         font-family: Nunito, sans-serif; font-weight: 800; font-size: 19px; padding: 14px 6px; cursor: pointer; }
+  .opt.good { background: #6ee7a8; color: #2b2d42; --c2: #2ec27e; }
+  .opt.bad { background: #ff8fa3; color: #2b2d42; --c2: #d94b66; animation: shake .35s; }
+  .opt:disabled { cursor: default; }
+  #hint { align-self: center; font-family: Nunito, sans-serif; font-weight: 800; font-size: 16px; color: var(--muted); }
+
+  #toast { position: fixed; top: 52%; left: 50%; transform: translate(-50%, -8px); z-index: 8;
+           width: max-content; max-width: calc(100% - 32px); font-size: 17px; font-weight: 700; padding: 5px 14px; border-radius: 14px; text-align: center;
+           border: 3px solid var(--ink); box-shadow: 0 3px 0 var(--ink); opacity: 0; transition: opacity .2s, transform .2s; pointer-events: none; background: #fff; color: #2b2d42; }
+  #toast.show { opacity: 1; transform: translate(-50%, 0); }
+  #toast.good { background: #6ee7a8; } #toast.bad { background: #ff8fa3; }
+
+  /* ── Paneles (instrucciones / final) ── */
+  .overlay { position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; padding: 16px;
+             background: rgba(43,45,66,.5); backdrop-filter: blur(3px); }
+  .overlay.hidden { display: none; }
+  .panel { width: 100%; max-width: 390px; max-height: calc(100dvh - 32px); overflow-y: auto; background: #fff; border: 4px solid var(--ink);
+           border-radius: 28px; box-shadow: 0 8px 0 var(--ink); padding: 22px 20px max(20px, env(safe-area-inset-bottom)); text-align: center; color: #2b2d42; }
+  .panel .big { font-size: 54px; line-height: 1; }
+  .panel h1 { font-size: 26px; margin: 8px 0 12px; line-height: 1.1; }
+  .rows { display: flex; flex-direction: column; gap: 8px; text-align: left; margin-bottom: 14px; }
+  .rows div { background: #f1f4ff; border-radius: 14px; padding: 8px 12px; font-weight: 500; font-size: 16px; display: flex; gap: 10px; align-items: center; }
+  .rows span { font-size: 24px; }
+  .endStars { font-family: Nunito, sans-serif; font-weight: 700; font-size: 13px; line-height: 1.45; margin: -2px 0 12px; opacity: .85; }
+  .endStars:empty { display: none; }
+  .endStars .stars { display: block; font-size: 30px; letter-spacing: 4px; margin-bottom: 4px; opacity: 1; }
+  .endStars .stars i { font-style: normal; filter: grayscale(1); opacity: .3; }
+  .lead { background: #e6fbef; border: 2px solid #2ec27e; border-radius: 14px; padding: 10px 12px; font-size: 16px; font-weight: 500; margin-bottom: 12px; }
+  .btn { width: 100%; border: 4px solid var(--ink); border-radius: 18px; background: #ff4d6d; color: #fff;
+         font-family: inherit; font-weight: 700; font-size: 20px; padding: 14px; box-shadow: 0 6px 0 var(--ink); cursor: pointer; }
+  .btn:active { transform: translateY(4px); box-shadow: 0 2px 0 var(--ink); }
+  .btn:disabled { opacity: .55; cursor: default; }
+  .btn.white { background: #fff; color: #2b2d42; margin-top: 12px; }
+  #welcome #startBtn { position: sticky; bottom: 0; }
+  .studentExit { font-size: 13px; font-weight: 700; opacity: .6; margin-top: 12px; }
+</style>
+<script>
+  // Abierto desde el libro (?from=book): todas las salidas regresan al libro (demo/maqueta incluidos).
+  // Va en un <script> plano porque periplo-gamebar.js lo lee antes de que corra el módulo del juego.
+  (function () {
+    var q = new URLSearchParams(location.search);
+    if (q.get('from') !== 'book') return;
+    var back = new URLSearchParams();
+    ['demo', 'mock'].forEach(function (k) { if (q.get(k) === '1') back.set(k, '1'); });
+    window.PERIPLO_HOME_URL = 'student_book.html' + (back.toString() ? '?' + back.toString() : '');
+  })();
+</script>
+<!-- Pinta el <html> antes del primer cuadro: sin esto la safe area sale en blanco en iOS -->
+<script id="paint-chrome-boot">(function(){try{
+  var d = localStorage.getItem('periplo-portal-theme') === 'dark';
+  document.documentElement.setAttribute('data-theme', d ? 'dark' : 'light');
+  document.documentElement.style.background = d ? '#120F26' : '#F6DEB4';
+}catch(e){}})();</script>
+</head>
+<body>
+
+<header>
+  <div id="pbadgeSlot"></div>
+  <div class="h-title">
+    <p>Escena</p>
+    <p id="subtitle">👀 ¿De quién es?</p>
+  </div>
+  <div class="h-score" aria-label="Aciertos">⭐ <span id="scoreN">0</span><small id="scoreT">/0</small></div>
+  <button class="roundbtn g-tile" id="pauseBtn" aria-label="Pausa">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5v14M16 5v14"/></svg>
+  </button>
+</header>
+
+<div id="page">
+  <p id="sceneTag"></p>
+  <div id="scene"></div>
+  <div id="prompt"></div>
+  <div id="answers"></div>
+</div>
+<div id="toast"></div>
+
+<div class="overlay" id="welcome">
+  <div class="panel">
+    <div class="big">👀</div>
+    <h1>Instrucciones de la dinámica</h1>
+    <div class="rows" id="wRows"></div>
+    <button class="btn" id="startBtn" disabled>Cargando…</button>
+  </div>
+</div>
+
+<div class="overlay hidden" id="endPanel">
+  <div class="panel">
+    <div class="big">🏆</div>
+    <h1>¡Escena completa!</h1>
+    <p class="lead" id="endLead"></p>
+    <p class="endStars" id="endStars"></p>
+    <button class="btn" id="againBtn">👀 Jugar de nuevo</button>
+    <button class="btn white" id="exitBtn">🏠 Volver al portal</button>
+    <p class="studentExit" id="studentExit" hidden>Para salir, solo cierra esta pestaña de tu navegador.</p>
+  </div>
+</div>
+
+<script src="periplo-config.js"></script>
+<script src="periplo-audio.js"></script>
+<script src="periplo-combustible-store.js"></script>
+<script src="periplo-book-progress.js"></script>
+<script type="module">
+/* ══════════════════════════════════════════════════════════════════
+   ESCENA — arriba, de 2 a 4 personas en su tapete con sus cosas; abajo,
+   una frase con hueco (Completa) o un audio (Oído). Se contesta tocando.
+   El dueño se VE, no se lee. Ficha: motores/escena.md
+   Banco = doc ESCENA (?id=): content: {
+     scenes: [ { people: [ { id, name, emoji, things: [ { id, emoji, en } ] } ],
+                 items:  [ { thing, text, options, answer, say } ],   // Completa
+                 listen: [ { thing, say } ] } ],                      // Oído
+     modes: ['completa', 'oido'] }
+   Escena tipo lugar (kind: 'place', preposiciones): en vez de personas, un dibujo
+   { kind: 'place', tag, bg: 'room'|'street', things: [ { id, emoji | shape: 'table'|'fridge', x, y, s, z, back, label } ],
+     items:  [ { thing, ref, text, options, answer, say } ],            // Completa: brilla thing, se marca ref
+     listen: [ { thing, ref, say, decoys: [ { x, y } ] } ] }           // Oído: se toca dónde va (x, y de la cosa = el bueno)
+   Escena tipo action (kind: 'action', am/is/are + -ing):
+   { kind: 'action', tag, people: [ { id, name, emoji, act } ],          // act = emoji de lo que hace (Completa)
+     items:  [ { who, text: 'What is Ana doing?', options, answer, say } ],  // Completa: la manita señala a who
+     listen: [ { who?, say, answer, choices: [ { id, emoji } ] } ] }      // Oído: 4 acciones en emoji, se toca la oída
+   ?mode=completa|oido juega solo uno. Reto = terminar todo.
+   Estrellas: % de ítems a la primera (BP.pctStars). Un fallo regresa el
+   ítem al final de su escena una sola vez. Depuración: ?auto=1 juega solo.
+   ══════════════════════════════════════════════════════════════════ */
+const params = new URLSearchParams(location.search);
+const STUDENT = params.get('student') === 'true';
+const QUIZ_ID = params.get('id');
+const QUIZ_UID = params.get('uid') || 'teacher_builder_001';
+const AUTO = params.get('auto') === '1';
+const ONLY_MODE = params.get('mode');
+const FB = 'https://www.gstatic.com/firebasejs/10.7.1/';
+
+// Respaldo sin ?id=: una escena de his / her / 's (A1 semana 3) para probar los dos modos.
+// Con dos mujeres (Ana y Sofi) y un hombre (Tom): his siempre es de Tom; para las cosas de
+// una de ellas, her solo si ella es el sujeto, si no, el 's (regla de la ficha § 4).
+const FALLBACK = {
+  title: 'His, her y \'s',
+  scenes: [{
+    people: [
+      { id: 'tom', name: 'Tom', emoji: '👨🏽', things: [{ id: 'car', emoji: '🚗', en: 'car' }, { id: 'dog', emoji: '🐶', en: 'dog' }] },
+      { id: 'ana', name: 'Ana', emoji: '👩🏻', things: [{ id: 'bike', emoji: '🚲', en: 'bike' }] },
+      { id: 'sofi', name: 'Sofi', emoji: '👧🏾', things: [{ id: 'phone', emoji: '📱', en: 'phone' }] }
+    ],
+    items: [
+      { thing: 'car', text: 'Ana washes ____ car.', options: ['his', 'her', "Ana's"], answer: 'his', say: 'Ana washes his car.' },
+      { thing: 'bike', text: 'Ana fixes ____ bike.', options: ['his', 'her', "Tom's"], answer: 'her', say: 'Ana fixes her bike.' },
+      { thing: 'phone', text: 'Tom likes ____ phone.', options: ['his', "Ana's", "Sofi's"], answer: "Sofi's", say: "Tom likes Sofi's phone." },
+      { thing: 'dog', text: 'Sofi loves ____ dog.', options: ['his', 'her', "Sofi's"], answer: 'his', say: 'Sofi loves his dog.' },
+      { thing: 'bike', text: 'Tom fixes ____ bike.', options: ['his', "Ana's", "Sofi's"], answer: "Ana's", say: "Tom fixes Ana's bike." }
+    ],
+  },
+  // Nivel 2 · Oído: un hombre y una mujer por escena, una frase (his / her ya dice de quién).
+  { people: [
+      { id: 'tom', name: 'Tom', emoji: '👨🏽', things: [] },
+      { id: 'ana', name: 'Ana', emoji: '👩🏻', things: [{ id: 'car', emoji: '🚗', en: 'car' }] }
+    ], listen: [{ thing: 'car', say: 'Tom washes her car.' }] },
+  { people: [
+      { id: 'sofi', name: 'Sofi', emoji: '👧🏾', things: [] },
+      { id: 'leo', name: 'Leo', emoji: '🧔🏿', things: [{ id: 'bike', emoji: '🚲', en: 'bike' }] }
+    ], listen: [{ thing: 'bike', say: 'Sofi fixes his bike.' }] }
+  ]
+};
+let BANK = FALLBACK;
+
+const store = { get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } } };
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const wait = ms => new Promise(r => setTimeout(r, AUTO ? Math.min(ms, 60) : ms));
+const AUD = window.PERIPLO_AUDIO;
+const say = text => { if (!AUD || AUTO || !text) return; try { AUD.speakSeq([{ text, lang: 'en-US' }]); } catch (e) {} };
+
+/* ================= Encabezado y tema ================= */
+(function badge() {
+  const el = document.createElement(STUDENT ? 'div' : 'button');
+  el.className = 'pbadge' + (STUDENT ? '' : ' g-tile'); el.textContent = 'P';
+  if (!STUDENT) { el.setAttribute('aria-label', 'Volver al portal'); el.onclick = () => { location.href = window.PERIPLO_HOME_URL || 'hub.html'; }; }
+  $('pbadgeSlot').replaceWith(el);
+})();
+function applyTheme(k) {
+  const dark = k === 'dark';
+  document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+  document.documentElement.style.background = dark ? '#120F26' : '#F6DEB4';
+}
+applyTheme(store.get('periplo-portal-theme', 'light'));
+addEventListener('periplo:theme', e => applyTheme(e.detail));
+$('pauseBtn').onclick = () => window.PeriploGamebar && window.PeriploGamebar.open();
+let toastT;
+function toast(msg, kind = '') { const t = $('toast'); t.textContent = msg; t.className = 'show ' + kind; clearTimeout(toastT); toastT = setTimeout(() => t.className = kind, 1600); }
+
+/* ================= Banco ================= */
+// Limpia una escena: personas válidas (2–4), ítems cuya cosa existe y cuya respuesta está entre las opciones.
+function cleanScene(s) {
+  if (s.kind === 'action') {
+    const people = (s.people || []).filter(p => p && p.id && p.name).slice(0, 4);
+    const has = {}; people.forEach(p => { has[p.id] = p; });
+    const items = (s.items || []).filter(it => it && has[it.who] && it.text && (it.options || []).includes(it.answer));
+    const listen = (s.listen || []).filter(it => it && it.say && (it.choices || []).some(c => c && c.id === it.answer));
+    return { action: true, tag: s.tag || '', people, has, owner: {}, items, listen };
+  }
+  if (s.kind === 'place') {
+    const things = (s.things || []).filter(t => t && t.id && (t.emoji || t.shape) && isFinite(t.x) && isFinite(t.y));
+    const has = {}; things.forEach(t => { has[t.id] = t; });
+    const items = (s.items || []).filter(it => it && has[it.thing] && it.text && (it.options || []).includes(it.answer));
+    const listen = (s.listen || []).filter(it => it && has[it.thing] && it.say && (it.decoys || []).length);
+    return { place: true, tag: s.tag || '', bg: s.bg === 'street' ? 'street' : 'room', things, has, people: [], owner: {}, items, listen };
+  }
+  const people = (s.people || []).filter(p => p && p.id && p.name).slice(0, 4)
+    .map(p => ({ ...p, things: (p.things || []).filter(t => t && t.id && t.emoji).slice(0, 2) }));
+  const owner = {};
+  people.forEach(p => p.things.forEach(t => { owner[t.id] = p.id; }));
+  const items = (s.items || []).filter(it => it && owner[it.thing] && it.text && (it.options || []).includes(it.answer));
+  const listen = (s.listen || []).filter(it => it && owner[it.thing] && it.say);
+  return { people, owner, items, listen };
+}
+async function loadBank() {
+  if (!QUIZ_ID) return;
+  try {
+    const appMod = await import(FB + 'firebase-app.js');
+    const app = appMod.getApps().length ? appMod.getApp() : appMod.initializeApp(window.PERIPLO_FIREBASE_CONFIG);
+    const fs = await import(FB + 'firebase-firestore.js');
+    const snap = await fs.getDoc(fs.doc(fs.getFirestore(app), `artifacts/periplo-app-v1/users/${QUIZ_UID}/quizzes`, QUIZ_ID));
+    if (!snap.exists()) return;
+    const c = snap.data().content || {};
+    if (!(c.scenes || []).length) return;
+    BANK = { title: (snap.data().bank || {}).name || c.title || snap.data().title, scenes: c.scenes, modes: c.modes };
+  } catch (e) { console.warn('escena: no pude leer el banco, uso el respaldo', e); }
+}
+
+/* ================= Libro ================= */
+const BP = window.PERIPLO_BOOK_PROGRESS;
+const FROM_BOOK = !!(BP && BP.ACTIVE);
+
+/* ================= Juego ================= */
+// La partida es una lista de "rondas": cada ronda = una escena en un modo, con su cola de ítems.
+let rounds = [], ri = 0, queue = [], cur = null, total = 0, done = 0, clean = 0, misses = 0, busy = false;
+const MODE_LABEL = { completa: '👀 ¿De quién es?', oido: '🎧 Escucha y toca' };
+const PLACE_LABEL = { completa: '👀 ¿Dónde está?', oido: '🎧 Escucha y ponlo' };
+const ACTION_LABEL = { completa: '👀 ¿Qué está haciendo?', oido: '🎧 ¿Cuál oíste?' };
+
+function buildRounds() {
+  const scenes = BANK.scenes.map(cleanScene).filter(s => s.place ? s.things.length >= 2 : s.people.length >= (s.action ? 1 : 2));
+  let modes = ONLY_MODE ? [ONLY_MODE] : (BANK.modes && BANK.modes.length ? BANK.modes : ['completa', 'oido']);
+  const out = [];
+  modes.forEach(m => scenes.forEach(s => {
+    const list = m === 'oido' ? s.listen : s.items;
+    if (list.length) out.push({ mode: m, scene: s, list });
+  }));
+  return out;
+}
+const setHeader = () => { $('scoreN').textContent = done; $('scoreT').textContent = '/' + total; };
+
+function drawScene(r) {
+  if (r.scene.place) return drawBoard(r);
+  if (r.scene.action) return drawActors(r);
+  const sc = $('scene');
+  sc.className = 'n' + r.scene.people.length;
+  sc.innerHTML = '';
+  r.scene.people.forEach((p, c) => {
+    const m = document.createElement('div');
+    m.className = 'mat'; m.dataset.c = c % 4; m.dataset.p = p.id;
+    m.innerHTML = `<div class="who"><span>${esc(p.emoji || '🙂')}</span>${esc(p.name)}</div><div class="things"></div>`;
+    const th = m.querySelector('.things');
+    // En Oído los tapetes arrancan vacíos: cada cosa llega cuando el alumno acierta su dueño.
+    if (r.mode !== 'oido') p.things.forEach(t => th.appendChild(thingEl(t)));
+    if (r.mode === 'oido') { m.classList.add('tap'); m.onclick = () => pickOwner(p.id, m); }
+    sc.appendChild(m);
+  });
+}
+// Tipo action: cada persona en su tapete; en Completa trae el emoji de lo que está haciendo, en Oído va sola.
+function drawActors(r) {
+  const sc = $('scene');
+  sc.className = 'n' + r.scene.people.length; sc.innerHTML = '';
+  r.scene.people.forEach((p, c) => {
+    const m = document.createElement('div');
+    m.className = 'mat'; m.dataset.c = (p.c != null ? p.c : c) % 4; m.dataset.p = p.id;
+    const act = r.mode !== 'oido' && p.act ? `<div class="things"><span class="thing">${esc(p.act)}</span></div>` : '';
+    m.innerHTML = `<div class="who"><span>${esc(p.emoji || '🙂')}</span>${esc(p.name)}</div>${act}`;
+    sc.appendChild(m);
+  });
+}
+// Tablero: cada cosa en su x, y (%). En Oído, las cosas que se preguntan arrancan fuera del dibujo.
+function drawBoard(r) {
+  const sc = $('scene');
+  sc.className = 'board bg-' + r.scene.bg; sc.innerHTML = '';
+  const asked = r.mode === 'oido' ? new Set(r.list.map(it => it.thing)) : new Set();
+  r.scene.things.forEach(t => { if (!asked.has(t.id)) sc.appendChild(pthingEl(t)); });
+}
+function pthingEl(t) {
+  const e = document.createElement('div');
+  e.className = 'pthing' + (t.back ? ' back' : ''); e.dataset.t = t.id;
+  e.style.left = t.x + '%'; e.style.top = t.y + '%'; e.style.zIndex = t.z || 10; e.style.setProperty('--s', t.s || 1);
+  e.innerHTML = `<span class="em">${t.shape ? `<span class="shape-${esc(t.shape)}"></span>` : esc(t.emoji)}</span>${t.label ? `<span class="lbl">${esc(t.label)}</span>` : ''}`;
+  return e;
+}
+const pthing = id => document.querySelector(`#scene .pthing[data-t="${id}"]`);
+function thingEl(t) { const s = document.createElement('span'); s.className = 'thing'; s.dataset.t = t.id; s.textContent = t.emoji; return s; }
+const findThing = (r, id) => { for (const p of r.scene.people) for (const t of p.things) if (t.id === id) return t; return null; };
+const matOf = pid => document.querySelector(`.mat[data-p="${pid}"]`);
+
+function startRound() {
+  const r = rounds[ri];
+  queue = r.list.map(it => ({ ...it, retried: false }));
+  const LBL = r.scene.place ? PLACE_LABEL : r.scene.action ? ACTION_LABEL : MODE_LABEL;
+  $('subtitle').textContent = LBL[r.mode] || LBL.completa;
+  const n = rounds.length;
+  $('sceneTag').textContent = [n > 1 ? `Escena ${ri + 1} de ${n}` : '', r.scene.tag || ''].filter(Boolean).join(' · ');
+  drawScene(r);
+  nextItem();
+}
+
+function nextItem() {
+  document.querySelectorAll('.mat').forEach(m => m.classList.remove('good', 'show', 'bad', 'point'));
+  $('answers').className = '';
+  document.querySelectorAll('.thing.lit').forEach(t => t.classList.remove('lit'));
+  document.querySelectorAll('.pthing').forEach(t => t.classList.remove('lit', 'ref', 'good', 'landed'));
+  document.querySelectorAll('#scene .spot').forEach(x => x.remove());
+  if (!queue.length) { ri++; return ri < rounds.length ? startRound() : finish(); }
+  cur = queue.shift(); cur.missed = false; busy = false;
+  const r = rounds[ri];
+  if (r.mode === 'oido') showListen(r); else showComplete(r);
+  if (AUTO) autoPlay();
+}
+
+/* ---- Completa: frase con hueco + opciones ---- */
+function showComplete(r) {
+  if (r.scene.action) { const m = matOf(cur.who); if (m) m.classList.add('point'); }
+  const lit = r.scene.place ? pthing(cur.thing) : r.scene.action ? null : document.querySelector(`.mat .thing[data-t="${cur.thing}"]`);
+  if (lit) lit.classList.add('lit');
+  if (r.scene.place && cur.ref && pthing(cur.ref)) pthing(cur.ref).classList.add('ref');
+  const parts = String(cur.text).split('____');
+  $('prompt').innerHTML = parts.length > 1
+    ? `<p id="sentence">${esc(parts[0])}<span class="gap">&nbsp;</span>${esc(parts.slice(1).join('____'))}</p>`
+    : `<p id="sentence">${esc(cur.text)}</p>`;
+  const ans = $('answers'); ans.innerHTML = '';
+  if (cur.options.some(o => o.length > 12)) ans.className = 'col';
+  shuffle(cur.options).forEach(o => {
+    const b = document.createElement('button');
+    b.className = 'opt g-tile'; b.textContent = o;
+    b.onclick = () => pickOption(o, b);
+    ans.appendChild(b);
+  });
+}
+async function pickOption(o, b) {
+  if (busy) return;
+  busy = true;
+  const r = rounds[ri], gap = document.querySelector('#sentence .gap'), owner = matOf(r.scene.action ? cur.who : r.scene.owner[cur.thing]);
+  if (o === cur.answer) {
+    b.classList.add('good'); if (gap) { gap.textContent = o; gap.classList.add('good'); }
+    if (owner) owner.classList.add('good');
+    hit();
+    say(cur.say || cur.text.replace('____', o));
+    await wait(1300);
+    return nextItem();
+  }
+  // Fallo: se ve de quién era, se oye la frase bien dicha y el ítem regresa al final (una vez).
+  b.classList.add('bad'); miss();
+  if (owner) { owner.classList.add('show'); }
+  if (gap) { gap.textContent = cur.answer; gap.classList.add('fix'); }
+  [...document.querySelectorAll('.opt')].forEach(x => { x.disabled = true; if (x.textContent === cur.answer) x.classList.add('good'); });
+  toast(r.scene.place ? 'Mira dónde está 👀' : r.scene.action ? 'Mira qué está haciendo 👀' : 'Mira de quién es 👀', 'bad');
+  say(cur.say || cur.text.replace('____', cur.answer));
+  await wait(2200);
+  nextItem();
+}
+
+/* ---- Oído: suena la frase, la cosa espera en medio, se toca el tapete del dueño ---- */
+function showListen(r) {
+  if (r.scene.place) return showListenBoard(r);
+  if (r.scene.action) return showListenAction(r);
+  const t = findThing(r, cur.thing);
+  // Si la cosa regresa (reintento), se quita del tapete para no regalar la respuesta.
+  document.querySelectorAll(`.mat .thing[data-t="${cur.thing}"]`).forEach(x => x.remove());
+  $('prompt').innerHTML = `<div id="floatThing">${esc(t ? t.emoji : '❓')}</div>
+    <button id="listenBtn" class="g-tile">🔊 Otra vez</button><p id="said"></p>`;
+  $('listenBtn').onclick = () => say(cur.say);
+  $('answers').innerHTML = `<p id="hint">Toca de quién es 👆</p>`;
+  setTimeout(() => say(cur.say), 250);
+}
+// Oído tipo action: suena la frase y abajo salen 4 acciones en emoji; se toca la que se oyó.
+function showListenAction(r) {
+  if (cur.who) { const m = matOf(cur.who); if (m) m.classList.add('point'); }
+  $('prompt').innerHTML = `<button id="listenBtn" class="g-tile">🔊 Otra vez</button><p id="said"></p>`;
+  $('listenBtn').onclick = () => say(cur.say);
+  const ans = $('answers'); ans.innerHTML = ''; ans.className = 'grid4';
+  shuffle(cur.choices).forEach(c => {
+    const b = document.createElement('button');
+    b.className = 'opt g-tile'; b.textContent = c.emoji; b.dataset.a = c.id;
+    b.setAttribute('aria-label', c.id);
+    b.onclick = () => pickAct(b);
+    ans.appendChild(b);
+  });
+  setTimeout(() => say(cur.say), 250);
+}
+async function pickAct(b) {
+  if (busy || !cur) return;
+  busy = true;
+  const good = document.querySelector(`#answers .opt[data-a="${cur.answer}"]`);
+  $('said').textContent = cur.say;
+  if (b === good) {
+    b.classList.add('good'); hit();
+    await wait(1100);
+    return nextItem();
+  }
+  b.classList.add('bad'); miss();
+  [...document.querySelectorAll('#answers .opt')].forEach(x => { x.disabled = true; });
+  good.classList.add('good');
+  toast('Escucha otra vez 🎧', 'bad');
+  say(cur.say);
+  await wait(2200);
+  nextItem();
+}
+// Oído en tablero: la cosa espera en medio y el dibujo enseña los lugares posibles (el bueno = x, y de la cosa).
+function showListenBoard(r) {
+  const t = r.scene.has[cur.thing];
+  const old = pthing(cur.thing); if (old) old.remove();
+  $('prompt').innerHTML = `<div id="floatThing">${esc(t.emoji)}</div>
+    <button id="listenBtn" class="g-tile">🔊 Otra vez</button><p id="said"></p>`;
+  $('listenBtn').onclick = () => say(cur.say);
+  $('answers').innerHTML = `<p id="hint">Toca dónde va 👆</p>`;
+  if (cur.ref && pthing(cur.ref)) pthing(cur.ref).classList.add('ref');
+  const sc = $('scene');
+  shuffle([{ x: t.x, y: t.y, ok: true }, ...cur.decoys]).forEach(p => {
+    const b = document.createElement('button');
+    b.className = 'spot'; b.style.left = p.x + '%'; b.style.top = p.y + '%';
+    if (p.ok) b.dataset.ok = '1';
+    b.setAttribute('aria-label', 'Aquí');
+    b.onclick = () => pickSpot(b);
+    sc.appendChild(b);
+  });
+  setTimeout(() => say(cur.say), 250);
+}
+async function pickSpot(b) {
+  if (busy || !cur) return;
+  busy = true;
+  const r = rounds[ri], t = r.scene.has[cur.thing];
+  const good = document.querySelector('#scene .spot[data-ok="1"]');
+  $('said').textContent = cur.say;
+  if (b === good) {
+    b.classList.add('good'); hit();
+    await landOn(good, t);
+    await wait(900);
+    return nextItem();
+  }
+  b.classList.add('bad'); miss();
+  good.classList.add('show');
+  toast('Escucha otra vez 🎧', 'bad');
+  say(cur.say);
+  await wait(1200);
+  await landOn(good, t);
+  await wait(1000);
+  nextItem();
+}
+// La cosa vuela al lugar bueno y se queda en el dibujo (en su tamaño y capa).
+async function landOn(spot, t) {
+  const f = $('floatThing'); if (!f) return;
+  const a = f.getBoundingClientRect(), b = spot.getBoundingClientRect();
+  f.classList.add('fly');
+  f.style.transform = `translate(${b.left + b.width / 2 - (a.left + a.width / 2)}px, ${b.top + b.height / 2 - (a.top + a.height / 2)}px) scale(.7)`;
+  await wait(450);
+  f.style.opacity = '0';
+  if (!pthing(t.id)) { const e = pthingEl(t); e.classList.add('landed', 'good'); $('scene').appendChild(e); }
+  document.querySelectorAll('#scene .spot').forEach(x => x.remove());
+}
+async function pickOwner(pid, mat) {
+  if (busy || !cur) return;
+  const r = rounds[ri];
+  if (r.mode !== 'oido') return;
+  busy = true;
+  const right = r.scene.owner[cur.thing];
+  const t = findThing(r, cur.thing);
+  if (pid === right) {
+    mat.classList.add('good'); hit();
+    $('said').textContent = cur.say;
+    await flyTo(mat, t);
+    await wait(900);
+    return nextItem();
+  }
+  mat.classList.add('bad'); miss();
+  const ok = matOf(right); if (ok) ok.classList.add('show');
+  $('said').textContent = cur.say;
+  toast('Escucha otra vez 🎧', 'bad');
+  say(cur.say);
+  await wait(1200);
+  if (ok) await flyTo(ok, t);
+  await wait(1000);
+  nextItem();
+}
+// La cosa vuela de en medio al tapete (y se queda ahí). Si ya estaba, no se duplica.
+async function flyTo(mat, t) {
+  const f = $('floatThing'); if (!f || !t) return;
+  const a = f.getBoundingClientRect(), box = mat.querySelector('.things'), b = box.getBoundingClientRect();
+  f.classList.add('fly');
+  f.style.transform = `translate(${b.left + b.width / 2 - (a.left + a.width / 2)}px, ${b.top + b.height / 2 - (a.top + a.height / 2)}px) scale(.5)`;
+  await wait(450);
+  f.style.opacity = '0';
+  if (!box.querySelector(`[data-t="${t.id}"]`)) box.appendChild(thingEl(t));
+}
+
+/* ---- Marcador y reintentos ---- */
+function hit() {
+  if (!cur.missed && !cur.retried) clean++;
+  done++; setHeader();
+  toast(['¡Eso! 🎉', '¡Bien! 👏', '¡Va! 🙌'][done % 3], 'good');
+}
+function miss() {
+  misses++;
+  if (!cur.missed && !cur.retried) queue.push({ ...cur, retried: true, missed: false });
+  else { done++; setHeader(); }   // segundo fallo: ya no regresa, cuenta como hecho
+  cur.missed = true;
+}
+
+/* ================= Final ================= */
+function finish() {
+  cur = null;
+  // Estrellas (ver la ficha): % de ítems a la primera. ≥90 % ⭐⭐⭐ · ≥70 % ⭐⭐ · terminar ⭐.
+  const st = BP ? BP.pctStars(clean, total) : 1;
+  if (FROM_BOOK) BP.markReto('escena', st);
+  $('endLead').textContent = `${clean} de ${total} a la primera. ¡Reto superado! 🏆`;
+  $('endStars').innerHTML = BP ? `<span class="stars">${'⭐'.repeat(st)}${'<i>⭐</i>'.repeat(3 - st)}</span>`
+    + BP.pctWhy(st, k => `acierta ${k} a la primera`) : '';
+  $('exitBtn').hidden = STUDENT && !FROM_BOOK;
+  $('studentExit').hidden = !(STUDENT && !FROM_BOOK);
+  $('endPanel').classList.remove('hidden');
+}
+$('againBtn').onclick = () => { $('endPanel').classList.add('hidden'); start(); };
+$('exitBtn').onclick = () => { location.href = window.PERIPLO_HOME_URL || 'hub.html'; };
+
+function start() {
+  rounds = buildRounds(); ri = 0; done = 0; clean = 0; misses = 0; busy = false;
+  total = rounds.reduce((n, r) => n + r.list.length, 0);
+  setHeader();
+  if (!rounds.length) { $('prompt').innerHTML = '<p id="sentence">Este banco no tiene escenas.</p>'; return; }
+  startRound();
+}
+
+// ?auto=1: acierta todo, salvo el primer ítem de cada modo (falla a propósito para probar el camino del error).
+const failedOnce = {};
+async function autoPlay() {
+  await wait(150);
+  const r = rounds[ri];
+  const fail = !failedOnce[r.mode] && !cur.retried; if (fail) failedOnce[r.mode] = true;
+  if (r.mode === 'oido' && r.scene.action) {
+    pickAct([...document.querySelectorAll('#answers .opt')].find(x => (x.dataset.a === cur.answer) !== fail));
+  } else if (r.mode === 'oido' && r.scene.place) {
+    const spots = [...document.querySelectorAll('#scene .spot')];
+    pickSpot(spots.find(x => (x.dataset.ok === '1') !== fail));
+  } else if (r.mode === 'oido') {
+    const right = r.scene.owner[cur.thing];
+    const p = r.scene.people.find(x => (x.id === right) !== fail);
+    pickOwner(p.id, matOf(p.id));
+  } else {
+    const b = [...document.querySelectorAll('.opt')].find(x => (x.textContent === cur.answer) !== fail);
+    pickOption(b.textContent, b);
+  }
+}
+
+/* ================= Bienvenida ================= */
+(async () => {
+  await loadBank();
+  setHeader();
+  const built = buildRounds(), modes = built.map(r => r.mode);
+  const isPlace = built.some(r => r.scene.place);
+  const isAction = built.some(r => r.scene.action);
+  const rows = isAction ? [['👀', 'Arriba ves a la gente. Fíjate qué está haciendo cada quien.']] : [isPlace ? ['👀', 'Arriba ves un cuarto o una calle con sus cosas.'] : ['👀', 'Arriba ves a cada persona con sus cosas.']];
+  if (isAction) {
+    if (modes.includes('completa')) rows.push(['👆', 'Lee la pregunta y toca qué está haciendo la persona que señala la manita.']);
+    if (modes.includes('oido')) rows.push(['🎧', 'Escucha la frase y toca el dibujo de lo que está haciendo.']);
+  } else if (modes.includes('completa')) rows.push(isPlace ? ['👆', 'Lee la frase y toca la palabra que falta. Fíjate dónde está la cosa que brilla.']
+                                                     : ['👆', 'Lee la frase y toca la palabra que falta. Fíjate de quién es la cosa que brilla.']);
+  if (!isAction && modes.includes('oido')) rows.push(isPlace ? ['🎧', 'Escucha la frase y toca el círculo donde va la cosa.']
+                                                 : ['🎧', 'Escucha la frase y toca a la persona dueña de la cosa.']);
+  rows.push(['⭐', 'Acierta a la primera para ganar más estrellas.']);
+  $('wRows').innerHTML = rows.map(([e, t]) => `<div><span>${e}</span><p>${esc(t)}</p></div>`).join('');
+  $('startBtn').textContent = 'Entendido, ¡a jugar!';
+  $('startBtn').disabled = false;
+  // El toque abre el audio (iOS solo deja sonar tras un gesto)
+  $('startBtn').onclick = () => {
+    try {
+      const texts = [];
+      BANK.scenes.forEach(s => { (s.items || []).forEach(it => texts.push(it.say)); (s.listen || []).forEach(it => texts.push(it.say)); });
+      AUD && AUD.preload && AUD.preload(texts.filter(Boolean));
+    } catch (e) {}
+    $('welcome').classList.add('hidden'); start();
+  };
+  if (AUTO) setTimeout(() => $('startBtn').click(), 150);
+})();
+window.__escena = () => ({ ri, done, clean, misses, total, mode: rounds[ri] && rounds[ri].mode, bank: BANK.title });
+</script>
+<script src="periplo-sound.js"></script>
+<script src="periplo-gamebar.js"></script>
+</body>
+</html>

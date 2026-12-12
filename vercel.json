@@ -1,0 +1,17 @@
+{
+  "redirects": [
+    { "source": "/", "destination": "/es/libro.html", "permanent": false }
+  ],
+  "rewrites": [
+    { "source": "/fbs/:bucket/:file", "destination": "https://firebasestorage.googleapis.com/v0/b/:bucket/o/tts-cache%2F:file" }
+  ],
+  "headers": [
+    {
+      "source": "/fbs/(.*)",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" },
+        { "key": "Vercel-CDN-Cache-Control", "value": "public, max-age=31536000, immutable" }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,825 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Chat</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+  /* Tokens: los dos temas llevan EXACTAMENTE las mismas llaves (una llave solo en light sale invisible en dark) */
+  :root { --ink: #2b2d42;
+          --nav-bg: rgba(255,255,255,0.92); --nav-edge: rgba(50,40,30,0.07); --h-ink: #33303B; --h-ink2: #8A8295;
+          --h-card: #FFFFFF; --h-card-edge: #EAD9BE; --p-f: #8B6CF0; --p-e: #6747D2;
+          --chat-bg: #EFE7DA; --bot-bg: #FFFFFF; --bot-ink: #2b2d42; --me-bg: #D3F8C2; --me-ink: #1d3b12; --me-sub: #4d7a3a;
+          --bar-bg: #FFFFFF; --dock-bg: #FFFFFF; --dock-edge: #E6DCCB; --chip-bg: #F1F4FF; --chip-edge: #2b2d42; --chip-ink: #2b2d42;
+          --slot-edge: #C9BFAE; --es-bg: #FFF4D6; --es-ink: #6b4e00; --muted: #8A8295; }
+  :root[data-theme="dark"] { --ink: #2b2d42;
+          --nav-bg: rgba(36,30,68,0.94); --nav-edge: rgba(255,255,255,0.08); --h-ink: #FBF7FF; --h-ink2: #A79FC9;
+          --h-card: #2A2350; --h-card-edge: #15102E; --p-f: #A98BFF; --p-e: #7553E0;
+          --chat-bg: #17132E; --bot-bg: #2A2350; --bot-ink: #FBF7FF; --me-bg: #1F5A3A; --me-ink: #E8FFE9; --me-sub: #9fd8a9;
+          --bar-bg: #221C45; --dock-bg: #221C45; --dock-edge: #15102E; --chip-bg: #352C66; --chip-edge: #0d0a20; --chip-ink: #FBF7FF;
+          --slot-edge: #4a4180; --es-bg: #3b3200; --es-ink: #ffe28a; --muted: #A79FC9; }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Fredoka', system-ui, sans-serif; color: var(--ink);
+               user-select: none; -webkit-user-select: none; }
+  body { display: flex; flex-direction: column; background: var(--chat-bg); }
+
+  /* ── Encabezado estándar de renderer: [P] Nombre / subtítulo · marcador · ⏸ ── */
+  header { flex-shrink: 0; display: flex; align-items: center; gap: 8px; z-index: 5;
+           padding: max(12px, calc(env(safe-area-inset-top, 0px) + 20px)) 12px 10px 12px;
+           background: var(--nav-bg); border-bottom: 1px solid var(--nav-edge); backdrop-filter: blur(8px); }
+  .g-tile { transition: transform .08s ease, box-shadow .08s ease; box-shadow: 0 3px 0 var(--c2); }
+  .g-tile:active { transform: translateY(3px); box-shadow: 0 0 0 var(--c2); }
+  .pbadge { --c2: var(--p-e); width: 44px; height: 44px; flex-shrink: 0; border-radius: 14px; border: none;
+            background: linear-gradient(150deg, var(--p-f), var(--p-e)); cursor: pointer; display: flex; align-items: center;
+            justify-content: center; color: #fff; font-family: Fredoka, sans-serif; font-weight: 700; font-size: 19px; }
+  div.pbadge { cursor: default; }
+  .h-title { flex: 1; min-width: 0; }
+  .h-title p:first-child { font-family: Fredoka, sans-serif; font-weight: 700; font-size: 17px; color: var(--h-ink); line-height: 1.1; }
+  .h-title p:last-child { font-family: Nunito, sans-serif; font-weight: 700; font-size: 12px; color: var(--h-ink2); margin-top: 2px;
+                          white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .h-score { flex-shrink: 0; height: 44px; display: flex; align-items: center; gap: 4px; padding: 0 12px; border-radius: 14px;
+             background: var(--h-card); box-shadow: 0 3px 0 var(--h-card-edge); font-family: Fredoka, sans-serif; font-weight: 700; font-size: 18px; color: var(--h-ink); }
+  .h-score small { font-size: 13px; color: var(--h-ink2); font-weight: 600; }
+  .roundbtn { --c2: var(--h-card-edge); width: 44px; height: 44px; border-radius: 14px; flex-shrink: 0; background: var(--h-card);
+              border: none; color: var(--h-ink2); cursor: pointer; display: flex; align-items: center; justify-content: center; }
+
+  /* ── Escenario: teléfono ── */
+  #contact { flex-shrink: 0; display: flex; align-items: center; gap: 10px; padding: 8px 14px; background: var(--bar-bg);
+             border-bottom: 1px solid var(--dock-edge); }
+  #avatar { width: 40px; height: 40px; border-radius: 50%; background: #ffd166; display: flex; align-items: center; justify-content: center; font-size: 22px; flex-shrink: 0; }
+  #cName { font-weight: 700; font-size: 16px; color: var(--h-ink); line-height: 1.1; }
+  #cStatus { font-family: Nunito, sans-serif; font-weight: 700; font-size: 12px; color: #2ec27e; }
+  #chat { flex: 1; min-height: 0; overflow-y: auto; padding: 14px 12px 18px; display: flex; flex-direction: column; gap: 8px; }
+  .msg { max-width: 82%; padding: 8px 12px 9px; border-radius: 18px; font-family: Nunito, sans-serif; font-weight: 700; font-size: 16px;
+         line-height: 1.3; animation: msgIn .25s ease-out; box-shadow: 0 1px 1px rgba(0,0,0,.08); }
+  .msg.bot { align-self: flex-start; background: var(--bot-bg); color: var(--bot-ink); border-top-left-radius: 6px; }
+  .msg.me { align-self: flex-end; background: var(--me-bg); color: var(--me-ink); border-top-right-radius: 6px; cursor: pointer; }
+  .msg.me .en { font-family: Fredoka, sans-serif; font-weight: 600; font-size: 18px; }
+  .msg.me .es { display: block; font-size: 13px; color: var(--me-sub); margin-top: 2px; }
+  .vnote { display: flex; align-items: center; gap: 6px; background: rgba(0,0,0,.14); border: none; border-radius: 12px; padding: 5px 10px;
+           margin-bottom: 4px; font-family: Nunito, sans-serif; font-weight: 800; font-size: 14px; color: inherit; cursor: pointer; }
+  .vnote .wave { width: 64px; height: 12px; opacity: .6; border-radius: 2px;
+                 background: repeating-linear-gradient(90deg, currentColor 0 2px, transparent 2px 5px); }
+  .vscore { display: inline-block; margin-top: 5px; font-family: Nunito, sans-serif; font-weight: 800; font-size: 13px; padding: 2px 8px;
+            border-radius: 10px; background: #6ee7a8; color: #2b2d42; }
+  .vscore.mid { background: #ffd166; } .vscore.low { background: #ff8fa3; }
+  .msg.me .ok { font-size: 12px; margin-left: 6px; }
+  .msg.bot .tr { display: block; margin-top: 4px; background: none; border: none; padding: 0; cursor: pointer; font-family: Nunito, sans-serif;
+                 font-weight: 800; font-size: 12px; color: var(--muted); text-decoration: underline; }
+  .msg.sys { align-self: center; max-width: 92%; background: #ffd166; color: #2b2d42; border-radius: 12px; font-size: 14px; font-weight: 800;
+             padding: 5px 12px; text-align: center; }
+  .msg.typing { display: flex; gap: 4px; padding: 12px 14px; }
+  .msg.typing i { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); animation: dot 1s infinite; }
+  .msg.typing i:nth-child(2) { animation-delay: .15s; } .msg.typing i:nth-child(3) { animation-delay: .3s; }
+  @keyframes dot { 0%, 100% { opacity: .3; transform: translateY(0); } 50% { opacity: 1; transform: translateY(-3px); } }
+  @keyframes msgIn { from { opacity: 0; transform: translateY(8px) scale(.97); } to { opacity: 1; transform: none; } }
+
+  /* ── Dock: cómo contestas (cambia por nivel). Sin scroll anidado: zona del pulgar ── */
+  #dock { flex-shrink: 0; background: var(--dock-bg); border-top: 2px solid var(--dock-edge);
+          padding: 10px 12px max(12px, env(safe-area-inset-bottom)); min-height: 120px; }
+  #dock.hidden { display: none; }
+  .dlabel { font-family: Nunito, sans-serif; font-weight: 800; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px;
+            display: flex; justify-content: space-between; align-items: center; }
+  .es-line { background: var(--es-bg); color: var(--es-ink); border-radius: 12px; padding: 7px 12px; font-weight: 600; font-size: 17px; margin-bottom: 8px; }
+  .built { min-height: 46px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 6px 4px; margin-bottom: 8px;
+           border-bottom: 3px dashed var(--slot-edge); font-size: 20px; font-weight: 600; color: var(--h-ink); }
+  /* La frase completa aparta su lugar (las fichas no brincan al crecer). Va con color transparente y no con
+     visibility: en iPhone la palabra que pasaba de hidden a visible no se pintaba hasta el siguiente toque
+     (Israel, 25-nov-2026). Ojo: lo de "tocaba Saturday y no salía arriba" resultó ser normW, no la pintura. */
+  .built span { display: inline-block; color: transparent; }
+  .built span.on { color: inherit; animation: pop .25s ease-out; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+  .chip { font-family: Fredoka, sans-serif; font-weight: 600; font-size: 19px; padding: 9px 14px; border-radius: 14px; cursor: pointer;
+          background: var(--chip-bg); color: var(--chip-ink); border: 3px solid var(--chip-edge); box-shadow: 0 4px 0 var(--chip-edge); }
+  .chip:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--chip-edge); }
+  .chip.used { visibility: hidden; }
+  .chip.glow { animation: glow 1s ease-in-out infinite; background: #ffd166; color: #2b2d42; }
+  .chip.shake { animation: shake .35s; background: #ff8fa3; color: #2b2d42; }
+  @keyframes glow { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+  @keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+  @keyframes pop { 0% { transform: scale(.6); } 70% { transform: scale(1.1); } 100% { transform: scale(1); } }
+  .listen { display: flex; justify-content: center; margin-bottom: 8px; }
+  .bigbtn { font-family: Fredoka, sans-serif; font-weight: 700; font-size: 18px; border: 4px solid var(--ink); border-radius: 18px; cursor: pointer;
+            padding: 10px 18px; background: #6ee7a8; color: #2b2d42; box-shadow: 0 5px 0 var(--ink); display: inline-flex; align-items: center; gap: 8px; }
+  .bigbtn:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--ink); }
+  .bigbtn.alt { background: #fff; }
+  .mic { width: 84px; height: 84px; border-radius: 50%; font-size: 36px; justify-content: center; padding: 0; background: #ff4d6d; color: #fff; }
+  .mic.rec { animation: recPulse 1s ease-in-out infinite; background: #e01e45; }
+  .mic.busy { background: #c9c3d6; }
+  @keyframes recPulse { 0%, 100% { box-shadow: 0 5px 0 var(--ink), 0 0 0 0 rgba(255,77,109,.6); } 50% { box-shadow: 0 5px 0 var(--ink), 0 0 0 14px rgba(255,77,109,0); } }
+  .microw { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  .michint { font-family: Nunito, sans-serif; font-weight: 800; font-size: 14px; color: var(--muted); text-align: center; }
+  .heard { font-family: Nunito, sans-serif; font-weight: 700; font-size: 15px; color: var(--h-ink); text-align: center; }
+  .heard b.hit { color: #1a9c5b; } .heard b.miss { color: #e01e45; text-decoration: underline wavy; }
+  .pscore { display: flex; align-items: center; justify-content: center; gap: 10px; }
+  .pnum { font-family: Fredoka, sans-serif; font-weight: 700; font-size: 28px; min-width: 60px; height: 46px; padding: 0 8px; border-radius: 14px;
+          display: flex; align-items: center; justify-content: center; border: 3px solid var(--ink); background: #6ee7a8; color: #2b2d42; }
+  .pnum.mid { background: #ffd166; } .pnum.low { background: #ff8fa3; }
+  .plbl { font-weight: 700; font-size: 19px; color: var(--h-ink); }
+  .ptip { font-family: Nunito, sans-serif; font-weight: 700; font-size: 15px; background: var(--es-bg); color: var(--es-ink); border-radius: 12px; padding: 6px 12px; text-align: center; }
+  .psub { font-family: Nunito, sans-serif; font-weight: 800; font-size: 12px; color: var(--muted); text-align: center; }
+  .heard b.warn { color: #c98a00; text-decoration: underline dotted; cursor: pointer; }
+  .btnrow { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+  .link { background: none; border: none; font-family: Nunito, sans-serif; font-weight: 800; font-size: 13px; color: var(--muted); cursor: pointer; text-decoration: underline; padding: 4px; }
+
+  #toast { position: fixed; top: calc(max(12px, calc(env(safe-area-inset-top, 0px) + 20px)) + 124px); left: 50%; transform: translate(-50%, -8px); z-index: 8;
+           width: max-content; max-width: calc(100% - 32px); font-size: 17px; font-weight: 700; padding: 5px 14px; border-radius: 14px; text-align: center;
+           border: 3px solid var(--ink); box-shadow: 0 3px 0 var(--ink); opacity: 0; transition: opacity .2s, transform .2s; pointer-events: none; background: #fff; }
+  #toast.show { opacity: 1; transform: translate(-50%, 0); }
+  #toast.good { background: #6ee7a8; } #toast.bad { background: #ff8fa3; }
+
+  /* ── Paneles (instrucciones / entre niveles / final) ── */
+  .overlay { position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; padding: 16px;
+             background: rgba(43,45,66,.5); backdrop-filter: blur(3px); }
+  .overlay.hidden { display: none; }
+  .panel { width: 100%; max-width: 390px; max-height: calc(100dvh - 32px); overflow-y: auto; background: #fff; border: 4px solid var(--ink);
+           border-radius: 28px; box-shadow: 0 8px 0 var(--ink); padding: 22px 20px 20px; text-align: center; color: #2b2d42; }
+  .panel .big { font-size: 54px; line-height: 1; }
+  .panel h1 { font-size: 26px; margin: 8px 0 12px; line-height: 1.1; }
+  .lpStars { font-weight: 700; font-size: 13px; line-height: 1.45; margin: -2px 0 14px; opacity: .85; }
+  .lpStars:empty { display: none; }
+  .lpStars .stars { display: block; font-size: 30px; letter-spacing: 4px; margin-bottom: 4px; }
+  .lpStars .stars i { font-style: normal; filter: grayscale(1); opacity: .3; }
+  .rows { display: flex; flex-direction: column; gap: 8px; text-align: left; margin-bottom: 18px; }
+  .rows div { background: #f1f4ff; border-radius: 14px; padding: 10px 12px; font-weight: 500; font-size: 16px; display: flex; gap: 10px; align-items: center; }
+  .rows span { font-size: 24px; }
+  .lead { background: #e6fbef; border: 2px solid #2ec27e; border-radius: 14px; padding: 10px 12px; font-size: 16px; font-weight: 500; margin-bottom: 12px; }
+  .btn { width: 100%; border: 4px solid var(--ink); border-radius: 18px; background: #ff4d6d; color: #fff;
+         font-family: inherit; font-weight: 700; font-size: 20px; padding: 14px; box-shadow: 0 6px 0 var(--ink); cursor: pointer; }
+  .btn:active { transform: translateY(4px); box-shadow: 0 2px 0 var(--ink); }
+  .btn:disabled { opacity: .55; cursor: default; }
+  .btn.ghost { background: #fff; color: #2b2d42; font-size: 17px; padding: 11px; margin-top: 12px; box-shadow: 0 4px 0 var(--ink); }
+  /* Bienvenida corta y el botón siempre a la vista (los alumnos no scrollean para buscarlo) */
+  #welcome .rows { margin-bottom: 14px; }
+  #welcome .rows div { padding: 8px 12px; font-size: 16px; }
+  #welcome #startBtn { position: sticky; bottom: 0; }
+  .studentExit { font-size: 13px; font-weight: 700; opacity: .6; margin-top: 12px; }
+  .lvls { display: flex; gap: 4px; justify-content: center; flex-wrap: wrap; margin-bottom: 12px; }
+  .lvls span { font-size: 20px; width: 34px; height: 34px; display: flex; align-items: center; justify-content: center; border-radius: 10px; background: #f1f4ff; }
+</style>
+<script>
+  // Abierto desde el libro (?from=book): todas las salidas regresan al libro (demo/maqueta incluidos).
+  // Va en un <script> plano porque periplo-gamebar.js lo lee antes de que corra el módulo del juego.
+  (function () {
+    var q = new URLSearchParams(location.search);
+    if (q.get('from') !== 'book') return;
+    var back = new URLSearchParams();
+    ['demo', 'mock'].forEach(function (k) { if (q.get(k) === '1') back.set(k, '1'); });
+    window.PERIPLO_HOME_URL = 'student_book.html' + (back.toString() ? '?' + back.toString() : '');
+  })();
+</script>
+<!-- Pinta el <html> antes del primer cuadro: sin esto la safe area sale en blanco en iOS -->
+<script id="paint-chrome-boot">(function(){try{
+  var d = localStorage.getItem('periplo-portal-theme') === 'dark';
+  document.documentElement.setAttribute('data-theme', d ? 'dark' : 'light');
+  document.documentElement.style.background = d ? '#120F26' : '#F6DEB4';
+}catch(e){}})();</script>
+</head>
+<body>
+
+<header>
+  <div id="pbadgeSlot"></div>
+  <div class="h-title">
+    <p>Chat</p>
+    <p id="subtitle">🧩 Arma</p>
+  </div>
+  <div class="h-score" aria-label="Respuestas">💬 <span id="scoreN">0</span><small id="scoreT">/0</small></div>
+  <button class="roundbtn g-tile" id="pauseBtn" aria-label="Pausa">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5v14M16 5v14"/></svg>
+  </button>
+</header>
+
+<div id="contact">
+  <div id="avatar">👷🏽‍♂️</div>
+  <div><p id="cName">Yostin</p><p id="cStatus">en línea</p></div>
+</div>
+<div id="chat"></div>
+<div id="dock" class="hidden"></div>
+<div id="toast"></div>
+
+<div class="overlay" id="welcome">
+  <div class="panel">
+    <div class="big" id="wIcon">💬</div>
+    <h1 id="wTitle">Instrucciones de la dinámica</h1>
+    <div class="rows" id="wRows"></div>
+    <button class="btn" id="startBtn" disabled>Cargando…</button>
+  </div>
+</div>
+
+<div class="overlay hidden" id="lvlPanel">
+  <div class="panel">
+    <div class="big" id="lpIcon">🏆</div>
+    <h1 id="lpTitle"></h1>
+    <p class="lead" id="lpLead"></p>
+    <p class="lpStars" id="lpStars"></p>
+    <div class="rows" id="lpRows"></div>
+    <button class="btn" id="lpBtn">¡Va!</button>
+    <button class="btn ghost" id="lpExit">Volver más tarde</button>
+    <p class="studentExit" id="lpStudent" hidden>Para salir, solo cierra esta pestaña de tu navegador.</p>
+  </div>
+</div>
+
+<script src="periplo-config.js"></script>
+<script>window.PERIPLO_USES_MIC = true;</script>
+<script src="periplo-audio.js"></script>
+<script src="periplo-combustible-store.js"></script>
+<script src="periplo-book-progress.js"></script>
+<script type="module">
+/* ══════════════════════════════════════════════════════════════════
+   CHAT — una sola plática que AVANZA; lo que cambia es cómo contestas.
+   Nada se repite: cada mensaje del contacto pide su respuesta con su forma.
+   (18-nov-2026: antes eran 3 niveles con la misma plática; Israel lo vio
+   repetitivo.)
+   Formas de contestar (campo `mode` de cada mensaje):
+   · build  — Arma: ves en español lo que quieres decir y tocas las palabras.
+   · listen — Oye y ordena: no ves el español; oyes tu respuesta y la ordenas.
+   · say    — Dilo tú: ves el español y lo dices en voz alta. Graba el cel,
+     transcribe ElevenLabs (función `transcribe` de Firebase: la key nunca
+     llega al navegador). Si la función no está, usa el reconocimiento del
+     navegador; si tampoco hay, la oyes, la repites y tú dices "ya lo dije".
+   Sin `mode`, la plática sube sola: primer tercio build, luego listen, al
+   final say.
+   Cada casilla de Chat trae SU conversación y SU escenario (no se recicla).
+   Banco = doc CHAT (?id=): { scene, contact:{name,emoji,status},
+     content: { flow: [{ bot (inglés), botEs, es, en: [canónica, ...alternativas], mode?, trap? }], outro, outroEs } }
+   Reto = terminar la plática. Si una casilla tiene mensajes "say" y el
+   alumno se brincó alguno con "Ahorita no puedo hablar", no cuenta.
+   Voz: la función `transcribe` califica con Azure Pronunciation Assessment
+   (🟢🟡🔴 por palabra, cortes PRON_OK/PRON_BAD) y si falla cae a ElevenLabs.
+   Depuración: ?auto=1 contesta solo · ?stt=browser|self fuerza el modo del
+   micrófono · window.__chat() da el estado.
+   ══════════════════════════════════════════════════════════════════ */
+const params = new URLSearchParams(location.search);
+const STUDENT = params.get('student') === 'true';
+const QUIZ_ID = params.get('id');
+const QUIZ_UID = params.get('uid') || 'teacher_builder_001';
+const AUTO = params.get('auto') === '1';
+// Instrucciones: A1 (o sin nivel) en español; A2+ en inglés. El banco manda (bank.mod); sin banco, ?mod= del link.
+let EN = !!params.get('mod') && params.get('mod') !== 'A1';
+const FB = 'https://www.gstatic.com/firebasejs/10.7.1/';
+
+// Respaldo sin ?id= (A1 · semana 1 · #5): la misma plática que guarda scripts/_a1-s1-chat.mjs
+const FALLBACK = {
+  title: 'Carne asada en Laredo', scene: 'phone',
+  contact: { name: 'Yostin', emoji: '👷🏽‍♂️', status: 'en Laredo' },
+  flow: [
+    { mode: 'build',  bot: "Hey! 🤙🏽 I'm in Laredo for work. On Saturday we're having a carne asada at my friend's house. Can you come?",
+      botEs: '¡Qué onda! 🤙🏽 Ando en Laredo con la obra. El sábado hacemos carne asada en la casa de un compa. ¿Te lanzas?',
+      es: 'Sí, puedo ir el sábado', en: ['Yes, I can go on Saturday'] },
+    { mode: 'build',  bot: "Nice! But the house is far from the bridge and I don't have a car 😅",
+      botEs: '¡Eso! Nomás que la casa está lejos del puente y yo ando sin carro 😅',
+      es: 'Puedo manejar mi camioneta', en: ['I can drive my truck'] },
+    { mode: 'build',  bot: "You're saving me, bro. I'm bringing the meat. What can you bring?",
+      botEs: 'Neta, me salvas. Yo llevo la carne. ¿Tú qué traes?',
+      es: 'Puedo traer botanas', en: ['I can bring snacks'] },
+    { mode: 'listen', bot: "Cool. Heads up: Mike, the owner of the house, doesn't speak Spanish.",
+      botEs: 'Va. Ojo: Mike, el dueño de la casa, no habla nada de español.',
+      es: 'Puedo hablar inglés', en: ['I can speak English'] },
+    { mode: 'listen', bot: 'Haha, careful, he talks really fast. And bring your swimsuit: Mike has a pool 🏊🏽',
+      botEs: 'Jaja, ponte abusado que habla bien rápido. Y lleva traje de baño: Mike tiene alberca 🏊🏽',
+      es: 'Puedo nadar en la alberca', en: ['I can swim in the pool'] },
+    { mode: 'listen', bot: "Nice. What about dinner? I'm a terrible cook 🙈",
+      botEs: 'Chido. ¿Y la cena? Yo cocino bien feo 🙈',
+      es: 'Puedo ayudarte con la cena', en: ['I can help you with dinner'] },
+    { mode: 'say',    bot: 'Mike has a guitar 🎸 but nobody can play it.',
+      botEs: 'Mike tiene una guitarra 🎸 pero nadie la sabe tocar.',
+      es: 'Puedo tocar la guitarra', en: ['I can play the guitar'] },
+    { mode: 'say',    bot: "No way, you're full of surprises! Hey, what if we go on Friday night?",
+      botEs: '¡No manches, eres una caja de sorpresas! Oye, ¿y si nos vamos desde el viernes en la noche?',
+      es: 'No puedo ir el viernes', en: ["I can't go on Friday", 'I cannot go on Friday'] },
+    { mode: 'say',    bot: 'OK, Saturday then. Thanks for the truck, bro. Can I help you with something?',
+      botEs: 'Va, el sábado entonces. Neta me salvas con la camioneta. ¿Te ayudo con algo?',
+      es: '¿Me ayudas con mi camioneta?', en: ['Can you help me with my truck?'] }
+  ],
+  outro: "Deal! On Saturday we check your truck, and then carne asada 🔥 See you, bro.",
+  outroEs: '¡Jalo! El sábado le echamos un ojo a tu camioneta y luego a la carne asada 🔥 Nos vemos, carnal.'
+};
+let BANK = FALLBACK;
+
+const MODES = {
+  build:  { name: 'Arma', icon: '🧩', label: 'Arma tu respuesta', short: 'Arma tu respuesta con las palabras', shortEn: 'Tap the words to build your reply', row: 'Ves en español lo que quieres decir y tocas las palabras en orden.' },
+  listen: { name: 'Oye y tradúcela', icon: '🎧', label: 'Escucha y ármala en español', short: 'Oye tu respuesta en inglés y ármala en español', shortEn: 'Listen to your reply and build it in Spanish', row: 'Oyes tu respuesta en inglés y la armas en español: así ves que la entendiste.' },
+  say:    { name: 'Dilo tú', icon: '🎤', label: 'Dilo en voz alta', short: 'Dila en voz alta (busca dónde hablar)', shortEn: 'Say it out loud (find a place to talk)', row: 'Ves en español lo que quieres decir y lo dices en voz alta.' }
+};
+// Sin `mode` en el banco, la plática sube sola: primer tercio armar, segundo oír, último decir.
+const modeOf = (item, i, n) => MODES[item.mode] ? item.mode : (i < Math.ceil(n / 3) ? 'build' : i < Math.ceil(2 * n / 3) ? 'listen' : 'say');
+
+const store = { get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } },
+                set(k, v) { try { localStorage.setItem(k, String(v)); } catch (e) {} },
+                del(k) { try { localStorage.removeItem(k); } catch (e) {} } };
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const wait = ms => new Promise(r => setTimeout(r, AUTO ? Math.min(ms, 120) : ms));
+const AUD = window.PERIPLO_AUDIO;
+// "Te llegó un mensaje": dos notitas cortas hechas con Web Audio (sin archivo). Respeta el sonido de la Pausa.
+let actx = null;
+const unlockAudio = () => { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume(); } catch (e) {} };
+// Tecla: clic corto al acertar ficha; golpe sordo al fallar
+// El navegador duerme el audio tras un rato o cuando suena una voz: cualquier toque lo despierta.
+addEventListener('pointerdown', unlockAudio, { passive: true });
+const sfxReady = () => { if (!actx || (window.PERIPLO_SOUND && window.PERIPLO_SOUND.isMuted())) return false; if (actx.state !== 'running') try { actx.resume(); } catch (e) {} return true; };
+function keyTap(ok) {
+  if (!sfxReady()) return;
+  // Tecla mecánica: "clic" de la tecla (ruido corto, filtrado) + "thock" del golpe abajo (tono grave que cae).
+  // Fallar = solo el golpe, más grave y sordo.
+  const t0 = actx.currentTime;
+  if (ok) {
+    const n = Math.ceil(actx.sampleRate * 0.012), buf = actx.createBuffer(1, n, actx.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 4);
+    const src = actx.createBufferSource(), f = actx.createBiquadFilter(), g = actx.createGain();
+    src.buffer = buf; f.type = 'bandpass'; f.frequency.value = 2200; f.Q.value = 0.8; g.gain.value = 0.35;
+    src.connect(f).connect(g).connect(actx.destination); src.start(t0);
+  }
+  const o = actx.createOscillator(), og = actx.createGain(), lp = actx.createBiquadFilter();
+  o.type = 'triangle';
+  o.frequency.setValueAtTime(ok ? 190 : 120, t0);
+  o.frequency.exponentialRampToValueAtTime(ok ? 85 : 55, t0 + 0.06);
+  lp.type = 'lowpass'; lp.frequency.value = ok ? 900 : 500;
+  og.gain.setValueAtTime(0.0001, t0);
+  og.gain.exponentialRampToValueAtTime(ok ? 0.6 : 0.7, t0 + 0.004);
+  og.gain.exponentialRampToValueAtTime(0.0001, t0 + (ok ? 0.08 : 0.14));
+  o.connect(lp).connect(og).connect(actx.destination); o.start(t0); o.stop(t0 + 0.16);
+}
+function msgPing() {
+  if (!sfxReady()) return;
+  const t0 = actx.currentTime;
+  [[1318.5, 0], [1760, 0.09]].forEach(([f, dt]) => {          // mi6 → la6, como campanita
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = 'sine'; o.frequency.value = f;
+    g.gain.setValueAtTime(0.0001, t0 + dt);
+    g.gain.exponentialRampToValueAtTime(0.22, t0 + dt + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dt + 0.28);
+    o.connect(g).connect(actx.destination); o.start(t0 + dt); o.stop(t0 + dt + 0.3);
+  });
+}
+const say = (t, onEnd) => { try { AUD ? AUD.speak(t, 'en-US') : null; } catch (e) {} if (onEnd) setTimeout(onEnd, 900); };
+
+/* ================= Encabezado y tema ================= */
+(function badge() {
+  const el = document.createElement(STUDENT ? 'div' : 'button');
+  el.className = 'pbadge' + (STUDENT ? '' : ' g-tile'); el.textContent = 'P';
+  if (!STUDENT) { el.setAttribute('aria-label', 'Volver al portal'); el.onclick = () => { location.href = window.PERIPLO_HOME_URL || 'hub.html'; }; }
+  $('pbadgeSlot').replaceWith(el);
+})();
+function applyTheme(k) {
+  const dark = k === 'dark';
+  document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+  document.documentElement.style.background = dark ? '#120F26' : '#F6DEB4';
+}
+applyTheme(store.get('periplo-portal-theme', 'light'));
+addEventListener('periplo:theme', e => applyTheme(e.detail));
+$('pauseBtn').onclick = () => window.PeriploGamebar && window.PeriploGamebar.open();
+let toastT;
+function toast(msg, kind = '') { const t = $('toast'); t.textContent = msg; t.className = 'show ' + kind; clearTimeout(toastT); toastT = setTimeout(() => t.className = kind, 1800); }
+
+/* ================= Firebase (perezoso) ================= */
+let fbApp = null;
+async function app() {
+  if (fbApp) return fbApp;
+  const appMod = await import(FB + 'firebase-app.js');
+  fbApp = appMod.getApps().length ? appMod.getApp() : appMod.initializeApp(window.PERIPLO_FIREBASE_CONFIG);
+  return fbApp;
+}
+async function loadBank() {
+  if (!QUIZ_ID) return;
+  try {
+    const fs = await import(FB + 'firebase-firestore.js');
+    const snap = await fs.getDoc(fs.doc(fs.getFirestore(await app()), `artifacts/periplo-app-v1/users/${QUIZ_UID}/quizzes`, QUIZ_ID));
+    if (!snap.exists()) return;
+    const d = snap.data(), c = d.content || {};
+    const bm = d.bank && d.bank.mod; EN = !!bm && bm !== 'A1';
+    const flow = (c.flow || []).filter(f => f && f.bot && (f.en || [])[0]);
+    if (!flow.length) return;
+    BANK = { title: d.title, scene: d.scene || 'phone', contact: d.contact || FALLBACK.contact, flow, outro: c.outro || '', outroEs: c.outroEs || '' };
+  } catch (e) { console.warn('chat: no pude leer el banco, uso el respaldo', e); }
+}
+
+/* ================= Libro ================= */
+const BP = window.PERIPLO_BOOK_PROGRESS;
+const FROM_BOOK = !!(BP && BP.ACTIVE);
+
+/* ================= Estado ================= */
+let mode = 'build', step = 0, clean = 0, running = false;
+let quiet = false, skippedSay = 0, pronScores = [], voiceNote = null;   // quiet = "ahorita no puedo hablar": los "say" que faltan se arman
+const chat = $('chat'), dock = $('dock');
+const setHeader = () => {
+  $('subtitle').textContent = `${MODES[mode].icon} ${MODES[mode].name}`;
+  $('scoreN').textContent = step; $('scoreT').textContent = '/' + BANK.flow.length;
+};
+// Aviso en medio de la plática cuando cambia la forma de contestar (los alumnos no leen subtítulos)
+function addSys(text) { const m = document.createElement('div'); m.className = 'msg sys'; m.textContent = text; chat.appendChild(m); scrollDown(); }
+// Cuando el dock crece (oír, micrófono), el chat se encoge: mantenerlo pegado al último mensaje
+new ResizeObserver(() => { chat.scrollTop = chat.scrollHeight; }).observe(chat);
+const scrollDown = () => requestAnimationFrame(() => { chat.scrollTop = chat.scrollHeight; });
+const noEmoji = t => String(t || '').replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}\u{1F3FB}-\u{1F3FF}]/gu, '').replace(/\s+/g, ' ').trim();
+// El contacto escribe en inglés; "Traducir" alterna con el español (no hace falta entenderle todo: tu parte trae su traducción abajo).
+function addBot(text, es) {
+  const m = document.createElement('div'); m.className = 'msg bot';
+  const t = document.createElement('span'); t.textContent = text; t.onclick = () => say(noEmoji(text)); m.appendChild(t);
+  if (es) {
+    const b = document.createElement('button'); b.className = 'tr'; b.textContent = '🌐 Traducir'; let on = false;
+    b.onclick = () => { on = !on; t.textContent = on ? es : text; b.textContent = on ? '🌐 Ver en inglés' : '🌐 Traducir'; };
+    m.appendChild(b);
+  }
+  chat.appendChild(m); scrollDown();
+}
+// vn (solo respuestas de voz): { url de su grabación, score, label }. Así queda en la plática que sí la dijo
+// bien y con cuánto: no parece que avanzó sola por un bug.
+function addMe(item, perfect, vn) {
+  const m = document.createElement('div'); m.className = 'msg me';
+  const note = vn && vn.url ? '<button class="vnote">▶ <span class="wave"></span> Tu voz</button>' : '';
+  const pill = vn && vn.score != null ? '<span class="vscore ' + (vn.score >= 90 ? '' : vn.score >= 80 ? 'mid' : 'low') + '">' + vn.score + ' · ' + esc(vn.label) + '</span>' : '';
+  const enTxt = vn && vn.text ? vn.text : item.en[0];   // hueco libre: la burbuja enseña lo que dijo
+  m.innerHTML = note + `<span class="en">${esc(enTxt)}</span>${perfect ? '<span class="ok">✓✓</span>' : ''}<span class="es">${esc(item.es)}</span>` + pill;
+  if (note) m.querySelector('.vnote').onclick = e => { e.stopPropagation(); try { new Audio(vn.url).play(); } catch (err) {} };
+  m.onclick = () => say(vn && vn.text ? vn.text : sampleOf(item));
+  chat.appendChild(m); scrollDown();
+}
+async function botSays(text, es) {
+  const t = document.createElement('div'); t.className = 'msg typing'; t.innerHTML = '<i></i><i></i><i></i>';
+  chat.appendChild(t); scrollDown();
+  await wait(Math.min(1800, 500 + text.length * 14));
+  t.remove(); addBot(text, es); msgPing();
+}
+
+/* ================= Fichas (niveles 1 y 2) ================= */
+const words = s => s.split(/\s+/).filter(Boolean);
+const normW = w => w.toLowerCase().replace(/[^\p{L}\p{N}']/gu, '');   // con acentos: cocinar ≠ cocinaré. Ojo con las diagonales: sin ellas toda palabra sin p quedaba vacía y cualquier ficha contaba como buena (Israel, 25-nov-2026: Saturday subía I)
+// Distractores: palabras de las OTRAS respuestas de la misma plática (vocabulario cerrado por construcción)
+// lang 'es': oír y ordenar, que se arma en español (Israel, 22-nov-2026).
+const lineOf = (f, lang) => lang === 'es' ? f.es : f.en[0];
+// Hueco libre: `…` en `en` (ver grade). `sample` = ejemplo completo para "Escúchala" (si no hay, la parte fija).
+const HOLE_TOK = 'zzhole';
+const hasHole = f => f.en.some(e => e.includes('…'));
+const sampleOf = f => f.sample || f.en[0].replace(/\s*…\s*/g, ' ').trim();
+// Trampa (`trap: { en: [...], es: [...] }`): fichas que SIEMPRE salen, la forma que se confunde con la
+// buena (can't ↔ won't, puedo ↔ -ré). Es lo que vuelve la plática un "distinguir" (paso 5). El resto se
+// completa al azar hasta n.
+function distractors(item, n = 2, lang = 'en') {
+  const mine = new Set(words(lineOf(item, lang)).map(normW));
+  const traps = ((item.trap && item.trap[lang]) || []).filter(w => !mine.has(normW(w)));
+  const taken = new Set([...mine, ...traps.map(normW)]);
+  const pool = [...new Set(BANK.flow.flatMap(f => words(lineOf(f, lang))).filter(w => normW(w) && !taken.has(normW(w))))];
+  return [...traps, ...shuffle(pool).slice(0, Math.max(0, n - traps.length))];
+}
+function chipsAnswer(item, showEs) {
+  return new Promise(resolve => {
+    // Armar: ves el español y armas el inglés. Oír: oyes el inglés y lo armas en español.
+    const lang = showEs ? 'en' : 'es';
+    const target = words(lineOf(item, lang));
+    const chips = shuffle([...target.map((w, i) => ({ w, i })), ...distractors(item, 2, lang).map(w => ({ w, i: -1 }))]);
+    let pos = 0, misses = 0, streak = 0, replayed = false;   // volver a oírla = ya no es a la primera (estrellas)
+    dock.className = '';
+    dock.innerHTML = `
+      <div class="dlabel"><span>${showEs ? MODES.build.label : MODES.listen.label}</span></div>
+      ${showEs ? `<div class="es-line">💬 ${esc(item.es)}</div>` : `<div class="listen"><button class="bigbtn alt" id="replay">🔊 Oír otra vez</button></div>`}
+      <div class="built" id="built"></div>
+      <div class="chips" id="chips"></div>`;
+    const built = $('built'), box = $('chips');
+    // Fantasmas de la frase completa: si la respuesta ocupa dos renglones, el hueco ya está desde el inicio y
+    // las fichas no se bajan a media jugada (Israel, 25-nov-2026: tocaba "but" y subía otra).
+    const slots = target.map(w => { const s = document.createElement('span'); s.textContent = w; built.appendChild(s); return s; });
+    if (!showEs) { $('replay').onclick = () => { replayed = true; say(item.en[0]); }; say(item.en[0]); }
+    const els = chips.map(c => {
+      const b = document.createElement('button'); b.className = 'chip'; b.textContent = c.w;
+      b.onclick = () => tap(c, b); box.appendChild(b); return b;
+    });
+    // La que sigue: cualquier ficha con la misma palabra sirve (si "can" sale dos veces, da igual cuál)
+    const nextEl = () => els.find((b, k) => !b.classList.contains('used') && normW(chips[k].w) === normW(target[pos]));
+    function tap(c, b) {
+      if (b.classList.contains('used')) return;
+      if (normW(c.w) === normW(target[pos])) {
+        keyTap(true); b.classList.add('used'); els.forEach(x => x.classList.remove('glow'));
+        slots[pos].classList.add('on');
+        pos++; streak = 0;
+        if (pos === target.length) { setTimeout(() => resolve(misses === 0 && !replayed), 250); }
+      } else {
+        keyTap(false); misses++; streak++;
+        b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake');
+        setTimeout(() => b.classList.remove('shake'), 400);
+        if (streak >= 2) { const n = nextEl(); if (n) n.classList.add('glow'); }
+      }
+    }
+    if (AUTO) { const go = () => { if (pos >= target.length) return; const n = nextEl(); n && n.click(); setTimeout(go, 60); }; setTimeout(go, 150); }
+  });
+}
+
+/* ================= Voz (nivel 3) ================= */
+const normS = s => String(s || '').toLowerCase().replace(/[’`]/g, "'").replace(/[^a-z0-9' ]/g, ' ').split(/\s+/).filter(Boolean);
+// Cuántas palabras de la esperada aparecen en orden en lo que dijo (LCS por palabra) y cuáles.
+// Pasa si no falta ninguna (en frases de 6+ palabras se perdona 1) y no metió más de 1 de sobra.
+// Antes bastaba con el 80%: "My father can drive a truck" pasaba por "I can drive a truck".
+// Ojo: la pronunciación no se califica directo; cuenta lo que el transcriptor entendió.
+// Hueco libre (`…` en la respuesta, Israel 24-nov-2026, Chat "Sobre ti"): "My name is …" califica la parte
+// fija y lo que diga en el hueco (1 a 6 palabras) cuenta como bueno. Solo en las de voz.
+// Slang (Israel, 25-nov-2026): wanna · gotta · gonna cuentan como want to · have/has to · going to.
+// El transcriptor los escribe así muy seguido. Se califica cada lectura y gana la mejor.
+// Misma lista que SLANG en periplo-grammar.js (Darts y Fortress).
+const SLANG = [[/\b(i|you|we|they)'?ve gotta\b/i, ['$1 have to']], [/\b(he|she|it)'?s gotta\b/i, ['$1 has to']],
+               [/\bgotta\b/i, ['have to', 'has to', 'got to']], [/\bwanna\b/i, ['want to', 'want a']], [/\bgonna\b/i, ['going to']]];
+const slangForms = s => {
+  let forms = [String(s || '')];
+  SLANG.forEach(([re, reps]) => { const g = new RegExp(re.source, 'gi'); forms = forms.flatMap(f => re.test(f) ? reps.map(r => f.replace(g, r)) : [f]); });
+  return [...new Set(forms)];
+};
+function grade(said, accepted) {
+  let best = null;
+  for (const s of slangForms(said)) {
+    const g = grade1(s, accepted);
+    if (!best || (g.pass && !best.pass) || (g.pass === best.pass && g.r > best.r)) best = g;
+  }
+  return best;
+}
+function grade1(said, accepted) {
+  const w = normS(said); const tok = e => normS(String(e).replace(/…/g, ' ' + HOLE_TOK + ' '));
+  let best = { r: 0, exp: tok(accepted[0]), hits: new Set() };
+  for (const e of accepted) {
+    const ew = tok(e), n = ew.length, m = w.length;
+    const holes = ew.filter(x => x === HOLE_TOK).length, fixed = n - holes;
+    const L = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0));
+    for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) L[i][j] = ew[i] !== HOLE_TOK && ew[i] === w[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+    const hits = new Set(); let i = 0, j = 0;
+    while (i < n && j < m) { if (ew[i] !== HOLE_TOK && ew[i] === w[j]) { hits.add(i); i++; j++; } else if (L[i + 1][j] >= L[i][j + 1]) i++; else j++; }
+    const got = hits.size, extra = m - got;
+    const r = fixed ? got / fixed : 0;
+    const pass = (fixed - got) <= (fixed >= 6 ? 1 : 0) && (holes ? extra >= holes && extra <= holes * 6 + 1 : extra <= 1);
+    if (holes && extra >= holes) ew.forEach((x, k) => { if (x === HOLE_TOK) hits.add(k); });
+    if ((pass && !best.pass) || (pass === !!best.pass && r > best.r)) best = { r, exp: ew, hits, pass };
+  }
+  best.exp = best.exp.map(x => x === HOLE_TOK ? '…' : x);
+  best.pass = !!best.pass;
+  return best;
+}
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let sttMode = params.get('stt') || 'eleven';        // eleven → browser → self (se degrada solo si falla)
+const canRecord = () => !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
+if (sttMode === 'eleven' && !canRecord()) sttMode = SR ? 'browser' : 'self';
+let authReady = null;
+// Esperar a que Firebase recupere la sesión: sin authStateReady, currentUser sale null al abrir la página y la sesión
+// anónima pisaba la del alumno (el libro ya no lo encontraba, lo mandaba al login y no guardaba el reto; Israel, 25-nov-2026).
+function ensureAuth() {
+  if (!authReady) authReady = (async () => { const a = await import(FB + 'firebase-auth.js'); const auth = a.getAuth(await app()); await auth.authStateReady(); if (!auth.currentUser) await a.signInAnonymously(auth); })();
+  return authReady;
+}
+const blobToB64 = b => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1] || ''); r.onerror = rej; r.readAsDataURL(b); });
+// Azure pide WAV PCM 16 kHz mono: se convierte aquí lo que grabó el cel (webm en Android/Chrome, mp4 en iPhone).
+// Si no se puede, va el original y la función cae a ElevenLabs.
+async function toWav16k(blob) {
+  const C = window.AudioContext || window.webkitAudioContext;
+  const ctx = new C();
+  let audio;
+  try { audio = await ctx.decodeAudioData(await blob.arrayBuffer()); } finally { try { ctx.close(); } catch (e) {} }
+  const off = new OfflineAudioContext(1, Math.max(1, Math.ceil(audio.duration * 16000)), 16000);
+  const src = off.createBufferSource(); src.buffer = audio; src.connect(off.destination); src.start();
+  const pcm = (await off.startRendering()).getChannelData(0);
+  const buf = new ArrayBuffer(44 + pcm.length * 2), v = new DataView(buf);
+  const str = (o, t) => { for (let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
+  str(0, 'RIFF'); v.setUint32(4, 36 + pcm.length * 2, true); str(8, 'WAVE'); str(12, 'fmt ');
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 16000, true);
+  v.setUint32(28, 32000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); str(36, 'data'); v.setUint32(40, pcm.length * 2, true);
+  for (let i = 0; i < pcm.length; i++) { const x = Math.max(-1, Math.min(1, pcm[i])); v.setInt16(44 + i * 2, x < 0 ? x * 0x8000 : x * 0x7FFF, true); }
+  return new Blob([buf], { type: 'audio/wav' });
+}
+async function transcribeCall(blob, accepted) {
+  await ensureAuth();
+  let send = blob;
+  try { send = await toWav16k(blob); } catch (e) { console.warn('chat: no pude pasar a WAV, mando el original', e); }
+  const f = await import(FB + 'firebase-functions.js');
+  const call = f.httpsCallable(f.getFunctions(await app(), 'us-central1'), 'transcribe');
+  const r = await call({ audio: await blobToB64(send), mime: send.type || 'audio/webm', expected: accepted });
+  return r.data || {};
+}
+// Cortes de Azure por palabra (0–100). Criterio de Israel: "que un gringo te entienda en 2 segundos".
+// 🟢 >= PRON_OK · 🟡 entre los dos: se entiende pero suena raro (pasa, con 🔊) · 🔴 < PRON_BAD: no se entiende.
+// Calibrar con los logs 'pron-calib' de la función (18-nov-2026).
+const PRON_OK = 75, PRON_BAD = 60;   // verde bajó de 80 a 75 (19-nov, igual que Grábate: una nativa sacó 79)
+// Y por sonido: si el peor sonido de la palabra baja de PH_WARN, la palabra sale 🟡 aunque su promedio sea alto
+// ("fri-dei" por "frai-dei": falla solo /ay/). ?debug=1 enseña los números bajo cada palabra para calibrar.
+const PH_WARN = 60;
+// Sonido de Azure → [cómo suena, palabra de ejemplo]. Lo que ve el alumno al tocar una palabra marcada.
+const SOUNDS = {
+  aa: ['a', 'hot'], ae: ['a abierta', 'cat'], ah: ['a corta', 'cup'], ao: ['o abierta', 'talk'], aw: ['au', 'now'],
+  ax: ['a débil', 'about'], ay: ['ai', 'my'], b: ['b', 'bed'], ch: ['ch', 'chair'], d: ['d', 'day'],
+  dh: ['th suave', 'the'], eh: ['e', 'bed'], er: ['er', 'her'], ey: ['ei', 'day'], f: ['f', 'five'],
+  g: ['g', 'go'], h: ['j suave', 'help'], ih: ['i corta', 'sit'], iy: ['i larga', 'see'], jh: ['dy', 'job'],
+  k: ['k', 'can'], l: ['l', 'like'], m: ['m', 'my'], n: ['n', 'no'], ng: ['ng', 'sing'],
+  ow: ['ou', 'go'], oy: ['oi', 'boy'], p: ['p', 'play'], r: ['r inglesa', 'red'], s: ['s', 'see'],
+  sh: ['sh', 'she'], t: ['t', 'two'], th: ['th fuerte', 'think'], uh: ['u corta', 'book'], uw: ['u larga', 'you'],
+  v: ['v con los dientes', 'very'], w: ['u rápida', 'we'], y: ['y', 'yes'], z: ['s zumbada', 'zoo'], zh: ['sh zumbada', 'usually']
+};
+const DEBUG = params.get('debug') === '1';
+const worstPh = w => (w.ph || []).reduce((m, x) => (x.acc < m.acc ? x : m), { p: '', acc: 100 });
+let recState = null;   // { rec, stream, timer }
+async function startRecording(onDone) {
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  const mime = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/webm'].find(m => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m)) || '';
+  const rec = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
+  const chunks = [];
+  rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+  rec.onstop = () => { stream.getTracks().forEach(t => t.stop()); onDone(new Blob(chunks, { type: rec.mimeType || mime || 'audio/webm' })); };
+  rec.start();
+  recState = { rec, stream, timer: setTimeout(stopRecording, 7000) };
+}
+let srState = null;    // reconocimiento del navegador en curso
+function stopRecording() { if (srState) { try { srState.stop(); } catch (e) {} } if (!recState) return; clearTimeout(recState.timer); const r = recState.rec; recState = null; if (r.state !== 'inactive') r.stop(); }
+function listenBrowser() {
+  return new Promise((res, rej) => {
+    const r = new SR(); r.lang = 'en-US'; r.interimResults = false; r.maxAlternatives = 3;
+    let got = false;
+    const timer = setTimeout(() => { try { r.stop(); } catch (e) {} }, 8000);   // tope: no se queda escuchando para siempre
+    const done = () => { clearTimeout(timer); srState = null; };
+    r.onresult = e => { got = true; done(); res([...e.results[0]].map(a => a.transcript)); };
+    r.onerror = e => { done(); rej(e.error || 'error'); };
+    r.onend = () => { done(); if (!got) rej('no-speech'); };
+    srState = r; r.start();
+  });
+}
+
+function voiceAnswer(item) {
+  return new Promise(resolve => {
+    let fails = 0, curBlob = null;
+    dock.className = '';
+    const render = (state, extra = '') => {
+      const micCls = state === 'rec' ? 'mic rec' : state === 'busy' ? 'mic busy' : 'mic';
+      const hint = { idle: sttMode === 'self' ? 'Escúchala, dila en voz alta y toca ✓' : hasHole(item) ? 'Toca el micrófono y completa el "…" con tu info real' : 'Toca el micrófono y habla', rec: 'Te escucho… toca para terminar', busy: 'Revisando…' }[state] || '';
+      dock.innerHTML = `
+        <div class="dlabel"><span>Dilo en voz alta</span><button class="link" id="skipLater">Ahorita no puedo hablar</button></div>
+        <div class="es-line">💬 ${esc(item.es)}</div>
+        <div class="microw">
+          ${extra}
+          ${sttMode === 'self'
+            ? `<div class="btnrow"><button class="bigbtn alt" id="hear">🔊 Escúchala</button><button class="bigbtn" id="said">✓ Ya lo dije</button></div>`
+            : `<button class="bigbtn ${micCls}" id="mic" ${state === 'busy' ? 'disabled' : ''}>🎤</button>`}
+          <p class="michint">${hint}</p>
+        </div>`;
+      $('skipLater').onclick = () => { stopRecording(); resolve('skip'); };
+      if (sttMode === 'self') { $('hear').onclick = () => say(sampleOf(item)); $('said').onclick = () => resolve(true); return; }
+      $('mic').onclick = state === 'rec' ? stopRecording : start;
+      const h = $('hearIt'); if (h) h.onclick = () => say(sampleOf(item));
+      const nx = $('nextAnyway'); if (nx) nx.onclick = () => resolve(false);
+      dock.querySelectorAll('[data-say]').forEach(b => { b.onclick = () => { say(b.dataset.say); const t = $('pronTip'); if (t && b.dataset.tip) t.innerHTML = b.dataset.tip; }; });
+    };
+    const showResult = (heardText, g) => {
+      if (g.pass) { voiceNote = { url: curBlob ? URL.createObjectURL(curBlob) : null, ...(hasHole(item) && heardText ? { text: heardText } : {}) }; toast(g.r === 1 ? '¡Perfecto! 🎉' : '¡Bien dicho! 👍', 'good'); resolve(fails === 0); return; }
+      fails++;
+      const shown = g.exp.map((w, i) => `<b class="${g.hits.has(i) ? 'hit' : 'miss'}">${esc(w)}</b>`).join(' ');
+      render('idle', `<p class="heard">${heardText ? `Te entendí: «${esc(heardText)}»` : 'No te alcancé a oír 🙉'}</p>
+        <p class="heard">${shown}</p>
+        <div class="btnrow"><button class="bigbtn alt" id="hearIt">🔊 Escúchala</button>${fails >= 3 ? '<button class="bigbtn alt" id="nextAnyway">Seguir ➜</button>' : ''}</div>`);
+    };
+    // Azure: cada palabra de la frase trae su calificación; las que faltan vienen como Omission.
+    // Al alumno: una calificación grande (0–100) con frase, las palabras en colores y, al tocar una
+    // amarilla o roja, qué sonido mejorar con una palabra de ejemplo (SOUNDS).
+    const showAzure = d => {
+      const ws = d.words || [];
+      if (!d.text || !ws.length) { showResult('', grade('', item.en)); return; }
+      const ref = ws.filter(w => w.err !== 'Insertion');
+      const extra = ws.length - ref.length;
+      const band = w => w.err === 'Omission' || w.acc < PRON_BAD ? 'miss' : (w.acc < PRON_OK || worstPh(w).acc < PH_WARN) ? 'warn' : 'hit';
+      const reds = ref.filter(w => band(w) === 'miss').length, warns = ref.filter(w => band(w) === 'warn').length;
+      const pass = reds <= (ref.length >= 6 ? 1 : 0) && extra <= 1;
+      const sc = d.score || {}, total = Math.round(sc.pron ?? sc.acc ?? 0);
+      const tipOf = w => {
+        if (w.err === 'Omission') return '<b>' + esc(w.w) + '</b>: esta no se oyó. Escúchala y dila completa.';
+        const k = worstPh(w), snd = SOUNDS[k.p];
+        const como = snd && snd[1] !== String(w.w).toLowerCase() ? ', como en <i>' + snd[1] + '</i>' : '';
+        return '<b>' + esc(w.w) + '</b>: ' + (snd && k.acc < 85 ? 'ojo con el sonido <b>«' + snd[0] + '»</b>' + como + '.' : 'casi. Escúchala otra vez.');
+      };
+      const nums = w => { const k = worstPh(w); return DEBUG ? '<small style="display:block;font-size:11px;opacity:.75">' + w.acc + (k.p ? ' · ' + esc(k.p) + ' ' + k.acc : '') + '</small>' : ''; };
+      const shown = ref.map(w => { const b = band(w); return '<b class="' + b + '" style="' + (DEBUG ? 'display:inline-block;text-align:center' : '') + '"'
+        + (b !== 'hit' ? ' data-say="' + esc(w.w) + '" data-tip="' + esc(tipOf(w)) + '"' : '') + '>' + esc(w.w) + nums(w) + '</b>'; }).join(' ');
+      const firstTip = ref.find(w => band(w) === 'miss') || ref.find(w => band(w) === 'warn');
+      const label = !pass ? 'Todavía no se entiende' : total >= 90 ? '¡Excelente!' : total >= 80 ? '¡Muy bien!' : 'Pasaste raspando 😅';
+      const card = '<div class="pscore"><span class="pnum ' + (!pass || total < 70 ? 'low' : total < 85 ? 'mid' : '') + '">' + total + '</span><span class="plbl">' + label + '</span></div>'
+        + (!pass ? '<p class="heard">Te entendí: «' + esc(d.text) + '»</p>' : '')
+        + '<p class="heard">' + shown + '</p>'
+        + (firstTip ? '<p class="ptip" id="pronTip">' + tipOf(firstTip) + '</p>' : '')
+        + (sc.acc != null ? '<p class="psub">Pronunciación ' + Math.round(sc.acc) + ' · Fluidez ' + Math.round(sc.flu ?? 0) + (sc.pros != null ? ' · Entonación ' + Math.round(sc.pros) : '') + '</p>' : '');
+      if (pass) { pronScores.push(total); voiceNote = { url: curBlob ? URL.createObjectURL(curBlob) : null, score: total, label }; }
+      if (pass && !warns && !reds && total >= 90 && !DEBUG) { toast('¡Excelente! ' + total, 'good'); resolve(fails === 0); return; }
+      if (pass) {
+        render('idle', card + '<div class="btnrow"><button class="bigbtn alt" id="hearIt">🔊 Escúchala</button><button class="bigbtn" id="nextAnyway">Seguir ➜</button></div>');
+        return;
+      }
+      fails++;
+      render('idle', card + '<div class="btnrow"><button class="bigbtn alt" id="hearIt">🔊 Escúchala</button>' + (fails >= 3 || DEBUG ? '<button class="bigbtn alt" id="nextAnyway">Seguir ➜</button>' : '') + '</div>');
+    };
+    const degrade = why => {
+      console.warn('chat: micrófono', sttMode, why);
+      sttMode = (sttMode === 'eleven' && SR) ? 'browser' : 'self';
+      toast(sttMode === 'browser' ? 'Toca el micrófono otra vez' : 'Escúchala y dila en voz alta', 'bad');
+      render('idle');
+    };
+    async function start() {
+      if (AUTO) { const s = hasHole(item) ? (item.sample || sampleOf(item) + ' Ana') : item.en[0]; showResult(s, grade(s, item.en)); return; }
+      if (sttMode === 'browser') {
+        render('rec');
+        try { const alts = await listenBrowser(); const best = alts.map(a => ({ a, g: grade(a, item.en) })).sort((x, y) => y.g.r - x.g.r)[0]; showResult(best.a, best.g); }
+        catch (e) { if (e === 'no-speech' || e === 'aborted') showResult('', grade('', item.en)); else degrade(e); }
+        return;
+      }
+      try {
+        await startRecording(async blob => {
+          curBlob = blob;
+          render('busy');
+          // Hueco libre: sin frase esperada, la función solo transcribe (Azure necesita el texto exacto)
+          try { const d = await transcribeCall(blob, hasHole(item) ? [] : item.en); d.engine === 'azure' ? showAzure(d) : showResult(d.text || '', grade(d.text || '', item.en)); }
+          catch (e) { degrade(e && (e.code || e.message)); }
+        });
+        render('rec');
+      } catch (e) { toast('Dale permiso al micrófono 🎤', 'bad'); degrade(e && e.name); }
+    }
+    render('idle');
+    if (sttMode === 'eleven') ensureAuth().catch(() => {});
+    if (AUTO) setTimeout(start, 100);
+  });
+}
+/* ================= La plática ================= */
+const SWITCH_MSG = { build: '🧩 Arma tu respuesta con las palabras', listen: '🎧 Ahora escucha tu respuesta en inglés y ármala en español', say: '🎤 Ahora contesta en voz alta' };
+async function runChat() {
+  step = 0; clean = 0; quiet = false; skippedSay = 0; pronScores = []; running = true;
+  chat.innerHTML = ''; dock.className = 'hidden';
+  $('cName').textContent = BANK.contact.name; $('avatar').textContent = BANK.contact.emoji;
+  $('cStatus').textContent = BANK.contact.status || 'en línea';
+  const n = BANK.flow.length;
+  let prev = null;
+  for (let i = 0; i < n; i++) {
+    const item = BANK.flow[i];
+    mode = modeOf(item, i, n); setHeader();
+    await botSays(item.bot, item.botEs);
+    let m = mode === 'say' && quiet ? 'build' : mode;
+    if (m !== prev) { addSys(SWITCH_MSG[m]); prev = m; await wait(500); }
+    let perfect = m === 'say' ? await voiceAnswer(item) : await chipsAnswer(item, m === 'build');
+    if (perfect === 'skip') {                // "Ahorita no puedo hablar": esta y las que faltan de voz se arman
+      quiet = true; m = 'build'; prev = m;
+      addSys('🤫 Va, sin voz: ármala con las palabras');
+      perfect = await chipsAnswer(item, true);
+    }
+    if (mode === 'say' && m !== 'say') skippedSay++;
+    dock.className = 'hidden';
+    if (perfect) clean++;
+    const vn = m === 'say' ? voiceNote : null; voiceNote = null;
+    addMe(item, perfect, vn); step++; setHeader();
+    if (!vn) say(sampleOf(item));   // al enviarse suena en inglés (también en oír, que se armó en español); en la de voz acaba de decirla él
+    await wait(vn ? 1800 : 1100);
+  }
+  if (BANK.outro) await botSays(BANK.outro, BANK.outroEs);
+  await wait(900);
+  running = false;
+  finish();
+}
+let retoSaving = null;   // salir antes de que termine de guardar perdía la postal
+function finish() {
+  const total = BANK.flow.length;
+  const done = skippedSay === 0;
+  // Estrellas (ver la ficha): % de respuestas a la primera (ficha equivocada, volver a oír o repetir la de voz =
+  // no limpia). ≥90 % ⭐⭐⭐ · ≥70 % ⭐⭐ · terminar ⭐. Con 'Ahorita no puedo hablar' no hay reto ni estrellas.
+  const st = BP ? BP.pctStars(clean, total) : 1;
+  if (done && FROM_BOOK) retoSaving = BP.markReto('chat', st);
+  const avg = pronScores.length ? Math.round(pronScores.reduce((a, b) => a + b, 0) / pronScores.length) : null;
+  const lead = `${clean} de ${total} respuestas sin errores.` + (avg != null ? ` Tu pronunciación: ${avg}/100.` : '') + (done ? ' ¡Reto superado! 🏆' : '');
+  const rows = done ? [] : [['🎤', `${skippedSay === 1 ? 'Una respuesta de voz la armaste' : `${skippedSay} respuestas de voz las armaste`} en vez de decirla${skippedSay === 1 ? '' : 's'}. Cuando puedas hablar, vuelve a jugar para superar el reto.`]];
+  showPanel({ icon: done ? '🏆' : '🙌', title: '¡Plática completa!', lead, rows,
+              stars: done && BP ? { n: st, why: BP.pctWhy(st, k => `contesta ${k} a la primera`) } : null,
+              btn: 'Jugar de nuevo', onGo: runChat, exit: true });
+}
+function showPanel({ icon, title, lead, rows, btn, onGo, exit, stars }) {
+  $('lpStars').innerHTML = stars ? `<span class="stars">${'⭐'.repeat(stars.n)}${'<i>⭐</i>'.repeat(3 - stars.n)}</span>${esc(stars.why)}` : '';
+  $('lpIcon').textContent = icon; $('lpTitle').textContent = title; $('lpLead').textContent = lead; $('lpLead').hidden = !lead;
+  $('lpRows').innerHTML = rows.map(([e, t]) => `<div><span>${e}</span><p>${esc(t)}</p></div>`).join('');
+  $('lpBtn').textContent = btn; $('lpBtn').onclick = () => { $('lvlPanel').classList.add('hidden'); onGo(); };
+  const canExit = exit && (!STUDENT || FROM_BOOK);
+  $('lpExit').hidden = !canExit; $('lpExit').textContent = FROM_BOOK ? '🏠 Volver al portal' : 'Volver más tarde';
+  $('lpExit').onclick = async () => { try { await retoSaving; } catch (e) {} location.href = window.PERIPLO_HOME_URL || 'hub.html'; };
+  $('lpStudent').hidden = !(STUDENT && !FROM_BOOK);
+  $('lvlPanel').classList.remove('hidden');
+  if (AUTO) setTimeout(() => $('lpBtn').click(), 200);
+}
+
+/* ================= Bienvenida ================= */
+function renderWelcome() {
+  const n = BANK.flow.length;
+  const used = [...new Set(BANK.flow.map((f, i) => modeOf(f, i, n)))];
+  $('wTitle').textContent = EN ? 'How to play' : 'Instrucciones de la dinámica';
+  $('wRows').innerHTML = used.map(k => [MODES[k].icon, EN ? MODES[k].shortEn : MODES[k].short])
+    .concat(BANK.flow.some(hasHole) ? [['✍️', EN ? 'See "…"? Finish it with something true: I live in… → I live in Monterrey' : '¿Ves "…"? Termínala con algo tuyo: I live in… → I live in Monterrey']] : [])
+    .map(([e, t]) => `<div><span>${e}</span><p>${esc(t)}</p></div>`).join('');
+  $('startBtn').textContent = EN ? "Got it, let's chat!" : 'Entendido, ¡a platicar!';
+  $('startBtn').onclick = () => { unlockAudio(); $('welcome').classList.add('hidden'); runChat(); };   // el toque abre el audio (iOS)
+}
+(async () => {
+  await loadBank();
+  $('cName').textContent = BANK.contact.name; $('avatar').textContent = BANK.contact.emoji;
+  $('scoreT').textContent = '/' + BANK.flow.length;
+  renderWelcome(); $('startBtn').disabled = false;
+  if (AUTO) setTimeout(() => $('startBtn').click(), 200);
+})();
+window.__chat = () => ({ mode, step, clean, running, quiet, skippedSay, sttMode, bank: BANK.title });
+</script>
+<script src="periplo-sound.js"></script>
+<script src="periplo-gamebar.js"></script>
+</body>
+</html>

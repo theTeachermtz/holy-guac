@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Lingo Match</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+  /* Tokens: los dos temas llevan EXACTAMENTE las mismas llaves (una llave solo en light sale invisible en dark) */
+  :root { --ink: #2b2d42;
+          --nav-bg: rgba(255,255,255,0.92); --nav-edge: rgba(50,40,30,0.07); --h-ink: #33303B; --h-ink2: #8A8295;
+          --h-card: #FFFFFF; --h-card-edge: #EAD9BE; --p-f: #8B6CF0; --p-e: #6747D2;
+          --page-bg: #F6EEDF; --col-head: #8A8295;
+          --c1-bg: #FFF4D6; --c1-edge: #E9C873; --c2-bg: #E8F0FF; --c2-edge: #9DB5EC; --c3-bg: #E9F8EF; --c3-edge: #8ED1A8;
+          --card-ink: #2b2d42; --sel-bg: #8B6CF0; --sel-edge: #4F33B3; --sel-ink: #FFFFFF; --muted: #8A8295; }
+  :root[data-theme="dark"] { --ink: #2b2d42;
+          --nav-bg: rgba(36,30,68,0.94); --nav-edge: rgba(255,255,255,0.08); --h-ink: #FBF7FF; --h-ink2: #A79FC9;
+          --h-card: #2A2350; --h-card-edge: #15102E; --p-f: #A98BFF; --p-e: #7553E0;
+          --page-bg: #17132E; --col-head: #A79FC9;
+          --c1-bg: #3A3216; --c1-edge: #15102E; --c2-bg: #25305A; --c2-edge: #15102E; --c3-bg: #1F3D33; --c3-edge: #15102E;
+          --card-ink: #FBF7FF; --sel-bg: #A98BFF; --sel-edge: #5B3FC4; --sel-ink: #17132E; --muted: #A79FC9; }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Fredoka', system-ui, sans-serif; color: var(--ink);
+               user-select: none; -webkit-user-select: none; }
+  body { display: flex; flex-direction: column; background: var(--page-bg); }
+
+  /* ── Encabezado estándar de renderer: [P] Nombre / subtítulo · marcador · ⏸ ── */
+  header { flex-shrink: 0; display: flex; align-items: center; gap: 8px; z-index: 5;
+           padding: max(12px, calc(env(safe-area-inset-top, 0px) + 20px)) 12px 10px 12px;
+           background: var(--nav-bg); border-bottom: 1px solid var(--nav-edge); backdrop-filter: blur(8px); }
+  .g-tile { transition: transform .08s ease, box-shadow .08s ease; box-shadow: 0 3px 0 var(--c2); }
+  .g-tile:active { transform: translateY(3px); box-shadow: 0 0 0 var(--c2); }
+  .pbadge { --c2: var(--p-e); width: 44px; height: 44px; flex-shrink: 0; border-radius: 14px; border: none;
+            background: linear-gradient(150deg, var(--p-f), var(--p-e)); cursor: pointer; display: flex; align-items: center;
+            justify-content: center; color: #fff; font-family: Fredoka, sans-serif; font-weight: 700; font-size: 19px; }
+  div.pbadge { cursor: default; }
+  .h-title { flex: 1; min-width: 0; }
+  .h-title p:first-child { font-family: Fredoka, sans-serif; font-weight: 700; font-size: 17px; color: var(--h-ink); line-height: 1.1; }
+  .h-title p:last-child { font-family: Nunito, sans-serif; font-weight: 700; font-size: 12px; color: var(--h-ink2); margin-top: 2px;
+                          white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .h-score { flex-shrink: 0; height: 44px; display: flex; align-items: center; gap: 4px; padding: 0 12px; border-radius: 14px;
+             background: var(--h-card); box-shadow: 0 3px 0 var(--h-card-edge); font-family: Fredoka, sans-serif; font-weight: 700; font-size: 18px; color: var(--h-ink); }
+  .h-score small { font-size: 13px; color: var(--h-ink2); font-weight: 600; }
+  .roundbtn { --c2: var(--h-card-edge); width: 44px; height: 44px; border-radius: 14px; flex-shrink: 0; background: var(--h-card);
+              border: none; color: var(--h-ink2); cursor: pointer; display: flex; align-items: center; justify-content: center; }
+
+  /* ── Tablero: tres columnas. Único scroll de la pantalla; sin scroll anidado (zona del pulgar) ── */
+  #page { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 8px max(16px, env(safe-area-inset-bottom)); }
+  #roundTag { text-align: center; font-family: Nunito, sans-serif; font-weight: 800; font-size: 13px; color: var(--muted); margin-bottom: 8px; }
+  /* contain: paint + el borde de abajo para la sombra: iOS dejaba pintada la orilla verde de una tarjeta
+     del tablero anterior debajo de la columna (Israel, 4-dic). */
+  #board { max-width: 640px; margin: 0 auto; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; contain: paint; padding-bottom: 6px; }
+  .col { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  .colhead { font-family: Nunito, sans-serif; font-weight: 800; font-size: 11px; letter-spacing: .06em; text-transform: uppercase;
+             color: var(--col-head); text-align: center; min-height: 28px; display: flex; align-items: flex-end; justify-content: center; line-height: 1.15; }
+  .card { font-family: Nunito, sans-serif; font-weight: 800; font-size: 15px; line-height: 1.2; color: var(--card-ink);
+          border: none; border-radius: 14px; padding: 10px 6px; min-height: 64px; cursor: pointer; text-align: center;
+          display: flex; align-items: center; justify-content: center; overflow-wrap: anywhere; hyphens: auto;
+          transition: transform .08s ease, box-shadow .08s ease, opacity .35s ease, background .15s; }
+  .card:active { transform: translateY(3px); }
+  .col[data-c="0"] .card { background: var(--c1-bg); box-shadow: 0 4px 0 var(--c1-edge); }
+  .col[data-c="1"] .card { background: var(--c2-bg); box-shadow: 0 4px 0 var(--c2-edge); }
+  .col[data-c="2"] .card { background: var(--c3-bg); box-shadow: 0 4px 0 var(--c3-edge); }
+  .col .card.sel { background: var(--sel-bg); color: var(--sel-ink); box-shadow: 0 4px 0 var(--sel-edge); transform: translateY(-2px); }
+  .col .card.good { background: #6ee7a8; color: #2b2d42; box-shadow: 0 4px 0 #2ec27e; }
+  .col .card.bad { background: #ff8fa3; color: #2b2d42; box-shadow: 0 4px 0 #d94b66; animation: shake .35s; }
+  .col .card.gone { opacity: 0; visibility: hidden; box-shadow: none; pointer-events: none; transition: opacity .35s ease, visibility 0s linear .35s, box-shadow 0s linear .35s; }
+  @keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+  @keyframes cardIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  .card.in { animation: cardIn .3s ease-out both; }
+
+  #toast { position: fixed; top: calc(max(12px, calc(env(safe-area-inset-top, 0px) + 20px)) + 70px); left: 50%; transform: translate(-50%, -8px); z-index: 8;
+           width: max-content; max-width: calc(100% - 32px); font-size: 17px; font-weight: 700; padding: 5px 14px; border-radius: 14px; text-align: center;
+           border: 3px solid var(--ink); box-shadow: 0 3px 0 var(--ink); opacity: 0; transition: opacity .2s, transform .2s; pointer-events: none; background: #fff; color: #2b2d42; }
+  #toast.show { opacity: 1; transform: translate(-50%, 0); }
+  #toast.good { background: #6ee7a8; } #toast.bad { background: #ff8fa3; }
+
+  /* ── Paneles (instrucciones / final) ── */
+  .overlay { position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; padding: 16px;
+             background: rgba(43,45,66,.5); backdrop-filter: blur(3px); }
+  .overlay.hidden { display: none; }
+  .panel { width: 100%; max-width: 390px; max-height: calc(100dvh - 32px); overflow-y: auto; background: #fff; border: 4px solid var(--ink);
+           border-radius: 28px; box-shadow: 0 8px 0 var(--ink); padding: 22px 20px max(20px, env(safe-area-inset-bottom)); text-align: center; color: #2b2d42; }
+  .panel .big { font-size: 54px; line-height: 1; }
+  .panel h1 { font-size: 26px; margin: 8px 0 12px; line-height: 1.1; }
+  .rows { display: flex; flex-direction: column; gap: 8px; text-align: left; margin-bottom: 14px; }
+  .rows div { background: #f1f4ff; border-radius: 14px; padding: 8px 12px; font-weight: 500; font-size: 16px; display: flex; gap: 10px; align-items: center; }
+  .rows span { font-size: 24px; }
+  .endStars { font-family: Nunito, sans-serif; font-weight: 700; font-size: 13px; line-height: 1.45; margin: -2px 0 12px; opacity: .85; }
+  .endStars:empty { display: none; }
+  .endStars .stars { display: block; font-size: 30px; letter-spacing: 4px; margin-bottom: 4px; opacity: 1; }
+  .endStars .stars i { font-style: normal; filter: grayscale(1); opacity: .3; }
+  .lead { background: #e6fbef; border: 2px solid #2ec27e; border-radius: 14px; padding: 10px 12px; font-size: 16px; font-weight: 500; margin-bottom: 12px; }
+  .btn { width: 100%; border: 4px solid var(--ink); border-radius: 18px; background: #ff4d6d; color: #fff;
+         font-family: inherit; font-weight: 700; font-size: 20px; padding: 14px; box-shadow: 0 6px 0 var(--ink); cursor: pointer; }
+  .btn:active { transform: translateY(4px); box-shadow: 0 2px 0 var(--ink); }
+  .btn:disabled { opacity: .55; cursor: default; }
+  .btn.white { background: #fff; color: #2b2d42; margin-top: 12px; }
+  #welcome #startBtn { position: sticky; bottom: 0; }
+  .studentExit { font-size: 13px; font-weight: 700; opacity: .6; margin-top: 12px; }
+</style>
+<script>
+  // Abierto desde el libro (?from=book): todas las salidas regresan al libro (demo/maqueta incluidos).
+  // Va en un <script> plano porque periplo-gamebar.js lo lee antes de que corra el módulo del juego.
+  (function () {
+    var q = new URLSearchParams(location.search);
+    if (q.get('from') !== 'book') return;
+    var back = new URLSearchParams();
+    ['demo', 'mock'].forEach(function (k) { if (q.get(k) === '1') back.set(k, '1'); });
+    window.PERIPLO_HOME_URL = 'student_book.html' + (back.toString() ? '?' + back.toString() : '');
+  })();
+</script>
+<!-- Pinta el <html> antes del primer cuadro: sin esto la safe area sale en blanco en iOS -->
+<script id="paint-chrome-boot">(function(){try{
+  var d = localStorage.getItem('periplo-portal-theme') === 'dark';
+  document.documentElement.setAttribute('data-theme', d ? 'dark' : 'light');
+  document.documentElement.style.background = d ? '#120F26' : '#F6DEB4';
+}catch(e){}})();</script>
+</head>
+<body>
+
+<header>
+  <div id="pbadgeSlot"></div>
+  <div class="h-title">
+    <p>Lingo Match</p>
+    <p id="subtitle">🔗 Une las tres</p>
+  </div>
+  <div class="h-score" aria-label="Ternas">🔗 <span id="scoreN">0</span><small id="scoreT">/0</small></div>
+  <button class="roundbtn g-tile" id="pauseBtn" aria-label="Pausa">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5v14M16 5v14"/></svg>
+  </button>
+</header>
+
+<div id="page"><p id="roundTag"></p><div id="board"></div></div>
+<div id="toast"></div>
+
+<div class="overlay" id="welcome">
+  <div class="panel">
+    <div class="big">🔗</div>
+    <h1>Instrucciones de la dinámica</h1>
+    <div class="rows" id="wRows"></div>
+    <button class="btn" id="startBtn" disabled>Cargando…</button>
+  </div>
+</div>
+
+<div class="overlay hidden" id="endPanel">
+  <div class="panel">
+    <div class="big">🏆</div>
+    <h1>¡Todas unidas!</h1>
+    <p class="lead" id="endLead"></p>
+    <p class="endStars" id="endStars"></p>
+    <button class="btn" id="againBtn">🔗 Jugar de nuevo</button>
+    <button class="btn white" id="exitBtn">🏠 Volver al portal</button>
+    <p class="studentExit" id="studentExit" hidden>Para salir, solo cierra esta pestaña de tu navegador.</p>
+  </div>
+</div>
+
+<script src="periplo-config.js"></script>
+<script src="periplo-audio.js"></script>
+<script src="periplo-combustible-store.js"></script>
+<script src="periplo-book-progress.js"></script>
+<script type="module">
+/* ══════════════════════════════════════════════════════════════════
+   LINGO MATCH — tres columnas; el alumno toca una tarjeta de cada una y,
+   si las tres van juntas, se van. Ficha: motores/lingo-match.md
+   (La mecánica es la del LingoMatch viejo de clase, lingomatch.html, que
+   sigue vivo aparte para la arena en vivo.)
+   Banco = doc LINGO (?id=): content: { cols: [tít1, tít2, tít3],
+     boards: [ { rows: [ { es, en, then }, … ] }, … ] }
+   (Firestore no guarda arreglos dentro de arreglos: por eso cada tablero es { rows }.)
+   Cada tablero es una ronda; quien arma el banco cuida que dentro de un
+   tablero cada tarjeta solo case con su fila. Las columnas salen revueltas.
+   Se acepta por TEXTO: dos filas con la misma tarjeta ("Yes, I do.") valen igual.
+   Reto = unir todo. Estrellas: % de ternas a la primera (BP.pctStars).
+   Depuración: ?auto=1 juega solo.
+   ══════════════════════════════════════════════════════════════════ */
+const params = new URLSearchParams(location.search);
+const STUDENT = params.get('student') === 'true';
+const QUIZ_ID = params.get('id');
+const QUIZ_UID = params.get('uid') || 'teacher_builder_001';
+const AUTO = params.get('auto') === '1';
+const FB = 'https://www.gstatic.com/firebasejs/10.7.1/';
+const KEYS = ['es', 'en', 'then'];
+
+// Respaldo sin ?id=: un tablero de la casilla "Siento y hago" (scripts/_a1-s2-lingo-feelings.mjs)
+const FALLBACK = {
+  title: 'Siento y hago', cols: ['Español', 'Inglés', 'Lo que haces'],
+  boards: [[
+    { es: 'Me siento cansado.', en: 'I feel tired.', then: 'I take a nap.' },
+    { es: 'Tengo hambre.', en: 'I feel hungry.', then: 'I eat meat.' },
+    { es: 'Tengo sed.', en: 'I feel thirsty.', then: 'I drink water.' },
+    { es: 'Me siento estresado.', en: 'I feel stressed.', then: 'I do yoga.' }
+  ]]
+};
+let BANK = FALLBACK;
+
+const store = { get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } } };
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const wait = ms => new Promise(r => setTimeout(r, AUTO ? Math.min(ms, 60) : ms));
+const AUD = window.PERIPLO_AUDIO;
+const isEnglish = c => c > 0;   // columnas 2 y 3 en inglés (voz del voice map); la 1 en español, sin voz
+
+/* ================= Encabezado y tema ================= */
+(function badge() {
+  const el = document.createElement(STUDENT ? 'div' : 'button');
+  el.className = 'pbadge' + (STUDENT ? '' : ' g-tile'); el.textContent = 'P';
+  if (!STUDENT) { el.setAttribute('aria-label', 'Volver al portal'); el.onclick = () => { location.href = window.PERIPLO_HOME_URL || 'hub.html'; }; }
+  $('pbadgeSlot').replaceWith(el);
+})();
+function applyTheme(k) {
+  const dark = k === 'dark';
+  document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+  document.documentElement.style.background = dark ? '#120F26' : '#F6DEB4';
+}
+applyTheme(store.get('periplo-portal-theme', 'light'));
+addEventListener('periplo:theme', e => applyTheme(e.detail));
+$('pauseBtn').onclick = () => window.PeriploGamebar && window.PeriploGamebar.open();
+let toastT;
+function toast(msg, kind = '') { const t = $('toast'); t.textContent = msg; t.className = 'show ' + kind; clearTimeout(toastT); toastT = setTimeout(() => t.className = kind, 1600); }
+
+/* ================= Banco ================= */
+async function loadBank() {
+  if (!QUIZ_ID) return;
+  try {
+    const appMod = await import(FB + 'firebase-app.js');
+    const app = appMod.getApps().length ? appMod.getApp() : appMod.initializeApp(window.PERIPLO_FIREBASE_CONFIG);
+    const fs = await import(FB + 'firebase-firestore.js');
+    const snap = await fs.getDoc(fs.doc(fs.getFirestore(app), `artifacts/periplo-app-v1/users/${QUIZ_UID}/quizzes`, QUIZ_ID));
+    if (!snap.exists()) return;
+    const c = snap.data().content || {};
+    const boards = (c.boards || []).map(b => ((b && b.rows) || []).filter(r => r && r.es && r.en && r.then)).filter(b => b.length >= 2);
+    if (!boards.length) return;
+    BANK = { title: (snap.data().bank || {}).name || c.title || snap.data().title, cols: c.cols || FALLBACK.cols, boards };
+  } catch (e) { console.warn('lingo-match: no pude leer el banco, uso el respaldo', e); }
+}
+
+/* ================= Libro ================= */
+const BP = window.PERIPLO_BOOK_PROGRESS;
+const FROM_BOOK = !!(BP && BP.ACTIVE);
+
+/* ================= Juego ================= */
+const total = () => BANK.boards.reduce((n, b) => n + b.length, 0);
+let order = [], bi = 0, rows = [], sel = [null, null, null], done = 0, clean = 0, misses = 0, missedThis = false, busy = false;
+const setHeader = () => { $('scoreN').textContent = done; $('scoreT').textContent = '/' + total(); };
+const say = texts => { if (!AUD || AUTO) return; try { AUD.speakSeq(texts.map(text => ({ text, lang: 'en-US' }))); } catch (e) {} };
+
+function showBoard() {
+  rows = order[bi]; sel = [null, null, null]; missedThis = false;
+  $('roundTag').textContent = order.length > 1 ? `Tablero ${bi + 1} de ${order.length}` : '';
+  const board = $('board'); board.innerHTML = '';
+  board.style.display = 'none'; void board.offsetHeight; board.style.display = '';   // repinta todo el tablero (iOS)
+  KEYS.forEach((k, c) => {
+    const col = document.createElement('div'); col.className = 'col'; col.dataset.c = c;
+    col.innerHTML = `<div class="colhead">${esc(BANK.cols[c] || '')}</div>`;
+    shuffle(rows.map((r, i) => ({ i, text: r[k] }))).forEach((it, n) => {
+      const b = document.createElement('button');
+      b.className = 'card in'; b.style.animationDelay = (n * 40 + c * 25) + 'ms';
+      b.dataset.c = c; b.dataset.i = it.i; b.textContent = it.text;
+      b.onclick = () => pick(c, b);
+      col.appendChild(b);
+    });
+    board.appendChild(col);
+  });
+  $('page').scrollTop = 0;
+  if (AUTO) autoPlay();
+}
+
+function pick(c, b) {
+  if (busy || b.classList.contains('gone')) return;
+  const was = sel[c] === b;
+  if (sel[c]) sel[c].classList.remove('sel');
+  sel[c] = was ? null : b;
+  if (!was) { b.classList.add('sel'); if (isEnglish(c)) say([b.textContent]); }
+  if (sel.every(Boolean)) check();
+}
+
+// ¿Van juntas? Por texto: la fila de la columna 1 manda y las otras dos deben decir lo mismo que esa fila.
+// Si varias filas comparten tarjeta (mismo texto), cualquiera vale.
+async function check() {
+  busy = true;
+  const picked = sel.map(b => b.textContent);
+  let best = 0, row = null;
+  rows.forEach(r => {
+    const m = KEYS.filter((k, c) => r[k] === picked[c]).length;
+    if (m > best) { best = m; row = r; }
+  });
+  if (best === 3) {
+    if (!missedThis) clean++;
+    missedThis = false; done++; setHeader();
+    sel.forEach(b => { b.classList.remove('sel'); b.classList.add('good'); });
+    toast(['¡Eso! 🎉', '¡Bien! 👏', '¡Va! 🙌'][done % 3], 'good');
+    say([row.en, row.then].filter((t, k) => isEnglish(k + 1)));
+    await wait(900);
+    sel.forEach(b => b.classList.add('gone'));
+    sel = [null, null, null]; busy = false;
+    if (![...document.querySelectorAll('.card')].some(x => !x.classList.contains('gone'))) {
+      await wait(700);
+      bi++;
+      if (bi < order.length) showBoard(); else finish();
+    }
+    return;
+  }
+  misses++; missedThis = true;
+  sel.forEach(b => { b.classList.remove('sel'); b.classList.add('bad'); });
+  toast(best === 2 ? 'Casi 👀 dos sí van juntas' : 'Esas no van juntas 🙈', 'bad');
+  await wait(650);
+  sel.forEach(b => b.classList.remove('bad'));
+  sel = [null, null, null]; busy = false;
+}
+
+/* ================= Final ================= */
+function finish() {
+  const n = total();
+  // Estrellas (ver la ficha): % de ternas a la primera. ≥90 % ⭐⭐⭐ · ≥70 % ⭐⭐ · terminar ⭐.
+  const st = BP ? BP.pctStars(clean, n) : 1;
+  if (FROM_BOOK) BP.markReto('lingo', st);
+  $('endLead').textContent = `${clean} de ${n} a la primera. ¡Reto superado! 🏆`;
+  $('endStars').innerHTML = BP ? `<span class="stars">${'⭐'.repeat(st)}${'<i>⭐</i>'.repeat(3 - st)}</span>`
+    + BP.pctWhy(st, k => `une ${k} a la primera`) : '';
+  $('exitBtn').hidden = STUDENT && !FROM_BOOK;
+  $('studentExit').hidden = !(STUDENT && !FROM_BOOK);
+  $('endPanel').classList.remove('hidden');
+}
+$('againBtn').onclick = () => { $('endPanel').classList.add('hidden'); start(); };
+$('exitBtn').onclick = () => { location.href = window.PERIPLO_HOME_URL || 'hub.html'; };
+
+function start() {
+  // Los tableros salen en otro orden cada partida; dentro de cada uno, las columnas revueltas.
+  order = shuffle(BANK.boards); bi = 0; done = 0; clean = 0; misses = 0; busy = false;
+  setHeader(); showBoard();
+}
+
+// ?auto=1: acierta cada fila (y falla una vez al principio para probar el camino del error).
+async function autoPlay() {
+  await wait(200);
+  const cards = c => [...document.querySelectorAll(`.col[data-c="${c}"] .card:not(.gone)`)];
+  if (bi === 0 && !misses && rows.length > 1) {
+    const a = cards(0)[0], i = +a.dataset.i, wrong = cards(1).find(x => +x.dataset.i !== i);
+    pick(0, a); pick(1, wrong); pick(2, cards(2).find(x => +x.dataset.i === i)); await wait(800);
+  }
+  for (const r of rows.slice()) {
+    if (bi >= order.length) return;
+    const i = rows.indexOf(r);
+    KEYS.forEach((k, c) => { const b = cards(c).find(x => +x.dataset.i === i); if (b) pick(c, b); });
+    await wait(1000);
+  }
+}
+
+/* ================= Bienvenida ================= */
+(async () => {
+  await loadBank();
+  $('subtitle').textContent = `🔗 ${BANK.title}`;
+  setHeader();
+  const [c1, c2, c3] = BANK.cols;
+  $('wRows').innerHTML = [
+    ['👆', `Toca una tarjeta de cada columna: ${c1}, ${c2} y ${c3}.`],
+    ['🔗', 'Si las tres van juntas, se van del tablero.'],
+    ['🔊', 'Las de inglés suenan al tocarlas.'],
+    ['⭐', 'Únelas a la primera para ganar más estrellas.']
+  ].map(([e, t]) => `<div><span>${e}</span><p>${esc(t)}</p></div>`).join('');
+  $('startBtn').textContent = 'Entendido, ¡a jugar!';
+  $('startBtn').disabled = false;
+  // El toque abre el audio (iOS solo deja sonar tras un gesto)
+  $('startBtn').onclick = () => {
+    try { AUD && AUD.preload && AUD.preload(BANK.boards.flat().flatMap(r => [r.en, r.then])); } catch (e) {}
+    $('welcome').classList.add('hidden'); start();
+  };
+  if (AUTO) setTimeout(() => $('startBtn').click(), 150);
+})();
+window.__lingo = () => ({ bi, done, clean, misses, total: total(), bank: BANK.title });
+</script>
+<script src="periplo-sound.js"></script>
+<script src="periplo-gamebar.js"></script>
+</body>
+</html>

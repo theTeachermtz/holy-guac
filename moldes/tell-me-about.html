@@ -1,0 +1,888 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Tell me about | Periplo</title>
+    <!-- Reglas del juego y de los mazos: motores/tell-me-about.md -->
+    <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+    <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
+    <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🗣️</text></svg>">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+
+    <script src="vendor/tailwind.js"></script>
+    <script>tailwind.config = { darkMode: 'class' };</script>
+    <script type="importmap">
+    {
+      "imports": {
+        "react": "./vendor/react.js",
+        "react/jsx-runtime": "./vendor/react.js",
+        "react-dom/client": "./vendor/react.js",
+        "firebase/app": "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js",
+        "firebase/auth": "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js",
+        "firebase/firestore": "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js"
+      }
+    }
+    </script>
+    <script src="vendor/babel.min.js"></script>
+    <script src="periplo-sky.js"></script>
+    <script src="periplo-config.js"></script>
+    <script src="periplo-join.js"></script>
+    <script src="tell-me-about-bancos.js"></script>
+    <link rel="stylesheet" href="periplo.css">
+    <style>
+        body { font-family: Nunito, sans-serif; overscroll-behavior-y: none; -webkit-tap-highlight-color: transparent; }
+        .px-safe { padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
+        .g-btn { transition: transform .07s ease, box-shadow .07s ease;
+                 box-shadow: 0 5px 0 var(--c2), 0 8px 16px rgba(0,0,0,.16); }
+        .g-btn:active { transform: translateY(5px); box-shadow: 0 0 0 var(--c2), 0 2px 5px rgba(0,0,0,.18); }
+        .g-btn:disabled { filter: grayscale(.5) opacity(.55); box-shadow: 0 5px 0 var(--c2); cursor: not-allowed; }
+        .g-tile { transition: transform .08s ease, box-shadow .08s ease; box-shadow: 0 3px 0 var(--c2); }
+        .g-tile:active { transform: translateY(3px); box-shadow: 0 0 0 var(--c2); }
+        @keyframes popIn { 0%{transform:scale(.85);opacity:0} 60%{transform:scale(1.04)} 100%{transform:scale(1);opacity:1} }
+        .pop-in { animation: popIn .32s ease both; }
+        @keyframes coinFlip { 0%{transform:rotateY(0)} 100%{transform:rotateY(1440deg)} }
+        .coin-flip { animation: coinFlip 1.1s cubic-bezier(.3,.7,.4,1) both; }
+        @keyframes pulseRing { 0%{box-shadow:0 0 0 0 rgba(255,106,61,.5)} 100%{box-shadow:0 0 0 16px rgba(255,106,61,0)} }
+        .pulse-ring { animation: pulseRing 1.2s ease-out infinite; }
+        button, input, textarea { font-family: Fredoka, sans-serif; }
+        textarea, input { font-size: 16px; }
+    </style>
+    <script id="paint-chrome-boot">(function(){try{
+        var d = localStorage.getItem('periplo-portal-theme') === 'dark';
+        var S = window.PERIPLO_SKY, c = S && (d ? S.dark : S.light)[S.now()];
+        document.documentElement.style.background = c ? c.bg.match(/#[0-9a-fA-F]{6}/g).pop() : (d ? '#120F26' : '#F6DEB4');   // cielo de la hora
+    }catch(e){}})();</script>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel" data-type="module">
+    import React, { useState, useEffect, useRef, useMemo } from 'react';
+    import { createRoot } from 'react-dom/client';
+    import { initializeApp } from 'firebase/app';
+    import { getAuth, signInAnonymously, onAuthStateChanged } from 'firebase/auth';
+    import { getFirestore, doc, getDoc, setDoc, updateDoc, onSnapshot } from 'firebase/firestore';
+
+    const fbApp = initializeApp(window.PERIPLO_FIREBASE_CONFIG);
+    const db    = getFirestore(fbApp);
+    const auth  = getAuth(fbApp);
+
+    const JoinScreen    = window.PERIPLO_JOIN.createJoinScreen(React);
+    const WelcomeScreen = window.PERIPLO_JOIN.createWelcomeScreen(React);
+
+    const FRED = "Fredoka, sans-serif";
+    const NUN  = "Nunito, sans-serif";
+
+    // Mismas llaves en los dos temas (una que falte pinta invisible en oscuro).
+    const THEMES = {
+        light: {
+            dark: false,
+            bg: 'radial-gradient(120% 80% at 50% -10%, #FFF4DD 0%, #FCEAC9 55%, #F6DEB4 100%)',
+            ink: '#33303B', ink2: '#8A8295', faint: '#B6AEBC',
+            card: '#FFFFFF', cardSub: '#FBF4EA', line: 'rgba(50,40,30,0.08)', cardEdge: '#EAD9BE',
+            cardShadow: '0 4px 0 #EAD9BE, 0 12px 22px rgba(150,110,50,0.12)',
+            softShadow: '0 8px 20px rgba(150,110,50,0.10)',
+            navBg: 'rgba(255,255,255,0.92)', navEdge: 'rgba(50,40,30,0.07)',
+            chip: '#F3EAFB', chipOn: '#22B26A',
+            flame: { f: '#FF6A3D', e: '#D8431A' }, green: { f: '#22B26A', e: '#178A4F' },
+            blue:  { f: '#3B9BF0', e: '#1F73C9' }, yellow:{ f: '#FFC22E', e: '#E29400' },
+            purple:{ f: '#8B6CF0', e: '#6747D2' }, pink:  { f: '#FF5C8A', e: '#DB335F' },
+        },
+        dark: {
+            dark: true,
+            bg: 'radial-gradient(120% 80% at 50% -10%, #2A2150 0%, #1B1638 50%, #120F26 100%)',
+            ink: '#FBF7FF', ink2: '#A79FC9', faint: '#6E668F',
+            card: '#2A2350', cardSub: '#221C44', line: 'rgba(255,255,255,0.09)', cardEdge: '#15102E',
+            cardShadow: '0 4px 0 #15102E, 0 12px 24px rgba(0,0,0,0.4)',
+            softShadow: '0 10px 26px rgba(0,0,0,0.4)',
+            navBg: 'rgba(36,30,68,0.94)', navEdge: 'rgba(255,255,255,0.08)',
+            chip: '#352C62', chipOn: '#2ED27E',
+            flame: { f: '#FF7A45', e: '#C9461C' }, green: { f: '#2ED27E', e: '#19914F' },
+            blue:  { f: '#54A9FF', e: '#2E72CC' }, yellow:{ f: '#FFCE3D', e: '#D89C00' },
+            purple:{ f: '#A98BFF', e: '#7553E0' }, pink:  { f: '#FF6E9E', e: '#D43E72' },
+        },
+    };
+    if (window.PERIPLO_SKY) window.PERIPLO_SKY.tint(THEMES);   // fondo = cielo de la hora del libro (periplo-sky.js)
+    const GLBL = { fontFamily: FRED, fontWeight: 600, fontSize: 11, letterSpacing: '.13em', textTransform: 'uppercase' };
+
+    const safeGet = (k, d) => { try { return localStorage.getItem(k) || d; } catch (e) { return d; } };
+    const safeSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+    const ssGet   = (k)    => { try { return sessionStorage.getItem(k); } catch (e) { return null; } };
+    const ssSet   = (k, v) => { try { sessionStorage.setItem(k, v); } catch (e) {} };
+    const ssDel   = (k)    => { try { sessionStorage.removeItem(k); } catch (e) {} };
+
+    const edgeColor = (bg) => { const m = String(bg).match(/#[0-9a-fA-F]{3,8}/g); return m ? m[m.length - 1] : bg; };
+    const paintChrome = (bg) => {
+        const borde = edgeColor(bg);
+        try {
+            document.documentElement.style.background = borde;
+            document.body.style.background = bg;
+            let meta = document.querySelector('meta[name="theme-color"]');
+            if (!meta) { meta = document.createElement('meta'); meta.name = 'theme-color'; document.head.appendChild(meta); }
+            meta.setAttribute('content', borde);
+        } catch (e) {}
+    };
+    const useTheme = () => {
+        const [themeKey, setThemeKey] = useState(() => safeGet('periplo-portal-theme', 'light'));
+        useEffect(() => {
+            const onTheme = e => setThemeKey(e.detail === 'dark' ? 'dark' : 'light');
+            window.addEventListener('periplo:theme', onTheme);
+            return () => window.removeEventListener('periplo:theme', onTheme);
+        }, []);
+        const t = THEMES[themeKey] || THEMES.light;
+        useEffect(() => { paintChrome(t.bg); }, [themeKey]);
+        return t;
+    };
+
+    // ── Parámetros ───────────────────────────────────────────────────────
+    const urlParams = new URLSearchParams(window.location.search);
+    const STUDENT   = urlParams.get('student') === 'true';
+    const URL_CODE  = urlParams.get('code') || '';
+    const ROOMS_PATH = 'artifacts/periplo-app-v1/rooms';
+    // La colección de salas es compartida con otros juegos: cada sala lleva su
+    // `game` y al entrar se verifica, para que un código repetido no meta al
+    // alumno al juego equivocado.
+    const GAME_TAG  = 'tellme';
+    const SS_ROOM   = 'tellme_room';
+    const OFFER_SIZE = 5;
+    const PREP_OPTIONS = [30, 60, 90, 120];
+
+    const BANKS = (window.TELLME_BANKS && window.TELLME_BANKS.banks) || [];
+    const WILDCARDS = (window.TELLME_BANKS && window.TELLME_BANKS.wildcards) || [];
+    const SKELETON = [
+        { k: 'When? Where?',     ex: 'Last year… / When I was 20… / in…' },
+        { k: 'Background',       ex: 'I was working / living / driving…' },
+        { k: 'What happened?',   ex: 'First… then… after that… finally…' },
+        { k: 'The end',          ex: 'In the end… / I felt…' },
+    ];
+
+    const genCode = () => Math.floor(1000 + Math.random() * 9000).toString();
+    const shuffle = (arr) => { const a = [...arr]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+    const cap = (s) => s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
+
+    // ── Reparto ──────────────────────────────────────────────────────────
+    // Rueda: cada quien escoge el reto del siguiente (con 2, entre ellos). Cada
+    // escogedor recibe 5 títulos distintos a los de los demás; las tarjetas ya
+    // usadas no vuelven y las que nadie ha visto salen primero.
+    const deal = (room) => {
+        const uids = shuffle(Object.keys(room.players || {}));
+        const assign = {};
+        uids.forEach((u, i) => { assign[u] = uids[(i + 1) % uids.length]; });
+        const used = new Set([...(room.used || []), ...Object.values(room.picks || {})]);
+        const seen = new Set(room.seen || []);
+        const avail = room.deck.filter(c => !used.has(c.id) && !(room.hideFamily && c.family));
+        const ordered = [...shuffle(avail.filter(c => !seen.has(c.id))), ...shuffle(avail.filter(c => seen.has(c.id)))];
+        const offers = {};
+        const per = Math.max(1, Math.min(OFFER_SIZE, Math.floor(ordered.length / Math.max(1, uids.length))));
+        uids.forEach((u, i) => { offers[u] = ordered.slice(i * per, i * per + per).map(c => c.id); });
+        const newSeen = [...seen, ...Object.values(offers).flat()];
+        return { assign, offers, picks: {}, used: [...used], seen: [...new Set(newSeen)], done: [] };
+    };
+
+    // ── Piezas de UI ─────────────────────────────────────────────────────
+    const Btn3D = ({ t, tone = 'purple', big, disabled, onClick, children, style }) => {
+        const ac = t[tone] || t.purple;
+        return (
+            <button onClick={onClick} disabled={disabled} className="g-btn"
+                style={{
+                    '--c2': ac.e, background: `linear-gradient(150deg, ${ac.f}, ${ac.e})`,
+                    border: 'none', cursor: 'pointer', color: '#fff',
+                    borderRadius: big ? 20 : 16, padding: big ? '16px 22px' : '12px 16px', minHeight: 48,
+                    fontFamily: FRED, fontWeight: 600, fontSize: big ? 19 : 15,
+                    display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 9, ...style
+                }}>{children}</button>
+        );
+    };
+    const RoundBtn = ({ t, onClick, label, children, style }) => (
+        <button onClick={onClick} aria-label={label} className="g-tile"
+            style={{
+                '--c2': t.cardEdge, width: 44, height: 44, borderRadius: 14, flexShrink: 0,
+                background: t.card, border: 'none', color: t.ink2, cursor: 'pointer',
+                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                fontFamily: FRED, fontWeight: 700, fontSize: 15, ...style
+            }}>{children}</button>
+    );
+    const Card = ({ t, children, style, className = '' }) => (
+        <div className={className} style={{ background: t.card, borderRadius: 24, padding: 18, boxShadow: t.cardShadow, ...style }}>{children}</div>
+    );
+    // En modo alumno la P no es botón: el alumno no puede llegar al hub.
+    const PBadge = ({ t, onClick }) => {
+        const style = {
+            '--c2': t.purple.e, width: 44, height: 44, flexShrink: 0, borderRadius: 14, border: 'none',
+            background: `linear-gradient(150deg, ${t.purple.f}, ${t.purple.e})`,
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            color: '#fff', fontFamily: FRED, fontWeight: 700, fontSize: 19
+        };
+        if (STUDENT) return <div style={style}>P</div>;
+        return <button onClick={onClick} aria-label="Volver" className="g-tile" style={{ ...style, cursor: 'pointer' }}>P</button>;
+    };
+    const Ico = ({ d, size = 22, sw = 2.6, color = 'currentColor' }) => (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color}
+             strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round"><path d={d}/></svg>
+    );
+    const P_PAUSE = 'M9 5v14M15 5v14';
+
+    // Encabezado estándar de los juegos (CLAUDE.md): P · nombre/subtítulo · marcador · pausa.
+    const Header = ({ t, sub, marker, onBack }) => (
+        <header className="px-safe" style={{
+            flexShrink: 0, display: 'flex', alignItems: 'center', gap: 8,
+            paddingTop: 'max(12px, calc(env(safe-area-inset-top, 0px) + 20px))', paddingRight: 12, paddingBottom: 10, paddingLeft: 12,
+            background: t.navBg, borderBottom: `1px solid ${t.navEdge}`, backdropFilter: 'blur(8px)'
+        }}>
+            <PBadge t={t} onClick={onBack}/>
+            <div style={{ flex: 1, minWidth: 0 }}>
+                <p style={{ fontFamily: FRED, fontWeight: 700, fontSize: 17, color: t.ink, lineHeight: 1.1, margin: 0 }}>Tell me about</p>
+                {sub && <p style={{ fontFamily: NUN, fontWeight: 700, fontSize: 12, color: t.ink2, marginTop: 2, marginBottom: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{sub}</p>}
+            </div>
+            {marker}
+            <RoundBtn t={t} onClick={() => window.PeriploGamebar && window.PeriploGamebar.open()} label="Pausa">
+                <Ico d={P_PAUSE} size={20} sw={3} color={t.ink2}/>
+            </RoundBtn>
+        </header>
+    );
+    const Pill = ({ t, children, tone }) => (
+        <div style={{
+            height: 44, padding: '0 14px', borderRadius: 14, display: 'flex', alignItems: 'center', gap: 6,
+            background: tone ? `linear-gradient(150deg, ${t[tone].f}, ${t[tone].e})` : t.card,
+            color: tone ? '#fff' : t.ink, fontFamily: FRED, fontWeight: 700, fontSize: 15, flexShrink: 0
+        }}>{children}</div>
+    );
+    const Scroll = ({ children, max = 560 }) => (
+        <div style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
+            <div className="px-safe pb-safe" style={{ maxWidth: max, margin: '0 auto', padding: '16px 16px 32px' }}>{children}</div>
+        </div>
+    );
+    const Label = ({ t, children, color }) => <p style={{ ...GLBL, color: color || t.ink2, margin: '0 0 8px' }}>{children}</p>;
+    const Big = ({ t, children }) => <h2 style={{ fontFamily: FRED, fontWeight: 700, fontSize: 24, color: t.ink, margin: 0, lineHeight: 1.15 }}>{children}</h2>;
+    const Small = ({ t, children, style }) => <p style={{ fontFamily: NUN, fontWeight: 700, fontSize: 14, color: t.ink2, margin: '6px 0 0', lineHeight: 1.45, ...style }}>{children}</p>;
+
+    const Waiting = ({ t, emoji, title, text }) => (
+        <Card t={t} className="pop-in" style={{ textAlign: 'center', padding: 28 }}>
+            <div style={{ fontSize: 46, marginBottom: 8 }}>{emoji}</div>
+            <Big t={t}>{title}</Big>
+            {text && <Small t={t}>{text}</Small>}
+        </Card>
+    );
+
+    // ── Cuenta regresiva ─────────────────────────────────────────────────
+    // Cada device cuenta con SU reloj desde que ve el cambio (prepToken): los
+    // relojes de los cels no coinciden y un "termina a las 10:03:12" guardado
+    // en la sala se vería distinto en cada uno.
+    const useCountdown = (token, seconds) => {
+        const [left, setLeft] = useState(seconds || 0);
+        useEffect(() => {
+            if (!token) return;
+            const start = Date.now();
+            setLeft(seconds);
+            const id = setInterval(() => {
+                const l = Math.max(0, seconds - Math.floor((Date.now() - start) / 1000));
+                setLeft(l);
+                if (l <= 0) clearInterval(id);
+            }, 250);
+            return () => clearInterval(id);
+        }, [token]);
+        return left;
+    };
+    const fmt = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+
+    // ── La tarjeta completa (la ve el que cuenta y el host) ──────────────
+    const Chip = ({ t, children, on, onClick, tone = 'purple' }) => {
+        const base = {
+            padding: '8px 12px', borderRadius: 12, fontFamily: FRED, fontWeight: 600, fontSize: 15,
+            border: 'none', minHeight: 40, display: 'inline-flex', alignItems: 'center', gap: 6
+        };
+        const style = on
+            ? { ...base, background: t.chipOn, color: '#fff' }
+            : { ...base, background: t.chip, color: t.ink };
+        if (!onClick) return <span style={style}>{children}</span>;
+        return <button onClick={onClick} className="g-tile" style={{ ...style, '--c2': on ? t.green.e : t.cardEdge, cursor: 'pointer' }}>{on ? '✓ ' : ''}{children}</button>;
+    };
+    const CardFull = ({ t, card, said, onToggle, compact }) => {
+        if (!card) return null;
+        const group = (label, list, tone) => (
+            <div style={{ marginTop: 14 }}>
+                <Label t={t} color={t[tone].f}>{label}</Label>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                    {list.map(v => <Chip key={v} t={t} on={said && said.includes(v)} onClick={onToggle ? () => onToggle(v) : null}>{v}</Chip>)}
+                </div>
+            </div>
+        );
+        return (
+            <Card t={t} className="pop-in">
+                <Label t={t}>Tell me about…</Label>
+                <Big t={t}>{cap(card.title)}</Big>
+                {group('Regulares', card.regular, 'green')}
+                {group('Irregulares', card.irregular, 'flame')}
+                {group('Combinaciones', card.combos, 'blue')}
+                {!compact && (
+                    <div style={{ marginTop: 16, padding: 14, borderRadius: 16, background: t.cardSub }}>
+                        <Label t={t}>Cómo armar tu historia</Label>
+                        {SKELETON.map((s, i) => (
+                            <p key={s.k} style={{ fontFamily: NUN, fontWeight: 700, fontSize: 14, color: t.ink, margin: i ? '6px 0 0' : 0 }}>
+                                <span style={{ color: t.purple.f }}>{i + 1}. {s.k}</span> <span style={{ color: t.ink2 }}>{s.ex}</span>
+                            </p>
+                        ))}
+                    </div>
+                )}
+            </Card>
+        );
+    };
+
+    // ── Las preguntas del que ayuda ──────────────────────────────────────
+    // El alumno las ve en español (las traduce él); el host, con su inglés.
+    const Questions = ({ t, card, english }) => {
+        if (!card) return null;
+        const row = (q, i, tone) => (
+            <div key={i} style={{ display: 'flex', gap: 10, alignItems: 'flex-start', padding: '10px 0', borderTop: i ? `1px solid ${t.line}` : 'none' }}>
+                <span style={{ flexShrink: 0, width: 26, height: 26, borderRadius: 9, background: t[tone].f, color: '#fff', fontFamily: FRED, fontWeight: 700, fontSize: 14, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{typeof i === 'number' ? i + 1 : i}</span>
+                <div>
+                    <p style={{ fontFamily: NUN, fontWeight: 800, fontSize: 16, color: t.ink, margin: 0 }}>{q.es}</p>
+                    {english && <p style={{ fontFamily: NUN, fontWeight: 700, fontSize: 14, color: t.green.f, margin: '2px 0 0' }}>{q.en}</p>}
+                </div>
+            </div>
+        );
+        return (
+            <Card t={t} className="pop-in">
+                <Label t={t} color={t.purple.f}>Preguntas de la historia</Label>
+                {(card.followUps || []).map((q, i) => row(q, i, 'purple'))}
+                <div style={{ marginTop: 12 }}>
+                    <Label t={t} color={t.yellow.e}>Comodines · si se atora</Label>
+                    {WILDCARDS.map((q, i) => row(q, i, 'yellow'))}
+                </div>
+            </Card>
+        );
+    };
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // ALUMNO
+    // ═══════════════════════════════════════════════════════════════════════
+    const StudentView = ({ t, room, me, act }) => {
+        const players = room.players || {};
+        const nameOf = (u) => players[u]?.name || '…';
+        const card = room.deck.find(c => c.id === room.cardId);
+        const isSpeaker = room.speaker === me;
+        const isAsker = room.asker === me;
+        const left = useCountdown(room.gameState === 'prep' ? room.prepToken : null, room.prepLen || 0);
+        const gs = room.gameState;
+
+        if (gs === 'lobby') return <Waiting t={t} emoji="👋" title={`¡Listo, ${nameOf(me)}!`} text="Espera a que el profe reparta los retos." />;
+
+        if (gs === 'pick') {
+            const target = room.assign?.[me];
+            const mine = room.picks?.[target];
+            if (!target || !room.offers?.[me]) return <Waiting t={t} emoji="👀" title="Esta ronda escuchas" text="Te toca en la siguiente." />;
+            if (mine) {
+                const c = room.deck.find(x => x.id === mine);
+                return <Waiting t={t} emoji="✅" title={`Le escogiste a ${nameOf(target)}:`} text={c ? `“${cap(c.title)}”. Espera a los demás.` : ''} />;
+            }
+            return (
+                <div>
+                    <Label t={t} color={t.flame.f}>Ronda {room.round}</Label>
+                    <Big t={t}>Escoge el reto de {nameOf(target)}</Big>
+                    <Small t={t}>Toca el tema del que quieres que te cuente.</Small>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 16 }}>
+                        {room.offers[me].map(id => {
+                            const c = room.deck.find(x => x.id === id);
+                            return (
+                                <button key={id} onClick={() => act.pick(target, id)} className="g-tile"
+                                    style={{ '--c2': t.cardEdge, textAlign: 'left', padding: '16px 16px', borderRadius: 18, border: 'none', background: t.card, cursor: 'pointer', minHeight: 56 }}>
+                                    <span style={{ ...GLBL, color: t.ink2, display: 'block', marginBottom: 3 }}>Tell me about…</span>
+                                    <span style={{ fontFamily: FRED, fontWeight: 600, fontSize: 17, color: t.ink }}>{c ? c.title : id}</span>
+                                </button>
+                            );
+                        })}
+                    </div>
+                </div>
+            );
+        }
+
+        if (gs === 'order') return <Waiting t={t} emoji="🪙" title="¿Quién empieza?" text="El profe está escogiendo. Si quieres ir tú, ¡apúntate en voz alta!" />;
+
+        if (gs === 'prep' || gs === 'talk') {
+            if (isSpeaker) return (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                    {gs === 'prep'
+                        ? <Card t={t} style={{ textAlign: 'center', padding: 14, background: `linear-gradient(150deg, ${t.flame.f}, ${t.flame.e})` }}>
+                              <p style={{ ...GLBL, color: '#fff', margin: 0 }}>Prepara tus ideas</p>
+                              <p style={{ fontFamily: FRED, fontWeight: 700, fontSize: 40, color: '#fff', margin: 0 }}>{left > 0 ? fmt(left) : '¡A contar!'}</p>
+                              <p style={{ fontFamily: NUN, fontWeight: 700, fontSize: 13, color: '#fff', margin: 0, opacity: .9 }}>Usa mínimo 2 regulares, 2 irregulares y 1 combinación.</p>
+                          </Card>
+                        : <Card t={t} className="pulse-ring" style={{ textAlign: 'center', padding: 14, background: `linear-gradient(150deg, ${t.green.f}, ${t.green.e})` }}>
+                              <p style={{ fontFamily: FRED, fontWeight: 700, fontSize: 26, color: '#fff', margin: 0 }}>🗣️ ¡Cuéntanos!</p>
+                              <p style={{ fontFamily: NUN, fontWeight: 700, fontSize: 13, color: '#fff', margin: 0, opacity: .9 }}>{nameOf(room.asker)} te va a hacer preguntas.</p>
+                          </Card>}
+                    <CardFull t={t} card={card} />
+                </div>
+            );
+            if (isAsker) return (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                    <Card t={t} style={{ padding: 16 }}>
+                        <Label t={t} color={t.purple.f}>{gs === 'prep' ? `${nameOf(room.speaker)} se prepara · ${left > 0 ? fmt(left) : '¡ya!'}` : `${nameOf(room.speaker)} está contando`}</Label>
+                        <Big t={t}>Tú le preguntas</Big>
+                        <Small t={t}>Di las preguntas <b>en inglés</b>. Hazlas al final, o antes si ves que se atora.</Small>
+                        <Small t={t} style={{ marginTop: 10 }}>Tema: <b style={{ color: t.ink }}>“{card ? cap(card.title) : ''}”</b></Small>
+                    </Card>
+                    <Questions t={t} card={card} />
+                </div>
+            );
+            return (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                    <Waiting t={t} emoji="👂" title={`Escucha a ${nameOf(room.speaker)}`} text={card ? `“${cap(card.title)}”` : ''} />
+                    <Card t={t}>
+                        <Label t={t} color={t.yellow.e}>Si quieres preguntarle algo</Label>
+                        {WILDCARDS.map(q => <p key={q.es} style={{ fontFamily: NUN, fontWeight: 800, fontSize: 15, color: t.ink, margin: '6px 0 0' }}>{q.es}</p>)}
+                    </Card>
+                </div>
+            );
+        }
+
+        if (gs === 'review') {
+            const notes = room.marks?.notes || [];
+            return (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                    <Waiting t={t} emoji="👏" title={isSpeaker ? '¡Bien contado!' : `${nameOf(room.speaker)} terminó`} text="Ahora la corrección en voz alta con el profe." />
+                    {notes.length > 0 && (
+                        <Card t={t}>
+                            <Label t={t} color={t.pink.f}>Para corregir</Label>
+                            {notes.map((n, i) => <p key={i} style={{ fontFamily: NUN, fontWeight: 800, fontSize: 15, color: t.ink, margin: '6px 0 0' }}>• {n}</p>)}
+                        </Card>
+                    )}
+                </div>
+            );
+        }
+
+        if (gs === 'roundEnd') return <Waiting t={t} emoji="🔁" title="¡Ronda terminada!" text="Espera la siguiente: te van a salir 5 temas nuevos para tu compañero." />;
+        if (gs === 'end') return <Waiting t={t} emoji="🎉" title="¡Gracias por platicar!" text="Para salir, solo cierra esta pestaña de tu navegador." />;
+        return null;
+    };
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // HOST
+    // ═══════════════════════════════════════════════════════════════════════
+    const HostView = ({ t, room, code, act }) => {
+        const players = room.players || {};
+        const uids = Object.keys(players);
+        const nameOf = (u) => players[u]?.name || '…';
+        const emojiOf = (u) => players[u]?.emoji || '🙂';
+        const card = room.deck.find(c => c.id === room.cardId);
+        const gs = room.gameState;
+        const left = useCountdown(gs === 'prep' ? room.prepToken : null, room.prepLen || 0);
+        const [note, setNote] = useState('');
+        const [flipping, setFlipping] = useState(false);
+        const [elapsed, setElapsed] = useState(0);
+        useEffect(() => {
+            if (gs !== 'talk') return;
+            const s = Date.now(); setElapsed(0);
+            const id = setInterval(() => setElapsed(Math.floor((Date.now() - s) / 1000)), 1000);
+            return () => clearInterval(id);
+        }, [gs, room.speaker]);
+        // Se acaba el tiempo de preparar → pasa sola a contar. Solo el host escribe.
+        useEffect(() => { if (gs === 'prep' && room.prepToken && left === 0) act.startTalk(); }, [left, gs]);
+
+        const link = `${location.origin}${location.pathname}?student=true&code=${code}`;
+        const familyCount = room.deck.filter(c => c.family).length;
+        const pending = uids.filter(u => !(room.done || []).includes(u) && room.picks?.[u]);
+
+        const Row = ({ u, right }) => (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 14px', background: t.card, borderRadius: 18, boxShadow: t.softShadow }}>
+                <span style={{ fontSize: 22 }}>{emojiOf(u)}</span>
+                <span style={{ flex: 1, fontFamily: FRED, fontWeight: 600, fontSize: 16, color: t.ink }}>{nameOf(u)}</span>
+                {right}
+            </div>
+        );
+        const Toggle = ({ on, onClick, children }) => (
+            <button onClick={onClick} className="g-tile" style={{
+                '--c2': on ? t.green.e : t.cardEdge, border: 'none', cursor: 'pointer', borderRadius: 14, padding: '10px 14px', minHeight: 44,
+                background: on ? t.green.f : t.card, color: on ? '#fff' : t.ink, fontFamily: FRED, fontWeight: 600, fontSize: 14
+            }}>{children}</button>
+        );
+
+        if (gs === 'lobby') return (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                <Card t={t} style={{ textAlign: 'center' }}>
+                    <Label t={t}>Código de la sala</Label>
+                    <p style={{ fontFamily: FRED, fontWeight: 700, fontSize: 56, letterSpacing: '.12em', color: t.flame.f, margin: 0, lineHeight: 1 }}>{code}</p>
+                    <Small t={t} style={{ wordBreak: 'break-all' }}>{link}</Small>
+                    <Btn3D t={t} tone="blue" onClick={() => { try { navigator.clipboard.writeText(link); } catch (e) {} }} style={{ marginTop: 12 }}>Copiar link</Btn3D>
+                </Card>
+                <Card t={t}>
+                    <Label t={t}>Tiempo para preparar</Label>
+                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                        {PREP_OPTIONS.map(s => <Toggle key={s} on={room.prepSec === s} onClick={() => act.set({ prepSec: s })}>{s} s</Toggle>)}
+                    </div>
+                    {familyCount > 0 && <>
+                        <Label t={t}><span style={{ display: 'block', marginTop: 16 }}>Tarjetas de familia ({familyCount})</span></Label>
+                        <Toggle on={!room.hideFamily} onClick={() => act.set({ hideFamily: !room.hideFamily })}>{room.hideFamily ? 'Apagadas' : 'Encendidas'}</Toggle>
+                        <Small t={t}>Apágalas si está alguien que no toca temas de familia.</Small>
+                    </>}
+                </Card>
+                <Label t={t}>Alumnos en la sala ({uids.length})</Label>
+                {uids.length === 0 && <Small t={t}>Aún no entra nadie.</Small>}
+                {uids.map(u => <Row key={u} u={u} right={<button onClick={() => act.kick(u)} style={{ border: 'none', background: 'none', color: t.faint, cursor: 'pointer', fontSize: 13, fontFamily: FRED }}>Sacar</button>} />)}
+                <Btn3D t={t} tone="flame" big disabled={uids.length < 2} onClick={act.deal}>Repartir retos</Btn3D>
+                {uids.length < 2 && <Small t={t} style={{ textAlign: 'center' }}>Se necesitan mínimo 2 alumnos.</Small>}
+            </div>
+        );
+
+        if (gs === 'pick') return (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <Waiting t={t} emoji="🃏" title={`Ronda ${room.round}: escogiendo retos`} text="A cada quien le salen 5 temas para su compañero." />
+                {Object.entries(room.assign || {}).map(([ch, tg]) => {
+                    const ok = room.picks?.[tg];
+                    return <Row key={ch} u={ch} right={<span style={{ fontFamily: FRED, fontWeight: 600, fontSize: 13, color: ok ? t.green.f : t.ink2 }}>{ok ? `✓ para ${nameOf(tg)}` : `escoge para ${nameOf(tg)}…`}</span>} />;
+                })}
+            </div>
+        );
+
+        if (gs === 'order') return (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <Card t={t} style={{ textAlign: 'center' }}>
+                    <div className={flipping ? 'coin-flip' : ''} style={{ fontSize: 54, display: 'inline-block' }}>🪙</div>
+                    <Big t={t}>¿Quién cuenta ahora?</Big>
+                    <Small t={t}>Tira la moneda, escoge tú o pasa al que se apunte.</Small>
+                    <Btn3D t={t} tone="yellow" disabled={flipping} onClick={() => {
+                        setFlipping(true);
+                        const u = pending[Math.floor(Math.random() * pending.length)];
+                        setTimeout(() => { setFlipping(false); act.startTurn(u); }, 1100);
+                    }} style={{ marginTop: 12 }}>Tirar la moneda</Btn3D>
+                </Card>
+                {pending.map(u => <Row key={u} u={u} right={<Btn3D t={t} tone="purple" onClick={() => act.startTurn(u)}>Que cuente</Btn3D>} />)}
+            </div>
+        );
+
+        if (gs === 'prep' || gs === 'talk') {
+            const said = room.marks?.said || [];
+            const notes = room.marks?.notes || [];
+            return (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                    <Card t={t} style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+                        <div style={{ flex: 1, minWidth: 200 }}>
+                            <Label t={t} color={gs === 'prep' ? t.flame.f : t.green.f}>{gs === 'prep' ? 'Preparando' : 'Contando'}</Label>
+                            <Big t={t}>{emojiOf(room.speaker)} {nameOf(room.speaker)} cuenta · {nameOf(room.asker)} pregunta</Big>
+                        </div>
+                        <p style={{ fontFamily: FRED, fontWeight: 700, fontSize: 34, color: gs === 'prep' ? t.flame.f : t.ink2, margin: 0 }}>
+                            {gs === 'prep' ? fmt(left) : fmt(elapsed)}
+                        </p>
+                        {gs === 'prep'
+                            ? <div style={{ display: 'flex', gap: 8 }}>
+                                  <Btn3D t={t} tone="blue" onClick={() => act.addTime(left)}>+30 s</Btn3D>
+                                  <Btn3D t={t} tone="green" onClick={act.startTalk}>¡A contar!</Btn3D>
+                              </div>
+                            : <Btn3D t={t} tone="flame" onClick={act.endTurn}>Terminar turno</Btn3D>}
+                    </Card>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 14, alignItems: 'start' }}>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                            <CardFull t={t} card={card} said={said} onToggle={act.toggleSaid} compact />
+                            <Small t={t}>Toca los verbos y combinaciones que sí dijo.</Small>
+                            <Card t={t}>
+                                <Label t={t} color={t.pink.f}>Errores para corregir</Label>
+                                <form onSubmit={e => { e.preventDefault(); if (note.trim()) { act.addNote(note.trim()); setNote(''); } }} style={{ display: 'flex', gap: 8 }}>
+                                    <input value={note} onChange={e => setNote(e.target.value)} placeholder="Ej. I goed → I went"
+                                        style={{ flex: 1, minWidth: 0, padding: '10px 12px', borderRadius: 12, border: `1px solid ${t.line}`, background: t.cardSub, color: t.ink, fontFamily: NUN, fontWeight: 700 }} />
+                                    <Btn3D t={t} tone="pink" onClick={() => {}} style={{ padding: '10px 14px' }}>+</Btn3D>
+                                </form>
+                                {notes.map((n, i) => (
+                                    <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8 }}>
+                                        <span style={{ flex: 1, fontFamily: NUN, fontWeight: 800, fontSize: 15, color: t.ink }}>• {n}</span>
+                                        <button onClick={() => act.delNote(i)} aria-label="Quitar" style={{ border: 'none', background: 'none', color: t.faint, cursor: 'pointer', fontSize: 18 }}>×</button>
+                                    </div>
+                                ))}
+                            </Card>
+                        </div>
+                        <Questions t={t} card={card} english />
+                    </div>
+                </div>
+            );
+        }
+
+        if (gs === 'review') {
+            const said = room.marks?.said || [];
+            const notes = room.marks?.notes || [];
+            const all = card ? [...card.regular, ...card.irregular, ...card.combos] : [];
+            const missing = all.filter(v => !said.includes(v));
+            const more = uids.some(u => !(room.done || []).includes(u) && room.picks?.[u] && u !== room.speaker);
+            return (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                    <Waiting t={t} emoji="📝" title={`Corrección de ${nameOf(room.speaker)}`} text="Léele sus errores y que los vuelva a decir bien." />
+                    <Card t={t}>
+                        <Label t={t} color={t.pink.f}>Errores</Label>
+                        {notes.length ? notes.map((n, i) => <p key={i} style={{ fontFamily: NUN, fontWeight: 800, fontSize: 17, color: t.ink, margin: '6px 0 0' }}>• {n}</p>) : <Small t={t}>Sin errores apuntados.</Small>}
+                    </Card>
+                    <Card t={t}>
+                        <Label t={t} color={t.green.f}>Sí usó ({said.length})</Label>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>{said.map(v => <Chip key={v} t={t} on>{v}</Chip>)}</div>
+                        <Label t={t}><span style={{ display: 'block', marginTop: 14 }}>No usó</span></Label>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>{missing.map(v => <Chip key={v} t={t}>{v}</Chip>)}</div>
+                    </Card>
+                    <Btn3D t={t} tone="purple" big onClick={act.nextTurn}>{more ? 'Siguiente turno' : 'Cerrar la ronda'}</Btn3D>
+                </div>
+            );
+        }
+
+        if (gs === 'roundEnd') return (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                <Waiting t={t} emoji="🔁" title={`Ronda ${room.round} terminada`} text="En la nueva ronda a cada quien le salen 5 temas nuevos." />
+                <Btn3D t={t} tone="flame" big onClick={act.deal}>Nueva ronda</Btn3D>
+                <Btn3D t={t} tone="blue" onClick={act.end}>Terminar la clase</Btn3D>
+            </div>
+        );
+
+        if (gs === 'end') {
+            const hist = room.history || [];
+            return (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                    <Waiting t={t} emoji="🎉" title="¡Clase terminada!" text="Así quedó cada turno." />
+                    {hist.map((h, i) => {
+                        const c = room.deck.find(x => x.id === h.cardId);
+                        return (
+                            <Card t={t} key={i}>
+                                <Label t={t}>Ronda {h.round} · {nameOf(h.speaker)}</Label>
+                                <p style={{ fontFamily: FRED, fontWeight: 600, fontSize: 16, color: t.ink, margin: 0 }}>{c ? cap(c.title) : ''}</p>
+                                <Small t={t}>Usó {h.said.length}: {h.said.join(', ') || '—'}</Small>
+                                {h.notes.length > 0 && <Small t={t}>Errores: {h.notes.join(' · ')}</Small>}
+                            </Card>
+                        );
+                    })}
+                </div>
+            );
+        }
+        return null;
+    };
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // SALA — suscripción y acciones
+    // ═══════════════════════════════════════════════════════════════════════
+    const Arena = ({ user, code, onMenu }) => {
+        const t = useTheme();
+        const [room, setRoom] = useState(null);
+        const roomRef = useRef(null);
+        roomRef.current = room;
+        const ref = doc(db, ROOMS_PATH, code);
+
+        useEffect(() => { ssSet(SS_ROOM, code); }, [code]);
+        useEffect(() => {
+            const unsub = onSnapshot(ref, (snap) => {
+                if (!snap.exists()) { ssDel(SS_ROOM); alert('La sala se cerró.'); onMenu(); return; }
+                setRoom(snap.data());
+            });
+            return () => unsub();
+        }, [code]);
+
+        // Cuando todos escogieron, pasa solo a "¿quién empieza?". Lo escribe solo el host.
+        useEffect(() => {
+            if (!room || room.hostUid !== user.uid || room.gameState !== 'pick') return;
+            const targets = Object.entries(room.assign || {}).filter(([ch]) => (room.offers || {})[ch]?.length).map(([, tg]) => tg);
+            if (targets.length && targets.every(tg => room.picks?.[tg])) updateDoc(ref, { gameState: 'order' }).catch(e => console.error(e));
+        }, [room?.gameState, room?.picks]);
+
+        if (!room) return (
+            <div style={{ minHeight: '100dvh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: t.bg }}>
+                <div className="animate-spin" style={{ width: 48, height: 48, borderRadius: '50%', border: `4px solid ${t.line}`, borderTopColor: t.purple.f }}/>
+            </div>
+        );
+
+        const isHost = room.hostUid === user.uid;
+        const up = (patch) => updateDoc(ref, patch).catch(e => console.error(e));
+        const r = () => roomRef.current;
+
+        const act = {
+            set: (patch) => up(patch),
+            kick: (u) => { const p = { ...r().players }; delete p[u]; up({ players: p }); },
+            deal: () => up({ ...deal(r()), gameState: 'pick', round: r().gameState === 'lobby' ? 1 : (r().round || 1) + 1, speaker: null, asker: null, cardId: null }),
+            pick: (target, cardId) => up({ [`picks.${target}`]: cardId }),
+            startTurn: (u) => {
+                const room = r();
+                const asker = Object.keys(room.assign || {}).find(c => room.assign[c] === u) || null;
+                up({ gameState: 'prep', speaker: u, asker, cardId: room.picks[u], prepLen: room.prepSec || 60, prepToken: Date.now(), marks: { said: [], notes: [] } });
+            },
+            addTime: (left) => up({ prepLen: left + 30, prepToken: Date.now() }),
+            startTalk: () => { if (r().gameState === 'prep') up({ gameState: 'talk' }); },
+            toggleSaid: (v) => {
+                const said = r().marks?.said || [];
+                up({ 'marks.said': said.includes(v) ? said.filter(x => x !== v) : [...said, v] });
+            },
+            addNote: (n) => up({ 'marks.notes': [...(r().marks?.notes || []), n] }),
+            delNote: (i) => up({ 'marks.notes': (r().marks?.notes || []).filter((_, j) => j !== i) }),
+            endTurn: () => {
+                const room = r();
+                up({
+                    gameState: 'review', done: [...(room.done || []), room.speaker],
+                    history: [...(room.history || []), { round: room.round, speaker: room.speaker, cardId: room.cardId, said: room.marks?.said || [], notes: room.marks?.notes || [] }]
+                });
+            },
+            nextTurn: () => {
+                const room = r();
+                const pending = Object.keys(room.players || {}).filter(u => !(room.done || []).includes(u) && room.picks?.[u]);
+                up({ gameState: pending.length ? 'order' : 'roundEnd' });
+            },
+            end: () => up({ gameState: 'end' }),
+        };
+
+        const me = user.uid;
+        const inRoom = !!room.players?.[me];
+        const sub = isHost
+            ? (room.gameState === 'lobby' ? 'Sala abierta · esperando alumnos' : `Ronda ${room.round || 1} · sala ${code}`)
+            : (room.players?.[me]?.name ? `Ronda ${room.round || 1}` : 'Entrando…');
+        const role = !isHost && (room.speaker === me ? { tone: 'flame', txt: 'Cuentas' } : room.asker === me ? { tone: 'purple', txt: 'Preguntas' } : null);
+        const showRole = role && (room.gameState === 'prep' || room.gameState === 'talk');
+
+        return (
+            <div style={{ height: '100dvh', display: 'flex', flexDirection: 'column', background: t.bg }}>
+                <Header t={t} sub={sub} onBack={() => { window.location.href = 'hub.html'; }}
+                    marker={isHost ? <Pill t={t}>🔑 {code}</Pill> : showRole ? <Pill t={t} tone={role.tone}>{role.txt}</Pill> : null} />
+                <Scroll max={isHost ? 980 : 560}>
+                    {isHost
+                        ? <HostView t={t} room={room} code={code} act={act} />
+                        : inRoom
+                            ? <StudentView t={t} room={room} me={me} act={act} />
+                            : <Waiting t={t} emoji="🚪" title="Ya no estás en la sala" text="Pídele al profe el código y vuelve a entrar." />}
+                </Scroll>
+            </div>
+        );
+    };
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // APP
+    // ═══════════════════════════════════════════════════════════════════════
+    const RULES = [
+        { e: '🃏', t: 'Le escoges el tema a tu compañero de entre 5, y él te lo escoge a ti.' },
+        { e: '⏱️', t: 'Tienes un ratito para preparar tu historia con los verbos de tu tarjeta. Luego la cuentas en pasado.' },
+        { e: '❓', t: 'Cuando cuenta tu compañero, te salen preguntas en español: hazlas en inglés para ayudarlo a seguir.' },
+    ];
+
+    const App = () => {
+        const t = useTheme();
+        const [user, setUser] = useState(null);
+        const [code, setCode] = useState('');
+        const [busy, setBusy] = useState(false);
+        const [err, setErr] = useState('');
+        const [showRules, setShowRules] = useState(!STUDENT);
+        const [bankId, setBankId] = useState(BANKS[0]?.id || '');
+        const savedCode = ssGet(SS_ROOM) || '';
+
+        useEffect(() => onAuthStateChanged(auth, async (u) => {
+            if (u) setUser(u);
+            else { try { await signInAnonymously(auth); } catch (e) { console.error(e); setErr('No se pudo conectar.'); } }
+        }), []);
+
+        // Recarga a media clase: si este device ya estaba en la sala, regresa solo.
+        useEffect(() => {
+            if (!user || code || !savedCode) return;
+            (async () => {
+                try {
+                    const snap = await getDoc(doc(db, ROOMS_PATH, savedCode));
+                    const d = snap.exists() && snap.data();
+                    if (d && d.game === GAME_TAG && (d.hostUid === user.uid || d.players?.[user.uid])) setCode(savedCode);
+                    else ssDel(SS_ROOM);
+                } catch (e) {}
+            })();
+        }, [user]);
+
+        const createRoom = async () => {
+            const bank = BANKS.find(b => b.id === bankId);
+            if (!user || !bank) return;
+            setBusy(true); setErr('');
+            try {
+                let c = '';
+                for (let i = 0; i < 6; i++) {
+                    const cand = genCode();
+                    const s = await getDoc(doc(db, ROOMS_PATH, cand));
+                    if (!s.exists()) { c = cand; break; }
+                }
+                if (!c) { setErr('No se pudo apartar un código. Intenta otra vez.'); setBusy(false); return; }
+                // El mazo se copia a la sala: todos ven las mismas tarjetas aunque
+                // el archivo de bancos cambie a media clase.
+                await setDoc(doc(db, ROOMS_PATH, c), {
+                    game: GAME_TAG, hostUid: user.uid, bankId: bank.id, title: bank.title,
+                    deck: bank.cards, gameState: 'lobby', players: {}, prepSec: 60, hideFamily: false,
+                    round: 0, assign: {}, offers: {}, picks: {}, used: [], seen: [], done: [],
+                    speaker: null, asker: null, cardId: null, marks: { said: [], notes: [] }, history: [],
+                    createdAt: Date.now()
+                });
+                setCode(c);
+            } catch (e) { console.error(e); setErr('No se pudo crear la sala.'); }
+            setBusy(false);
+        };
+
+        const joinRoom = async ({ code: c, name, emoji }) => {
+            c = (c || '').trim();
+            if (c.length < 4) { setErr('El código son 4 dígitos.'); return; }
+            if (!user) return;
+            setBusy(true); setErr('');
+            try {
+                const ref = doc(db, ROOMS_PATH, c);
+                const snap = await getDoc(ref);
+                if (!snap.exists()) { setErr('Ese código no existe.'); setBusy(false); return; }
+                if (snap.data().game !== GAME_TAG) { setErr('Ese código es de otro juego.'); setBusy(false); return; }
+                const nick = (name || 'Alumno').trim().slice(0, 14);
+                safeSet('periplo_student_name', nick);
+                if (emoji) safeSet('periplo_student_emoji', emoji);
+                await updateDoc(ref, { [`players.${user.uid}`]: { name: nick, emoji: emoji || '🙂', joinedAt: Date.now() } });
+                setCode(c);
+            } catch (e) { console.error(e); setErr('No se pudo entrar a la sala.'); }
+            setBusy(false);
+        };
+
+        const backToMenu = () => { ssDel(SS_ROOM); setCode(''); };
+
+        if (!user) return (
+            <div style={{ minHeight: '100dvh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: t.bg }}>
+                {err ? <p style={{ fontFamily: FRED, color: t.pink.f }}>{err}</p>
+                     : <div className="animate-spin" style={{ width: 48, height: 48, borderRadius: '50%', border: `4px solid ${t.line}`, borderTopColor: t.purple.f }}/>}
+            </div>
+        );
+
+        if (code) return <Arena user={user} code={code} onMenu={backToMenu} />;
+
+        if (STUDENT) return (
+            <JoinScreen emoji="🗣️" title="Tell me about" subtitle="Cuenta tu historia en pasado"
+                accent="flame" rules={RULES} busy={busy} error={err} onJoin={joinRoom} />
+        );
+
+        if (showRules) return (
+            <WelcomeScreen emoji="🗣️" title="Instrucciones de la dinámica" subtitle="Tell me about"
+                accent="flame" rules={[...RULES, { e: '📝', t: 'Tú, en el host: ves todo en inglés, marcas los verbos que sí usó y apuntas errores para la corrección.' }]}
+                cta="Entendido, ¡A jugar!" onStart={() => setShowRules(false)}
+                onBack={() => { window.location.href = 'hub.html'; }} />
+        );
+
+        return (
+            <div style={{ height: '100dvh', display: 'flex', flexDirection: 'column', background: t.bg }}>
+                <Header t={t} sub="Abre una sala" onBack={() => { window.location.href = 'hub.html'; }}
+                    marker={<RoundBtn t={t} label="Cómo se juega" onClick={() => setShowRules(true)}>?</RoundBtn>} />
+                <Scroll max={460}>
+                    <div style={{ textAlign: 'center', margin: '10px 0 22px' }}>
+                        <div style={{ fontSize: 56, lineHeight: 1 }}>🗣️</div>
+                        <h1 style={{ fontFamily: FRED, fontWeight: 700, fontSize: 31, color: t.ink, margin: '8px 0 0' }}>Tell me about</h1>
+                        <p style={{ ...GLBL, color: t.flame.f, marginTop: 6 }}>Cuenta tu historia en pasado</p>
+                    </div>
+                    <Label t={t}>Mazo</Label>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 18 }}>
+                        {BANKS.map(b => (
+                            <button key={b.id} onClick={() => setBankId(b.id)} className="g-tile" style={{
+                                '--c2': bankId === b.id ? t.flame.e : t.cardEdge, textAlign: 'left', padding: '14px 16px', borderRadius: 18, cursor: 'pointer',
+                                border: `2px solid ${bankId === b.id ? t.flame.f : 'transparent'}`, background: t.card
+                            }}>
+                                <span style={{ fontFamily: FRED, fontWeight: 600, fontSize: 17, color: t.ink, display: 'block' }}>{b.title}</span>
+                                <span style={{ fontFamily: NUN, fontWeight: 700, fontSize: 13, color: t.ink2 }}>{b.sub}</span>
+                            </button>
+                        ))}
+                    </div>
+                    <Btn3D t={t} tone="flame" big disabled={busy || !bankId} onClick={createRoom} style={{ width: '100%' }}>
+                        {busy ? 'Abriendo…' : 'Crear sala'}
+                    </Btn3D>
+                    {err && <p style={{ fontFamily: NUN, fontWeight: 800, fontSize: 13, color: t.pink.f, textAlign: 'center', marginTop: 12 }}>{err}</p>}
+                </Scroll>
+            </div>
+        );
+    };
+
+    createRoot(document.getElementById('root')).render(<App />);
+</script>
+<script>window.PERIPLO_GAMEBAR_NO_SOUND = true;</script>
+<script src="periplo-gamebar.js"></script>
+</body>
+</html>

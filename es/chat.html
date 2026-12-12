@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Chat</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+  /* Tokens: los dos temas llevan EXACTAMENTE las mismas llaves (una llave solo en light sale invisible en dark) */
+  :root { --ink: #2b2d42;
+          --nav-bg: rgba(255,255,255,0.92); --nav-edge: rgba(50,40,30,0.07); --h-ink: #33303B; --h-ink2: #8A8295;
+          --h-card: #FFFFFF; --h-card-edge: #EAD9BE; --p-f: #8B6CF0; --p-e: #6747D2;
+          --chat-bg: #EFE7DA; --bot-bg: #FFFFFF; --bot-ink: #2b2d42; --me-bg: #D3F8C2; --me-ink: #1d3b12; --me-sub: #4d7a3a;
+          --bar-bg: #FFFFFF; --dock-bg: #FFFFFF; --dock-edge: #E6DCCB; --chip-bg: #F1F4FF; --chip-edge: #2b2d42; --chip-ink: #2b2d42;
+          --slot-edge: #C9BFAE; --es-bg: #FFF4D6; --es-ink: #6b4e00; --muted: #8A8295; }
+  :root[data-theme="dark"] { --ink: #2b2d42;
+          --nav-bg: rgba(36,30,68,0.94); --nav-edge: rgba(255,255,255,0.08); --h-ink: #FBF7FF; --h-ink2: #A79FC9;
+          --h-card: #2A2350; --h-card-edge: #15102E; --p-f: #A98BFF; --p-e: #7553E0;
+          --chat-bg: #17132E; --bot-bg: #2A2350; --bot-ink: #FBF7FF; --me-bg: #1F5A3A; --me-ink: #E8FFE9; --me-sub: #9fd8a9;
+          --bar-bg: #221C45; --dock-bg: #221C45; --dock-edge: #15102E; --chip-bg: #352C66; --chip-edge: #0d0a20; --chip-ink: #FBF7FF;
+          --slot-edge: #4a4180; --es-bg: #3b3200; --es-ink: #ffe28a; --muted: #A79FC9; }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Fredoka', system-ui, sans-serif; color: var(--ink);
+               user-select: none; -webkit-user-select: none; }
+  body { display: flex; flex-direction: column; background: var(--chat-bg); }
+
+  /* ── Encabezado estándar de renderer: [P] Nombre / subtítulo · marcador · ⏸ ── */
+  header { flex-shrink: 0; display: flex; align-items: center; gap: 8px; z-index: 5;
+           padding: max(12px, calc(env(safe-area-inset-top, 0px) + 20px)) 12px 10px 12px;
+           background: var(--nav-bg); border-bottom: 1px solid var(--nav-edge); backdrop-filter: blur(8px); }
+  .g-tile { transition: transform .08s ease, box-shadow .08s ease; box-shadow: 0 3px 0 var(--c2); }
+  .g-tile:active { transform: translateY(3px); box-shadow: 0 0 0 var(--c2); }
+  .pbadge { --c2: var(--p-e); width: 44px; height: 44px; flex-shrink: 0; border-radius: 14px; border: none;
+            background: linear-gradient(150deg, var(--p-f), var(--p-e)); cursor: pointer; display: flex; align-items: center;
+            justify-content: center; color: #fff; font-family: Fredoka, sans-serif; font-weight: 700; font-size: 19px; }
+  div.pbadge { cursor: default; }
+  .h-title { flex: 1; min-width: 0; }
+  .h-title p:first-child { font-family: Fredoka, sans-serif; font-weight: 700; font-size: 17px; color: var(--h-ink); line-height: 1.1; }
+  .h-title p:last-child { font-family: Nunito, sans-serif; font-weight: 700; font-size: 12px; color: var(--h-ink2); margin-top: 2px;
+                          white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .h-score { flex-shrink: 0; height: 44px; display: flex; align-items: center; gap: 4px; padding: 0 12px; border-radius: 14px;
+             background: var(--h-card); box-shadow: 0 3px 0 var(--h-card-edge); font-family: Fredoka, sans-serif; font-weight: 700; font-size: 18px; color: var(--h-ink); }
+  .h-score small { font-size: 13px; color: var(--h-ink2); font-weight: 600; }
+  .roundbtn { --c2: var(--h-card-edge); width: 44px; height: 44px; border-radius: 14px; flex-shrink: 0; background: var(--h-card);
+              border: none; color: var(--h-ink2); cursor: pointer; display: flex; align-items: center; justify-content: center; }
+
+  /* ── Escenario: teléfono ── */
+  #contact { flex-shrink: 0; display: flex; align-items: center; gap: 10px; padding: 8px 14px; background: var(--bar-bg);
+             border-bottom: 1px solid var(--dock-edge); }
+  #avatar { width: 40px; height: 40px; border-radius: 50%; background: #ffd166; display: flex; align-items: center; justify-content: center; font-size: 22px; flex-shrink: 0; }
+  #cName { font-weight: 700; font-size: 16px; color: var(--h-ink); line-height: 1.1; }
+  #cStatus { font-family: Nunito, sans-serif; font-weight: 700; font-size: 12px; color: #2ec27e; }
+  #chat { flex: 1; min-height: 0; overflow-y: auto; padding: 14px 12px 18px; display: flex; flex-direction: column; gap: 8px; }
+  .msg { max-width: 82%; padding: 8px 12px 9px; border-radius: 18px; font-family: Nunito, sans-serif; font-weight: 700; font-size: 16px;
+         line-height: 1.3; animation: msgIn .25s ease-out; box-shadow: 0 1px 1px rgba(0,0,0,.08); }
+  .msg.bot { align-self: flex-start; background: var(--bot-bg); color: var(--bot-ink); border-top-left-radius: 6px; }
+  .msg.me { align-self: flex-end; background: var(--me-bg); color: var(--me-ink); border-top-right-radius: 6px; cursor: pointer; }
+  .msg.me .en { font-family: Fredoka, sans-serif; font-weight: 600; font-size: 18px; }
+  .msg.me .es { display: block; font-size: 13px; color: var(--me-sub); margin-top: 2px; }
+  .vnote { display: flex; align-items: center; gap: 6px; background: rgba(0,0,0,.14); border: none; border-radius: 12px; padding: 5px 10px;
+           margin-bottom: 4px; font-family: Nunito, sans-serif; font-weight: 800; font-size: 14px; color: inherit; cursor: pointer; }
+  .vnote .wave { width: 64px; height: 12px; opacity: .6; border-radius: 2px;
+                 background: repeating-linear-gradient(90deg, currentColor 0 2px, transparent 2px 5px); }
+  .vscore { display: inline-block; margin-top: 5px; font-family: Nunito, sans-serif; font-weight: 800; font-size: 13px; padding: 2px 8px;
+            border-radius: 10px; background: #6ee7a8; color: #2b2d42; }
+  .vscore.mid { background: #ffd166; } .vscore.low { background: #ff8fa3; }
+  .msg.me .ok { font-size: 12px; margin-left: 6px; }
+  .msg.bot .tr { display: block; margin-top: 4px; background: none; border: none; padding: 0; cursor: pointer; font-family: Nunito, sans-serif;
+                 font-weight: 800; font-size: 12px; color: var(--muted); text-decoration: underline; }
+  .msg.sys { align-self: center; max-width: 92%; background: #ffd166; color: #2b2d42; border-radius: 12px; font-size: 14px; font-weight: 800;
+             padding: 5px 12px; text-align: center; }
+  .msg.typing { display: flex; gap: 4px; padding: 12px 14px; }
+  .msg.typing i { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); animation: dot 1s infinite; }
+  .msg.typing i:nth-child(2) { animation-delay: .15s; } .msg.typing i:nth-child(3) { animation-delay: .3s; }
+  @keyframes dot { 0%, 100% { opacity: .3; transform: translateY(0); } 50% { opacity: 1; transform: translateY(-3px); } }
+  @keyframes msgIn { from { opacity: 0; transform: translateY(8px) scale(.97); } to { opacity: 1; transform: none; } }
+
+  /* ── Dock: cómo contestas (cambia por nivel). Sin scroll anidado: zona del pulgar ── */
+  #dock { flex-shrink: 0; background: var(--dock-bg); border-top: 2px solid var(--dock-edge);
+          padding: 10px 12px max(12px, env(safe-area-inset-bottom)); min-height: 120px; }
+  #dock.hidden { display: none; }
+  .dlabel { font-family: Nunito, sans-serif; font-weight: 800; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px;
+            display: flex; justify-content: space-between; align-items: center; }
+  .es-line { background: var(--es-bg); color: var(--es-ink); border-radius: 12px; padding: 7px 12px; font-weight: 600; font-size: 17px; margin-bottom: 8px; }
+  .built { min-height: 46px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 6px 4px; margin-bottom: 8px;
+           border-bottom: 3px dashed var(--slot-edge); font-size: 20px; font-weight: 600; color: var(--h-ink); }
+  /* La frase completa aparta su lugar (las fichas no brincan al crecer). Va con color transparente y no con
+     visibility: en iPhone la palabra que pasaba de hidden a visible no se pintaba hasta el siguiente toque
+     (Israel, 25-nov-2026). Ojo: lo de "tocaba Saturday y no salía arriba" resultó ser normW, no la pintura. */
+  .built span { display: inline-block; color: transparent; }
+  .built span.on { color: inherit; animation: pop .25s ease-out; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+  .chip { font-family: Fredoka, sans-serif; font-weight: 600; font-size: 19px; padding: 9px 14px; border-radius: 14px; cursor: pointer;
+          background: var(--chip-bg); color: var(--chip-ink); border: 3px solid var(--chip-edge); box-shadow: 0 4px 0 var(--chip-edge); }
+  .chip:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--chip-edge); }
+  .chip.used { visibility: hidden; }
+  .chip.glow { animation: glow 1s ease-in-out infinite; background: #ffd166; color: #2b2d42; }
+  .chip.shake { animation: shake .35s; background: #ff8fa3; color: #2b2d42; }
+  @keyframes glow { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+  @keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+  @keyframes pop { 0% { transform: scale(.6); } 70% { transform: scale(1.1); } 100% { transform: scale(1); } }
+  .listen { display: flex; justify-content: center; margin-bottom: 8px; }
+  .bigbtn { font-family: Fredoka, sans-serif; font-weight: 700; font-size: 18px; border: 4px solid var(--ink); border-radius: 18px; cursor: pointer;
+            padding: 10px 18px; background: #6ee7a8; color: #2b2d42; box-shadow: 0 5px 0 var(--ink); display: inline-flex; align-items: center; gap: 8px; }
+  .bigbtn:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--ink); }
+  .bigbtn.alt { background: #fff; }
+  .mic { width: 84px; height: 84px; border-radius: 50%; font-size: 36px; justify-content: center; padding: 0; background: #ff4d6d; color: #fff; }
+  .mic.rec { animation: recPulse 1s ease-in-out infinite; background: #e01e45; }
+  .mic.busy { background: #c9c3d6; }
+  @keyframes recPulse { 0%, 100% { box-shadow: 0 5px 0 var(--ink), 0 0 0 0 rgba(255,77,109,.6); } 50% { box-shadow: 0 5px 0 var(--ink), 0 0 0 14px rgba(255,77,109,0); } }
+  .microw { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  .michint { font-family: Nunito, sans-serif; font-weight: 800; font-size: 14px; color: var(--muted); text-align: center; }
+  .heard { font-family: Nunito, sans-serif; font-weight: 700; font-size: 15px; color: var(--h-ink); text-align: center; }
+  .heard b.hit { color: #1a9c5b; } .heard b.miss { color: #e01e45; text-decoration: underline wavy; }
+  .pscore { display: flex; align-items: center; justify-content: center; gap: 10px; }
+  .pnum { font-family: Fredoka, sans-serif; font-weight: 700; font-size: 28px; min-width: 60px; height: 46px; padding: 0 8px; border-radius: 14px;
+          display: flex; align-items: center; justify-content: center; border: 3px solid var(--ink); background: #6ee7a8; color: #2b2d42; }
+  .pnum.mid { background: #ffd166; } .pnum.low { background: #ff8fa3; }
+  .plbl { font-weight: 700; font-size: 19px; color: var(--h-ink); }
+  .ptip { font-family: Nunito, sans-serif; font-weight: 700; font-size: 15px; background: var(--es-bg); color: var(--es-ink); border-radius: 12px; padding: 6px 12px; text-align: center; }
+  .psub { font-family: Nunito, sans-serif; font-weight: 800; font-size: 12px; color: var(--muted); text-align: center; }
+  .heard b.warn { color: #c98a00; text-decoration: underline dotted; cursor: pointer; }
+  .btnrow { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+  .link { background: none; border: none; font-family: Nunito, sans-serif; font-weight: 800; font-size: 13px; color: var(--muted); cursor: pointer; text-decoration: underline; padding: 4px; }
+
+  #toast { position: fixed; top: calc(max(12px, calc(env(safe-area-inset-top, 0px) + 20px)) + 124px); left: 50%; transform: translate(-50%, -8px); z-index: 8;
+           width: max-content; max-width: calc(100% - 32px); font-size: 17px; font-weight: 700; padding: 5px 14px; border-radius: 14px; text-align: center;
+           border: 3px solid var(--ink); box-shadow: 0 3px 0 var(--ink); opacity: 0; transition: opacity .2s, transform .2s; pointer-events: none; background: #fff; }
+  #toast.show { opacity: 1; transform: translate(-50%, 0); }
+  #toast.good { background: #6ee7a8; } #toast.bad { background: #ff8fa3; }
+
+  /* ── Paneles (instrucciones / entre niveles / final) ── */
+  .overlay { position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; padding: 16px;
+             background: rgba(43,45,66,.5); backdrop-filter: blur(3px); }
+  .overlay.hidden { display: none; }
+  .panel { width: 100%; max-width: 390px; max-height: calc(100dvh - 32px); overflow-y: auto; background: #fff; border: 4px solid var(--ink);
+           border-radius: 28px; box-shadow: 0 8px 0 var(--ink); padding: 22px 20px 20px; text-align: center; color: #2b2d42; }
+  .panel .big { font-size: 54px; line-height: 1; }
+  .panel h1 { font-size: 26px; margin: 8px 0 12px; line-height: 1.1; }
+  .lpStars { font-weight: 700; font-size: 13px; line-height: 1.45; margin: -2px 0 14px; opacity: .85; }
+  .lpStars:empty { display: none; }
+  .lpStars .stars { display: block; font-size: 30px; letter-spacing: 4px; margin-bottom: 4px; }
+  .lpStars .stars i { font-style: normal; filter: grayscale(1); opacity: .3; }
+  .rows { display: flex; flex-direction: column; gap: 8px; text-align: left; margin-bottom: 18px; }
+  .rows div { background: #f1f4ff; border-radius: 14px; padding: 10px 12px; font-weight: 500; font-size: 16px; display: flex; gap: 10px; align-items: center; }
+  .rows span { font-size: 24px; }
+  .lead { background: #e6fbef; border: 2px solid #2ec27e; border-radius: 14px; padding: 10px 12px; font-size: 16px; font-weight: 500; margin-bottom: 12px; }
+  .btn { width: 100%; border: 4px solid var(--ink); border-radius: 18px; background: #ff4d6d; color: #fff;
+         font-family: inherit; font-weight: 700; font-size: 20px; padding: 14px; box-shadow: 0 6px 0 var(--ink); cursor: pointer; }
+  .btn:active { transform: translateY(4px); box-shadow: 0 2px 0 var(--ink); }
+  .btn:disabled { opacity: .55; cursor: default; }
+  .btn.ghost { background: #fff; color: #2b2d42; font-size: 17px; padding: 11px; margin-top: 12px; box-shadow: 0 4px 0 var(--ink); }
+  /* Bienvenida corta y el botón siempre a la vista (los alumnos no scrollean para buscarlo) */
+  #welcome .rows { margin-bottom: 14px; }
+  #welcome .rows div { padding: 8px 12px; font-size: 16px; }
+  #welcome #startBtn { position: sticky; bottom: 0; }
+  .studentExit { font-size: 13px; font-weight: 700; opacity: .6; margin-top: 12px; }
+  .lvls { display: flex; gap: 4px; justify-content: center; flex-wrap: wrap; margin-bottom: 12px; }
+  .lvls span { font-size: 20px; width: 34px; height: 34px; display: flex; align-items: center; justify-content: center; border-radius: 10px; background: #f1f4ff; }
+</style>
+<script>
+  // Holy Guac: todas las salidas van al portal es/libro.html (lo lee también periplo-gamebar.js).
+  window.PERIPLO_HOME_URL = 'libro.html';
+</script>
+<!-- Pinta el <html> antes del primer cuadro: sin esto la safe area sale en blanco en iOS -->
+<script id="paint-chrome-boot">(function(){try{
+  var d = localStorage.getItem('periplo-portal-theme') === 'dark';
+  document.documentElement.setAttribute('data-theme', d ? 'dark' : 'light');
+  document.documentElement.style.background = d ? '#120F26' : '#F6DEB4';
+}catch(e){}})();</script>
+</head>
+<body>
+
+<header>
+  <div id="pbadgeSlot"></div>
+  <div class="h-title">
+    <p>Chat</p>
+    <p id="subtitle">🧩 Build</p>
+  </div>
+  <div class="h-score" aria-label="Answers">💬 <span id="scoreN">0</span><small id="scoreT">/0</small></div>
+  <button class="roundbtn g-tile" id="pauseBtn" aria-label="Pause">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5v14M16 5v14"/></svg>
+  </button>
+</header>
+
+<div id="contact">
+  <div id="avatar">👨🏽</div>
+  <div><p id="cName">Israel</p><p id="cStatus">online</p></div>
+</div>
+<div id="chat"></div>
+<div id="dock" class="hidden"></div>
+<div id="toast"></div>
+
+<div class="overlay" id="welcome">
+  <div class="panel">
+    <div class="big" id="wIcon">💬</div>
+    <h1 id="wTitle">Answer the messages</h1>
+    <div class="rows" id="wRows"></div>
+    <button class="btn" id="startBtn" disabled>Loading…</button>
+  </div>
+</div>
+
+<div class="overlay hidden" id="lvlPanel">
+  <div class="panel">
+    <div class="big" id="lpIcon">🏆</div>
+    <h1 id="lpTitle"></h1>
+    <p class="lead" id="lpLead"></p>
+    <p class="lpStars" id="lpStars"></p>
+    <div class="rows" id="lpRows"></div>
+    <button class="btn" id="lpBtn">Go!</button>
+    <button class="btn ghost" id="lpExit">🏠 Back to the portal</button>
+  </div>
+</div>
+
+<script>window.PERIPLO_USES_MIC = true;</script>
+<script src="../periplo-audio.js"></script>
+<script src="hg-voz.js"></script>
+<script src="hg-bancos.js"></script>
+<script type="module">
+/* ══════════════════════════════════════════════════════════════════
+   CHAT · Holy Guac — copia de chat.html AL REVÉS (Israel, 10-dic-2026):
+   la alumna (angloparlante) contesta en ESPAÑOL. Israel le escribe en
+   espanglish (botón "Translate" = el inglés completo).
+   Formas de contestar (campo `mode`):
+   · build  — ve el inglés y toca las fichas en español.
+   · listen — oye su respuesta en español (voz de Israel) y la arma en inglés.
+   · say    — ve el inglés y lo dice en español. Micrófono del navegador en
+     es-MX (como ¿Te la sabes?): sin Firebase, sin Azure, sin colores por
+     palabra. Sin reconocimiento: "Hear it" + "I said it".
+   Sin `mode`, la plática sube sola: primer tercio build, luego listen, al final say.
+   Banco = es/hg-bancos.js (HG_BANCOS[id], game 'chat'):
+     { title, contact: { name, emoji, status }, flow: [{ bot, botEn, es: [canónica, ...alternativas], en, mode?, trap?: { es: [], en: [] } }], outro, outroEn }
+     bot = lo que escribe Israel (espanglish) · botEn = su traducción · es = lo que contesta la alumna
+     (la 1ª es la que se arma) · en = su inglés (lo que ve en build y say; lo que arma en listen).
+   Terminar la plática marca hg-progress[banco]; estrellas solo si dijo en voz alta todas las de voz.
+   Depuración: ?auto=1 contesta solo · ?stt=self fuerza "I said it" · window.__chat() da el estado.
+   ══════════════════════════════════════════════════════════════════ */
+const params = new URLSearchParams(location.search);
+const QUIZ_ID = params.get('id') || 'er-1-chat';
+const AUTO = params.get('auto') === '1';
+const HOME = () => window.PERIPLO_HOME_URL || 'libro.html';
+
+const B0 = (window.HG_BANCOS || {})[QUIZ_ID];
+const BANK = B0 && B0.game === 'chat' ? B0 : { title: 'Chat', contact: { name: 'Israel', emoji: '👨🏽', status: 'online' }, flow: [], outro: '', outroEn: '' };
+BANK.flow = (BANK.flow || []).filter(f => f && f.bot && (f.es || [])[0] && f.en);
+
+const MODES = {
+  build:  { name: 'Build', icon: '🧩', label: 'Build your answer in Spanish', short: 'Build your answer in Spanish with the words', row: 'You see what you want to say in English and tap the Spanish words in order.' },
+  listen: { name: 'Listen', icon: '🎧', label: 'Listen and build it in English', short: 'Listen to your answer in Spanish and build it in English', row: 'You hear your answer in Spanish and build it in English: that shows you understood it.' },
+  say:    { name: 'Say it', icon: '🎤', label: 'Say it in Spanish', short: 'Say your answer out loud in Spanish (find a place to talk)', row: 'You see what you want to say in English and say it out loud in Spanish.' }
+};
+// Sin `mode` en el banco, la plática sube sola: primer tercio armar, segundo oír, último decir.
+const modeOf = (item, i, n) => MODES[item.mode] ? item.mode : (i < Math.ceil(n / 3) ? 'build' : i < Math.ceil(2 * n / 3) ? 'listen' : 'say');
+
+const store = { get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } } };
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const wait = ms => new Promise(r => setTimeout(r, AUTO ? Math.min(ms, 120) : ms));
+let actx = null;
+const unlockAudio = () => { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume(); } catch (e) {} };
+addEventListener('pointerdown', unlockAudio, { passive: true });
+const sfxReady = () => { if (!actx || (window.PERIPLO_SOUND && window.PERIPLO_SOUND.isMuted())) return false; if (actx.state !== 'running') try { actx.resume(); } catch (e) {} return true; };
+function keyTap(ok) {
+  if (!sfxReady()) return;
+  const t0 = actx.currentTime;
+  if (ok) {
+    const n = Math.ceil(actx.sampleRate * 0.012), buf = actx.createBuffer(1, n, actx.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 4);
+    const src = actx.createBufferSource(), f = actx.createBiquadFilter(), g = actx.createGain();
+    src.buffer = buf; f.type = 'bandpass'; f.frequency.value = 2200; f.Q.value = 0.8; g.gain.value = 0.35;
+    src.connect(f).connect(g).connect(actx.destination); src.start(t0);
+  }
+  const o = actx.createOscillator(), og = actx.createGain(), lp = actx.createBiquadFilter();
+  o.type = 'triangle';
+  o.frequency.setValueAtTime(ok ? 190 : 120, t0);
+  o.frequency.exponentialRampToValueAtTime(ok ? 85 : 55, t0 + 0.06);
+  lp.type = 'lowpass'; lp.frequency.value = ok ? 900 : 500;
+  og.gain.setValueAtTime(0.0001, t0);
+  og.gain.exponentialRampToValueAtTime(ok ? 0.6 : 0.7, t0 + 0.004);
+  og.gain.exponentialRampToValueAtTime(0.0001, t0 + (ok ? 0.08 : 0.14));
+  o.connect(lp).connect(og).connect(actx.destination); o.start(t0); o.stop(t0 + 0.16);
+}
+function msgPing() {
+  if (!sfxReady()) return;
+  const t0 = actx.currentTime;
+  [[1318.5, 0], [1760, 0.09]].forEach(([f, dt]) => {
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = 'sine'; o.frequency.value = f;
+    g.gain.setValueAtTime(0.0001, t0 + dt);
+    g.gain.exponentialRampToValueAtTime(0.22, t0 + dt + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dt + 0.28);
+    o.connect(g).connect(actx.destination); o.start(t0 + dt); o.stop(t0 + dt + 0.3);
+  });
+}
+// Voz de Israel (es/israel-voz.json): lo que dice la alumna y lo que escribe Israel van con el clon de español
+// (el espanglish de Israel lo lee el multilingüe). Sin mp3, la voz del navegador en es-MX.
+const say = t => { try { window.HG_VOZ && window.HG_VOZ.say(t); } catch (e) {} };
+
+/* ================= Encabezado y tema ================= */
+(function badge() {
+  const el = document.createElement('button');
+  el.className = 'pbadge g-tile'; el.textContent = 'P';
+  el.setAttribute('aria-label', 'Back to the portal'); el.onclick = () => { location.href = HOME(); };
+  $('pbadgeSlot').replaceWith(el);
+})();
+function applyTheme(k) {
+  const dark = k === 'dark';
+  document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+  document.documentElement.style.background = dark ? '#120F26' : '#F6DEB4';
+}
+applyTheme(store.get('periplo-portal-theme', 'light'));
+addEventListener('periplo:theme', e => applyTheme(e.detail));
+$('pauseBtn').onclick = () => window.PeriploGamebar && window.PeriploGamebar.open();
+let toastT;
+function toast(msg, kind = '') { const t = $('toast'); t.textContent = msg; t.className = 'show ' + kind; clearTimeout(toastT); toastT = setTimeout(() => t.className = kind, 1800); }
+
+/* ================= Estado ================= */
+let mode = 'build', step = 0, clean = 0, running = false;
+let quiet = false, skippedSay = 0, voiceNote = null;   // quiet = "I can't talk right now": los "say" que faltan se arman
+const chat = $('chat'), dock = $('dock');
+const setHeader = () => {
+  $('subtitle').textContent = `${MODES[mode].icon} ${MODES[mode].name}`;
+  $('scoreN').textContent = step; $('scoreT').textContent = '/' + BANK.flow.length;
+};
+function addSys(text) { const m = document.createElement('div'); m.className = 'msg sys'; m.textContent = text; chat.appendChild(m); scrollDown(); }
+new ResizeObserver(() => { chat.scrollTop = chat.scrollHeight; }).observe(chat);
+const scrollDown = () => requestAnimationFrame(() => { chat.scrollTop = chat.scrollHeight; });
+const noEmoji = t => String(t || '').replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}\u{1F3FB}-\u{1F3FF}]/gu, '').replace(/\s+/g, ' ').trim();
+// Israel escribe en espanglish; "Translate" alterna con el inglés completo.
+function addBot(text, en) {
+  const m = document.createElement('div'); m.className = 'msg bot';
+  const t = document.createElement('span'); t.textContent = text; t.onclick = () => say(noEmoji(text)); m.appendChild(t);
+  if (en) {
+    const b = document.createElement('button'); b.className = 'tr'; b.textContent = '🌐 Translate'; let on = false;
+    b.onclick = () => { on = !on; t.textContent = on ? en : text; b.textContent = on ? '🌐 Show original' : '🌐 Translate'; };
+    m.appendChild(b);
+  }
+  chat.appendChild(m); scrollDown();
+}
+// La burbuja de la alumna: arriba su español (lo que dijo o armó), abajo chiquito el inglés.
+function addMe(item, perfect, vn) {
+  const m = document.createElement('div'); m.className = 'msg me';
+  const note = vn && vn.url ? '<button class="vnote">▶ <span class="wave"></span> Your voice</button>' : '';
+  m.innerHTML = note + `<span class="en">${esc(item.es[0])}</span>${perfect ? '<span class="ok">✓✓</span>' : ''}<span class="es">${esc(item.en)}</span>`;
+  if (note) m.querySelector('.vnote').onclick = e => { e.stopPropagation(); try { new Audio(vn.url).play(); } catch (err) {} };
+  m.onclick = () => say(item.es[0]);
+  chat.appendChild(m); scrollDown();
+}
+async function botSays(text, en) {
+  const t = document.createElement('div'); t.className = 'msg typing'; t.innerHTML = '<i></i><i></i><i></i>';
+  chat.appendChild(t); scrollDown();
+  await wait(Math.min(1800, 500 + text.length * 14));
+  t.remove(); addBot(text, en); msgPing();
+}
+
+/* ================= Fichas ================= */
+const words = s => s.split(/\s+/).filter(Boolean);
+const normW = w => w.toLowerCase().replace(/[^\p{L}\p{N}']/gu, '');   // con acentos: como ≠ cómo
+// lang 'es' = armar (fichas en español) · 'en' = oír (fichas en inglés)
+const lineOf = (f, lang) => lang === 'es' ? f.es[0] : f.en;
+// Trampa (`trap: { es: [...], en: [...] }`): fichas que SIEMPRE salen (comen ↔ comemos). El resto, al azar de las otras respuestas.
+function distractors(item, n = 2, lang = 'es') {
+  const mine = new Set(words(lineOf(item, lang)).map(normW));
+  const traps = ((item.trap && item.trap[lang]) || []).filter(w => !mine.has(normW(w)));
+  const taken = new Set([...mine, ...traps.map(normW)]);
+  const pool = [...new Set(BANK.flow.flatMap(f => words(lineOf(f, lang))).filter(w => normW(w) && !taken.has(normW(w))))];
+  return [...traps, ...shuffle(pool).slice(0, Math.max(0, n - traps.length))];
+}
+function chipsAnswer(item, isBuild) {
+  return new Promise(resolve => {
+    // Armar: ve el inglés y arma el español. Oír: oye el español y lo arma en inglés.
+    const lang = isBuild ? 'es' : 'en';
+    const target = words(lineOf(item, lang));
+    const chips = shuffle([...target.map((w, i) => ({ w, i })), ...distractors(item, 2, lang).map(w => ({ w, i: -1 }))]);
+    let pos = 0, misses = 0, streak = 0, replayed = false;
+    dock.className = '';
+    dock.innerHTML = `
+      <div class="dlabel"><span>${isBuild ? MODES.build.label : MODES.listen.label}</span></div>
+      ${isBuild ? `<div class="es-line">💬 ${esc(item.en)}</div>` : `<div class="listen"><button class="bigbtn alt" id="replay">🔊 Hear it again</button></div>`}
+      <div class="built" id="built"></div>
+      <div class="chips" id="chips"></div>`;
+    const built = $('built'), box = $('chips');
+    const slots = target.map(w => { const s = document.createElement('span'); s.textContent = w; built.appendChild(s); return s; });
+    if (!isBuild) { $('replay').onclick = () => { replayed = true; say(item.es[0]); }; say(item.es[0]); }
+    const els = chips.map(c => {
+      const b = document.createElement('button'); b.className = 'chip'; b.textContent = c.w;
+      b.onclick = () => tap(c, b); box.appendChild(b); return b;
+    });
+    const nextEl = () => els.find((b, k) => !b.classList.contains('used') && normW(chips[k].w) === normW(target[pos]));
+    function tap(c, b) {
+      if (b.classList.contains('used')) return;
+      if (normW(c.w) === normW(target[pos])) {
+        keyTap(true); b.classList.add('used'); els.forEach(x => x.classList.remove('glow'));
+        slots[pos].classList.add('on');
+        pos++; streak = 0;
+        if (pos === target.length) { setTimeout(() => resolve(misses === 0 && !replayed), 250); }
+      } else {
+        keyTap(false); misses++; streak++;
+        b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake');
+        setTimeout(() => b.classList.remove('shake'), 400);
+        if (streak >= 2) { const n = nextEl(); if (n) n.classList.add('glow'); }
+      }
+    }
+    if (AUTO) { const go = () => { if (pos >= target.length) return; const n = nextEl(); n && n.click(); setTimeout(go, 60); }; setTimeout(go, 150); }
+  });
+}
+
+/* ================= Voz (decir en español) ================= */
+// Sin acentos ni signos (el reconocedor a veces los pone y a veces no): "cómo" = "como", "sí" = "si".
+const normS = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9' ]/g, ' ').split(/\s+/).filter(Boolean);
+// Cuántas palabras de la esperada aparecen en orden en lo que dijo (LCS por palabra) y cuáles.
+// Pasa si no falta ninguna (en frases de 6+ palabras se perdona 1) y no metió más de 1 de sobra.
+function grade(said, accepted) {
+  const w = normS(said);
+  let best = { r: 0, exp: normS(accepted[0]), hits: new Set(), pass: false };
+  for (const e of accepted) {
+    const ew = normS(e), n = ew.length, m = w.length;
+    const L = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0));
+    for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) L[i][j] = ew[i] === w[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+    const hits = new Set(); let i = 0, j = 0;
+    while (i < n && j < m) { if (ew[i] === w[j]) { hits.add(i); i++; j++; } else if (L[i + 1][j] >= L[i][j + 1]) i++; else j++; }
+    const got = hits.size, extra = m - got, r = n ? got / n : 0;
+    const pass = (n - got) <= (n >= 6 ? 1 : 0) && extra <= 1;
+    if ((pass && !best.pass) || (pass === best.pass && r > best.r)) best = { r, exp: ew, hits, pass };
+  }
+  return best;
+}
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let sttMode = params.get('stt') === 'self' || !SR ? 'self' : 'browser';
+let srState = null;
+function stopListening() { if (srState) { try { srState.stop(); } catch (e) {} } }
+function listenBrowser() {
+  return new Promise((res, rej) => {
+    const r = new SR(); r.lang = 'es-MX'; r.interimResults = false; r.maxAlternatives = 4;
+    let got = false;
+    const timer = setTimeout(() => { try { r.stop(); } catch (e) {} }, 8000);
+    const done = () => { clearTimeout(timer); srState = null; };
+    r.onresult = e => { got = true; done(); res([...e.results[0]].map(a => a.transcript)); };
+    r.onerror = e => { done(); rej(e.error || 'error'); };
+    r.onend = () => { done(); if (!got) rej('no-speech'); };
+    srState = r; r.start();
+  });
+}
+function voiceAnswer(item) {
+  return new Promise(resolve => {
+    let fails = 0;
+    dock.className = '';
+    const render = (state, extra = '') => {
+      const micCls = state === 'rec' ? 'mic rec' : 'mic';
+      const hint = { idle: sttMode === 'self' ? 'Listen, say it out loud and tap ✓' : 'Tap the mic and speak Spanish', rec: 'Listening… tap to stop' }[state] || '';
+      dock.innerHTML = `
+        <div class="dlabel"><span>${MODES.say.label}</span><button class="link" id="skipLater">I can't talk right now</button></div>
+        <div class="es-line">💬 ${esc(item.en)}</div>
+        <div class="microw">
+          ${extra}
+          ${sttMode === 'self'
+            ? `<div class="btnrow"><button class="bigbtn alt" id="hear">🔊 Hear it</button><button class="bigbtn" id="said">✓ I said it</button></div>`
+            : `<button class="bigbtn ${micCls}" id="mic">🎤</button>`}
+          <p class="michint">${hint}</p>
+        </div>`;
+      $('skipLater').onclick = () => { stopListening(); resolve('skip'); };
+      if (sttMode === 'self') { $('hear').onclick = () => say(item.es[0]); $('said').onclick = () => resolve(true); return; }
+      $('mic').onclick = state === 'rec' ? stopListening : start;
+      const h = $('hearIt'); if (h) h.onclick = () => say(item.es[0]);
+      const nx = $('nextAnyway'); if (nx) nx.onclick = () => resolve(false);
+    };
+    const showResult = (heardText, g) => {
+      if (g.pass) { voiceNote = { said: true }; toast(g.r === 1 ? '¡Perfecto! 🎉' : '¡Muy bien! 👍', 'good'); resolve(fails === 0); return; }
+      fails++;
+      const shown = g.exp.map((w, i) => `<b class="${g.hits.has(i) ? 'hit' : 'miss'}">${esc(w)}</b>`).join(' ');
+      render('idle', `<p class="heard">${heardText ? `I heard: «${esc(heardText)}»` : "I couldn't hear you 🙉"}</p>
+        <p class="heard">${shown}</p>
+        <div class="btnrow"><button class="bigbtn alt" id="hearIt">🔊 Hear it</button>${fails >= 3 ? '<button class="bigbtn alt" id="nextAnyway">Next ➜</button>' : ''}</div>`);
+    };
+    async function start() {
+      if (AUTO) { showResult(item.es[0], grade(item.es[0], item.es)); return; }
+      render('rec');
+      try { const alts = await listenBrowser(); const best = alts.map(a => ({ a, g: grade(a, item.es) })).sort((x, y) => (y.g.pass - x.g.pass) || (y.g.r - x.g.r))[0]; showResult(best.a, best.g); }
+      catch (e) {
+        if (e === 'no-speech' || e === 'aborted') { showResult('', grade('', item.es)); return; }
+        console.warn('chat: micrófono', e);
+        if (e === 'not-allowed' || e === 'service-not-allowed') toast('Allow the microphone 🎤', 'bad');
+        sttMode = 'self'; render('idle');
+      }
+    }
+    render('idle');
+    if (AUTO) setTimeout(start, 100);
+  });
+}
+/* ================= La plática ================= */
+const SWITCH_MSG = { build: '🧩 Build your answer in Spanish', listen: '🎧 Now listen to your answer in Spanish and build it in English', say: '🎤 Now answer out loud in Spanish' };
+async function runChat() {
+  step = 0; clean = 0; quiet = false; skippedSay = 0; running = true;
+  chat.innerHTML = ''; dock.className = 'hidden';
+  $('cName').textContent = BANK.contact.name; $('avatar').textContent = BANK.contact.emoji;
+  $('cStatus').textContent = BANK.contact.status || 'online';
+  const n = BANK.flow.length;
+  let prev = null;
+  for (let i = 0; i < n; i++) {
+    const item = BANK.flow[i];
+    mode = modeOf(item, i, n); setHeader();
+    await botSays(item.bot, item.botEn);
+    let m = mode === 'say' && quiet ? 'build' : mode;
+    if (m !== prev) { addSys(SWITCH_MSG[m]); prev = m; await wait(500); }
+    let perfect = m === 'say' ? await voiceAnswer(item) : await chipsAnswer(item, m === 'build');
+    if (perfect === 'skip') {
+      quiet = true; m = 'build'; prev = m;
+      addSys('🤫 OK, no voice: build it with the words');
+      perfect = await chipsAnswer(item, true);
+    }
+    if (mode === 'say' && m !== 'say') skippedSay++;
+    dock.className = 'hidden';
+    if (perfect) clean++;
+    const vn = m === 'say' ? voiceNote : null; voiceNote = null;
+    addMe(item, perfect, vn); step++; setHeader();
+    if (!vn) say(item.es[0]);   // al enviarse suena en español; en la de voz la acaba de decir ella
+    await wait(vn ? 1500 : 1100);
+  }
+  if (BANK.outro) await botSays(BANK.outro, BANK.outroEn);
+  await wait(900);
+  running = false;
+  finish();
+}
+// Estrellas: % de respuestas a la primera (ficha equivocada, volver a oír o repetir la de voz = no limpia).
+// ≥90 % ⭐⭐⭐ · ≥70 % ⭐⭐ · terminar ⭐. Con "I can't talk right now" no hay estrellas, pero sí abre lo siguiente.
+const pctStars = (c, t) => { const p = t ? c / t : 0; return p >= 0.9 ? 3 : p >= 0.7 ? 2 : 1; };
+function finish() {
+  const total = BANK.flow.length;
+  const done = skippedSay === 0;
+  const st = pctStars(clean, total);
+  try { const p = JSON.parse(localStorage.getItem('hg-progress') || '{}'); p[QUIZ_ID] = { at: Date.now(), clean, total, stars: done ? st : 0 }; localStorage.setItem('hg-progress', JSON.stringify(p)); } catch (e) {}
+  const lead = `${clean} of ${total} answers right the first time.` + (done ? ' Challenge complete! 🏆' : '');
+  const rows = done ? [] : [['🎤', `${skippedSay === 1 ? 'You built one voice answer' : `You built ${skippedSay} voice answers`} instead of saying ${skippedSay === 1 ? 'it' : 'them'}. When you can talk, play again for the stars.`]];
+  showPanel({ icon: done ? '🏆' : '🙌', title: '¡Plática completa!', lead, rows,
+              stars: done ? { n: st, why: st === 3 ? 'Almost everything right the first time!' : st === 2 ? 'For ⭐⭐⭐: answer 90% right the first time.' : 'For ⭐⭐: answer 70% right the first time.' } : null,
+              btn: 'Play again', onGo: runChat });
+}
+function showPanel({ icon, title, lead, rows, btn, onGo, stars }) {
+  $('lpStars').innerHTML = stars ? `<span class="stars">${'⭐'.repeat(stars.n)}${'<i>⭐</i>'.repeat(3 - stars.n)}</span>${esc(stars.why)}` : '';
+  $('lpIcon').textContent = icon; $('lpTitle').textContent = title; $('lpLead').textContent = lead; $('lpLead').hidden = !lead;
+  $('lpRows').innerHTML = rows.map(([e, t]) => `<div><span>${e}</span><p>${esc(t)}</p></div>`).join('');
+  $('lpBtn').textContent = btn; $('lpBtn').onclick = () => { $('lvlPanel').classList.add('hidden'); onGo(); };
+  $('lpExit').onclick = () => { location.href = HOME(); };
+  $('lvlPanel').classList.remove('hidden');
+}
+
+/* ================= Bienvenida ================= */
+function renderWelcome() {
+  const n = BANK.flow.length;
+  if (!n) { $('wTitle').textContent = 'This chat is not ready yet'; $('startBtn').textContent = '🏠 Back to the portal'; $('startBtn').onclick = () => { location.href = HOME(); }; return; }
+  const used = [...new Set(BANK.flow.map((f, i) => modeOf(f, i, n)))];
+  $('wRows').innerHTML = [['🌐', 'Israel writes in Spanglish. Tap "Translate" if you need it.']].concat(used.map(k => [MODES[k].icon, MODES[k].short]))
+    .map(([e, t]) => `<div><span>${e}</span><p>${esc(t)}</p></div>`).join('');
+  $('startBtn').textContent = "Got it, let's chat!";
+  $('startBtn').onclick = () => { unlockAudio(); $('welcome').classList.add('hidden'); runChat(); };   // el toque abre el audio (iOS)
+}
+(async () => {
+  try { await window.HG_VOZ.ready; } catch (e) {}
+  $('cName').textContent = BANK.contact.name; $('avatar').textContent = BANK.contact.emoji;
+  $('scoreT').textContent = '/' + BANK.flow.length;
+  try { const AU = window.PERIPLO_AUDIO; if (AU && AU.preload) AU.preload(BANK.flow.map(f => window.HG_VOZ.item(f.es[0]))); } catch (e) {}
+  renderWelcome(); $('startBtn').disabled = false;
+  if (AUTO) setTimeout(() => $('startBtn').click(), 200);
+})();
+window.__chat = () => ({ mode, step, clean, running, quiet, skippedSay, sttMode, bank: BANK.title });
+</script>
+<script src="../periplo-sound.js"></script>
+<script src="../periplo-gamebar.js"></script>
+</body>
+</html>

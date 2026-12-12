@@ -1,0 +1,752 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Say it with Emoji | Periplo</title>
+    <!-- ── Preconnect a los orígenes de Firebase ──────────────────────
+         Sin esto, el DNS + TLS de estos orígenes no arranca hasta el final de
+         la cascada (después de tailwind, de babel, y de que babel compile el
+         JSX). Para entonces el watchdog de Firestore —10s, y se declara offline
+         si no responde— ya lleva rato corriendo. Esto lo adelanta al <head>. -->
+    <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+    <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
+    <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin>
+    <!-- Tipografías del portal del alumno: Fredoka para títulos y botones,
+         Nunito para el cuerpo. Mismas que carga periplo-join.js. -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <script src="vendor/tailwind.js"></script>
+    <script>
+        tailwind.config = { darkMode: 'class' };
+        document.documentElement.classList.add('dark');
+    </script>
+    <script type="importmap">
+    {
+      "imports": {
+        "react": "./vendor/react.js",
+        "react/jsx-runtime": "./vendor/react.js",
+        "react-dom/client": "./vendor/react.js",
+        "lucide-react": "./vendor/lucide-react.js",
+        "firebase/app": "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js",
+        "firebase/auth": "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js",
+        "firebase/firestore": "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js"
+      }
+    }
+    </script>
+    <script src="vendor/babel.min.js"></script>
+    <script src="periplo-join.js"></script>
+    <link rel="stylesheet" href="periplo.css">
+    <script src="periplo-sky.js"></script>
+    <script src="periplo-config.js"></script>
+    <script src="periplo-sound.js"></script>
+    <script src="periplo-audio.js"></script>
+    <script src="periplo-solo.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800;900&display=swap');
+        body { font-family: 'Plus Jakarta Sans', sans-serif; background-color: #09090b; overflow: hidden; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; height: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #3f3f46; border-radius: 4px; }
+
+        /* Animaciones base */
+        @keyframes shake { 0%, 100% { transform: translateX(0); } 20%, 60% { transform: translateX(-5px); } 40%, 80% { transform: translateX(5px); } }
+        .animate-shake { animation: shake 0.4s ease-in-out; }
+        @keyframes pop { 0% { transform: scale(1); } 50% { transform: scale(1.1); } 100% { transform: scale(1); } }
+        .animate-pop { animation: pop 0.3s ease-out; }
+        @keyframes zoom-in-95 { from { opacity: 0; transform: scale(.95); } to { opacity: 1; transform: scale(1); } }
+        .zoom-in-95 { animation: zoom-in-95 0.3s ease-out; }
+        @keyframes slide-in-from-top-4 { from { transform: translateY(-1rem); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+        .slide-in-from-top-4 { animation: slide-in-from-top-4 0.3s ease-out; }
+
+        /* Estilos importados de Flashcards */
+        @keyframes spin-slow { 100% { transform: rotate(360deg); } }
+        .animate-spin-slow { animation: spin-slow 8s linear infinite; }
+        .card-texture { background-color: #18181b; background-image: url("data:image/svg+xml,%3Csvg width='100' height='100' viewBox='0 0 100 100' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100' height='100' filter='url(%23noise)' opacity='0.02'/%3E%3C/svg%3E"); }
+        /* ── Skin "mobile-game" — mismo que student_portal ────────────────
+           Los colores NO viven aquí: vienen de THEMES por estilo inline, para
+           que claro/oscuro cambien en caliente. Aquí solo va el relieve. */
+        .g-btn { transition: transform .07s ease, box-shadow .07s ease;
+                 box-shadow: 0 5px 0 var(--c2), 0 8px 16px rgba(0,0,0,.16); }
+        .g-btn:hover  { filter: brightness(1.04); }
+        .g-btn:active { transform: translateY(5px); box-shadow: 0 0 0 var(--c2), 0 2px 5px rgba(0,0,0,.18); }
+        .g-btn:disabled { filter: grayscale(.5) opacity(.55); box-shadow: 0 5px 0 var(--c2); cursor: not-allowed; }
+
+        .g-tile { transition: transform .08s ease, box-shadow .08s ease;
+                  box-shadow: 0 3px 0 var(--c2); }
+        .g-tile:active   { transform: translateY(3px); box-shadow: 0 0 0 var(--c2); }
+        .g-tile:disabled { opacity: .45; box-shadow: 0 3px 0 var(--c2); cursor: not-allowed; }
+
+        button, input { font-family: 'Fredoka', sans-serif; }
+        .index-card-lines { background-image: linear-gradient(to bottom, transparent 3.9rem, #8b5cf6 3.9rem, #8b5cf6 4rem, #8b5cf6 4rem, #8b5cf6 4.1rem, transparent 4.1rem), linear-gradient(to bottom, #27272a 1px, transparent 1px); background-size: 100% 100%, 100% 2.5rem; background-position: 0 0, 0 6.6rem; }
+    </style>
+    <!-- Pinta el <html> antes de que React arranque: sin esto el primer
+         cuadro deja la safe area en blanco y en iOS se alcanza a ver. -->
+    <script id="paint-chrome-boot">(function(){try{
+        var d = localStorage.getItem('periplo-portal-theme') === 'dark';
+        var S = window.PERIPLO_SKY, c = S && (d ? S.dark : S.light)[S.now()];
+        document.documentElement.style.background = c ? c.bg.match(/#[0-9a-fA-F]{6}/g).pop() : (d ? '#120F26' : '#F6DEB4');   // cielo de la hora
+    }catch(e){}})();</script>
+</head>
+<body>
+    <div id="root"></div>
+    <script type="text/babel" data-type="module">
+        import React, { useState, useEffect } from 'react';
+        import { createRoot } from 'react-dom/client';
+        import { initializeApp } from 'firebase/app';
+        import { getAuth, signInAnonymously, onAuthStateChanged } from 'firebase/auth';
+        import { getFirestore, doc, getDoc } from 'firebase/firestore';
+        import { Check, Award, Home, Volume2, ArrowRight, ChevronLeft, ChevronRight, RotateCcw, X, CheckCircle2, CircleDashed, Trophy, RefreshCw, ArrowLeft, Eye } from 'lucide-react';
+
+    const WelcomeScreen = window.PERIPLO_JOIN.createWelcomeScreen(React);   // instrucciones
+
+    const FRED = "Fredoka, 'Plus Jakarta Sans', sans-serif";
+    const NUN  = "Nunito, 'Plus Jakarta Sans', sans-serif";
+
+    // ── Tokens del portal del alumno ─────────────────────────────────────
+    // Copiados tal cual de student_portal.jsx. Si allá cambian, aquí también:
+    // el alumno pasa del portal al juego sin sentir que cambió de aplicación.
+    const THEMES = {
+        light: {
+            name: 'Day', dark: false,
+            bg: 'radial-gradient(120% 80% at 50% -10%, #FFF4DD 0%, #FCEAC9 55%, #F6DEB4 100%)',
+            ink: '#33303B', ink2: '#8A8295', faint: '#B6AEBC',
+            card: '#FFFFFF', cardSub: '#FBF4EA', line: 'rgba(50,40,30,0.08)',
+            cardEdge: '#EAD9BE',
+            cardShadow: '0 4px 0 #EAD9BE, 0 12px 22px rgba(150,110,50,0.12)',
+            softShadow: '0 8px 20px rgba(150,110,50,0.10)',
+            flame: { f: '#FF6A3D', e: '#D8431A' }, green: { f: '#22B26A', e: '#178A4F' },
+            blue:  { f: '#3B9BF0', e: '#1F73C9' }, yellow:{ f: '#FFC22E', e: '#E29400' },
+            purple:{ f: '#8B6CF0', e: '#6747D2' }, pink:  { f: '#FF5C8A', e: '#DB335F' },
+            navBg: 'rgba(255,255,255,0.92)', navEdge: 'rgba(50,40,30,0.07)',
+        },
+        dark: {
+            name: 'Night', dark: true,
+            bg: 'radial-gradient(120% 80% at 50% -10%, #2A2150 0%, #1B1638 50%, #120F26 100%)',
+            ink: '#FBF7FF', ink2: '#A79FC9', faint: '#6E668F',
+            card: '#2A2350', cardSub: '#221C44', line: 'rgba(255,255,255,0.09)',
+            cardEdge: '#15102E',
+            cardShadow: '0 4px 0 #15102E, 0 12px 24px rgba(0,0,0,0.4)',
+            softShadow: '0 10px 26px rgba(0,0,0,0.4)',
+            flame: { f: '#FF7A45', e: '#C9461C' }, green: { f: '#2ED27E', e: '#19914F' },
+            blue:  { f: '#54A9FF', e: '#2E72CC' }, yellow:{ f: '#FFCE3D', e: '#D89C00' },
+            purple:{ f: '#A98BFF', e: '#7553E0' }, pink:  { f: '#FF6E9E', e: '#D43E72' },
+            navBg: 'rgba(36,30,68,0.94)', navEdge: 'rgba(255,255,255,0.08)',
+        },
+    };
+    if (window.PERIPLO_SKY) window.PERIPLO_SKY.tint(THEMES);   // fondo = cielo de la hora del libro (periplo-sky.js)
+    const GLBL = { fontFamily: FRED, fontWeight: 600, fontSize: 11, letterSpacing: '.13em', textTransform: 'uppercase' };
+
+    const safeGet = (k, d) => { try { return localStorage.getItem(k) || d; } catch (e) { return d; } };
+    const safeSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+
+    // El navegador pinta lo que queda FUERA del cuerpo (la safe area de iOS)
+    // con el fondo del <html>, no con el del <body>. Por eso abajo asomaba una
+    // franja blanca: el body si llevaba el tema, el html no. El color que toca
+    // el borde de la pantalla es la ultima parada del degradado.
+    const edgeColor = (bg) => {
+        const m = String(bg).match(/#[0-9a-fA-F]{3,8}/g);
+        return m ? m[m.length - 1] : bg;
+    };
+    const paintChrome = (bg) => {
+        const borde = edgeColor(bg);
+        try {
+            document.documentElement.style.background = borde;
+            document.body.style.background = bg;
+            let meta = document.querySelector('meta[name="theme-color"]');
+            if (!meta) { meta = document.createElement('meta'); meta.name = 'theme-color'; document.head.appendChild(meta); }
+            meta.setAttribute('content', borde);
+        } catch (e) {}
+    };
+
+    // El tema se comparte con el portal por localStorage: si el alumno lo puso en
+    // modo noche allá, el juego abre en modo noche.
+    const useTheme = () => {
+        const [themeKey, setThemeKey] = useState(() => safeGet('periplo-portal-theme', 'light'));
+        // El tema ya no se cambia desde el banner: vive en la hoja de Pausa
+        // (periplo-gamebar.js), la única superficie que TODOS los juegos comparten.
+        // Aquí solo se escucha lo que se decidió allá.
+        useEffect(() => {
+            const onTheme = e => setThemeKey(e.detail === 'dark' ? 'dark' : 'light');
+            window.addEventListener('periplo:theme', onTheme);
+            return () => window.removeEventListener('periplo:theme', onTheme);
+        }, []);
+        const t = THEMES[themeKey] || THEMES.light;
+        useEffect(() => {
+            safeSet('periplo-portal-theme', themeKey);
+            paintChrome(t.bg);
+        }, [themeKey]);
+        return [t, setThemeKey];
+    };
+
+    // ── Primitivos visuales ──────────────────────────────────────────────
+    // Van FUERA de los componentes a propósito: definidos adentro, su identidad
+    // cambiaría en cada render y React remontaría el subárbol — el input perdería
+    // el foco y la animación del dardo se reiniciaría sola.
+    const Btn3D = ({ t, tone = 'flame', big, disabled, onClick, children, style, className = '' }) => {
+        const ac = t[tone] || t.flame;
+        return (
+            <button onClick={onClick} disabled={disabled} className={`g-btn ${className}`}
+                style={{
+                    '--c': ac.f, '--c2': ac.e,
+                    background: `linear-gradient(150deg, ${ac.f}, ${ac.e})`,
+                    border: 'none', cursor: 'pointer', color: '#fff',
+                    borderRadius: big ? 20 : 16, padding: big ? '16px 22px' : '12px 16px',
+                    fontFamily: FRED, fontWeight: 600, fontSize: big ? 19 : 15,
+                    display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 9,
+                    ...style
+                }}>{children}</button>
+        );
+    };
+
+    // Botón redondo del encabezado. 44px: el mínimo que un dedo acierta.
+    const RoundBtn = ({ t, onClick, label, children }) => (
+        <button onClick={onClick} aria-label={label} className="g-tile"
+            style={{
+                '--c2': t.cardEdge, width: 44, height: 44, borderRadius: 14, flexShrink: 0,
+                background: t.card, border: 'none', color: t.ink2, cursor: 'pointer',
+                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                fontFamily: FRED, fontWeight: 700, fontSize: 15
+            }}>{children}</button>
+    );
+
+    const Card = ({ t, children, style, innerRef }) => (
+        <div ref={innerRef} style={{
+            background: t.card, borderRadius: 24, padding: 18, boxShadow: t.cardShadow, ...style
+        }}>{children}</div>
+    );
+
+    // La P del encabezado: la salida rápida al portal, igual que en la pantalla
+    // de instrucciones. Es un botón también para el alumno — lo lleva a SU portal.
+    const PBadge = ({ t, onClick }) => (
+        <button onClick={onClick} aria-label="Volver al portal" className="g-tile"
+            style={{
+                '--c2': t.purple.e, width: 44, height: 44, flexShrink: 0, borderRadius: 14, border: 'none',
+                background: `linear-gradient(150deg, ${t.purple.f}, ${t.purple.e})`, cursor: 'pointer',
+                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                color: '#fff', fontFamily: FRED, fontWeight: 700, fontSize: 19
+            }}>P</button>
+    );
+
+    // Iconos de trazo grueso: se ven a distancia y en pantalla proyectada.
+    const Ico = ({ d, size = 22, sw = 2.6, color = 'currentColor' }) => (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color}
+             strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round"><path d={d}/></svg>
+    );
+    const P_PAUSE = 'M8 5v14M16 5v14';
+    const P_BULB  = 'M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.8 1 1.5 1 2.5h6c0-1 .3-1.7 1-2.5A6 6 0 0 0 12 3Z';
+    const P_SOUND = 'M4 9v6h4l5 4V5L8 9H4Zm12 .5a4 4 0 0 1 0 5m2.5-7.5a7 7 0 0 1 0 10';
+    const P_MUTE  = 'M4 9v6h4l5 4V5L8 9H4Zm11 1 5 5m0-5-5 5';
+    const P_SEND  = 'M4 12l16-8-6 16-2.5-6L4 12Z';
+    const P_REDO  = 'M3 12a9 9 0 1 0 3-6.7M3 4v5h5';
+    const P_BACK  = 'M15 6l-6 6 6 6';
+    const P_CHEV  = 'M9 6l6 6-6 6';
+    const P_PLAY  = 'M7 4l12 8-12 8V4Z';
+    const P_X     = 'M6 6l12 12M18 6L6 18';
+    const P_CHECK = 'M5 13l4 4L19 7';
+
+
+
+        const app = initializeApp(window.PERIPLO_FIREBASE_CONFIG);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        const shuffleArray = (arr) => { const a = [...arr]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+        const EmojiSpellApp = () => {
+            const [user, setUser] = useState(null);
+            const [quizId] = useState(new URLSearchParams(window.location.search).get('id'));
+            const [isStudent] = useState(new URLSearchParams(window.location.search).get('student') === 'true');
+            const [quizData, setQuizData] = useState(null);
+            const [loading, setLoading] = useState(true);
+            const [gameStarted, setGameStarted] = useState(false);
+
+            // ============================================================
+            // MEMORIA DE NOMBRE (localStorage)
+            // ============================================================
+            const [playerName, setPlayerName] = useState(() => localStorage.getItem('periplo_student_name') || '');
+            const [t, setThemeKey] = useTheme();
+
+            const [toastMsg, setToastMsg] = useState(null);
+            const [fullWordList, setFullWordList] = useState([]);
+            const [showWordList, setShowWordList] = useState(false);
+            const [currentIndex, setCurrentIndex] = useState(0);
+            const [cardStatuses, setCardStatuses] = useState({});
+            const [availableLetters, setAvailableLetters] = useState([]);
+            const [inputSlots, setInputSlots] = useState([]);
+            const [status, setStatus] = useState('playing');
+            const [shake, setShake] = useState(false);
+
+            // NAVEGACIÓN INTELIGENTE
+            const goBack = () => {
+                if (isStudent) {
+                    const S = window.PeriploSolo;
+                    // Si venia de una mision del Patio, exit() la cierra SIN contarla
+                    // como jugada. Solo se llama cuando de verdad va a navegar.
+                    if (S && S.exit && ((S.isActive && S.isActive()) || (S.isStudent && S.isStudent()))) { S.exit(); return; }
+                    window.location.href = 'student_portal.html';
+                    return;
+                }
+                window.location.href = 'hub.html';
+            };
+
+            // GUARDA EL NOMBRE Y ARRANCA EL JUEGO
+            const handleStartGame = () => {
+                localStorage.setItem('periplo_student_name', playerName);
+                setGameStarted(true);
+            };
+
+useEffect(() => {
+                const unsub = onAuthStateChanged(auth, (u) => {
+                    if (u) {
+                        setUser(u);
+                    } else {
+                        signInAnonymously(auth).catch(e => console.error("Error auth anónimo:", e));
+                    }
+                });
+
+                if (quizId) {
+                    const uid = new URLSearchParams(window.location.search).get('uid') || 'teacher_builder_001';
+                    getDoc(doc(db, `artifacts/periplo-app-v1/users/${uid}/quizzes`, quizId)).then(snap => {
+                        if (snap.exists()) {
+                            const data = snap.data();
+                            setQuizData(data);
+                            const rawWords = data.content?.cards || data.content?.pairs || [];
+                            const cleanWords = rawWords.map((w, i) => ({
+                                id: w.id || i, wordEn: w.wordEn || w.c1 || '', wordEs: w.wordEs || w.c3 || '',
+                                exampleEn: w.exampleEn || w.c2 || '', emojis: w.emojis || '🎯',
+                                audioUrl: w.audioUrl_emojispell || w.audioUrl || '', exampleAudioUrl: w.exampleAudioUrl_emojispell || w.exampleAudioUrl || ''
+                            })).filter(w => w.wordEn);
+                            setFullWordList([...cleanWords].sort(() => 0.5 - Math.random()));
+                        } else { alert("Juego no encontrado"); }
+                        setLoading(false);
+                    });
+                } else { setLoading(false); }
+                return () => unsub();
+            }, [quizId]);
+
+            const totalWords = fullWordList.length;
+            const globalWin = totalWords > 0 && Object.keys(cardStatuses).length === totalWords;
+
+            useEffect(() => {
+                if (totalWords === 0 || globalWin || !gameStarted) return;
+                const currentData = fullWordList[currentIndex];
+                const currentWord = currentData.wordEn.toUpperCase();
+                const letters = currentWord.replace(/\s+/g, '').split('');
+                if (cardStatuses[currentIndex] === 'correct') {
+                    setInputSlots(letters.map(char => ({ id: Math.random(), char })));
+                    setAvailableLetters([]);
+                    setStatus('correct');
+                } else {
+                    let shuffled = shuffleArray(letters); let attempts = 0;
+                    const isAllSame = letters.every(l => l === letters[0]);
+                    if (!isAllSame) { while (shuffled.join('') === letters.join('') && attempts < 10) { shuffled = shuffleArray(letters); attempts++; } }
+                    setAvailableLetters(shuffled.map((char, index) => ({ id: `avail-${index}`, char })));
+                    setInputSlots(Array(letters.length).fill(null));
+                    setStatus('playing');
+                }
+            }, [currentIndex, fullWordList, cardStatuses, globalWin, gameStarted, totalWords]);
+
+            const stopAudio = () => window.PERIPLO_AUDIO.stop();
+            const playAudio = (text, audioUrl) => {
+                window.PERIPLO_AUDIO.speak(text, 'en-US', audioUrl);
+            };
+
+            const handleAddLetter = (item, idx) => {
+                if (status !== 'playing') return;
+                const firstEmpty = inputSlots.findIndex(s => s === null);
+                if (firstEmpty === -1) return;
+                const ns = [...inputSlots]; ns[firstEmpty] = item;
+                setInputSlots(ns);
+                setAvailableLetters(prev => prev.filter((_, i) => i !== idx));
+            };
+
+            const handleRemoveLetter = (idx, slot) => {
+                if (!slot || status === 'correct') return;
+                const ns = [...inputSlots]; ns[idx] = null; setInputSlots(ns);
+                setAvailableLetters(prev => [...prev, slot]);
+                if (status === 'error') setStatus('playing');
+            };
+
+            const handleRetry = () => {
+                const currentData = fullWordList[currentIndex];
+                const letters = currentData.wordEn.toUpperCase().replace(/\s+/g, '').split('');
+                let shuffled = shuffleArray(letters); let attempts = 0;
+                const isAllSame = letters.every(l => l === letters[0]);
+                if (!isAllSame) { while (shuffled.join('') === letters.join('') && attempts < 10) { shuffled = shuffleArray(letters); attempts++; } }
+                setAvailableLetters(shuffled.map((char, index) => ({ id: `avail-retry-${index}-${Date.now()}`, char })));
+                setInputSlots(Array(letters.length).fill(null));
+                setStatus('playing');
+            };
+
+            const checkAnswer = () => {
+                const currentData = fullWordList[currentIndex];
+                const targetWord = currentData.wordEn.toUpperCase().replace(/\s+/g, '');
+                const currentGuess = inputSlots.map(s => s ? s.char : '').join('');
+                if (currentGuess.length < targetWord.length) return;
+                if (currentGuess === targetWord) {
+                    setStatus('correct');
+                    setCardStatuses(prev => ({ ...prev, [currentIndex]: 'correct' }));
+                    if (currentData.exampleEn) playAudio(currentData.exampleEn, currentData.exampleAudioUrl);
+                    else playAudio(currentData.wordEn, currentData.audioUrl);
+                } else {
+                    setStatus('error');
+                    setShake(true);
+                    setTimeout(() => setShake(false), 500);
+                }
+            };
+
+            useEffect(() => {
+                if (!gameStarted || globalWin) return;
+                const handleKeyDown = (e) => {
+                    if (status === 'correct') { if (e.key === 'Enter') handleNext(); return; }
+                    const key = e.key.toUpperCase();
+                    if (e.key === 'Backspace') {
+                        e.preventDefault();
+                        for (let i = inputSlots.length - 1; i >= 0; i--) {
+                            if (inputSlots[i] !== null) { handleRemoveLetter(i, inputSlots[i]); break; }
+                        }
+                    } else if (e.key === 'Enter') {
+                        e.preventDefault();
+                        if (status === 'error') handleRetry(); else checkAnswer();
+                    } else if (e.key === 'ArrowRight') { handleNext(); }
+                    else if (e.key === 'ArrowLeft') { handlePrev(); }
+                    else if (/^[A-ZÑ]$/.test(key) && status === 'playing') {
+                        const ai = availableLetters.findIndex(item => item.char === key);
+                        if (ai !== -1) handleAddLetter(availableLetters[ai], ai);
+                    }
+                };
+                window.addEventListener('keydown', handleKeyDown);
+                return () => window.removeEventListener('keydown', handleKeyDown);
+            }, [status, inputSlots, availableLetters, gameStarted, globalWin, currentIndex, totalWords]);
+
+            const handleNext = () => { stopAudio(); setCurrentIndex(prev => (prev === totalWords - 1 ? 0 : prev + 1)); };
+            const handlePrev = () => { stopAudio(); setCurrentIndex(prev => (prev === 0 ? totalWords - 1 : prev - 1)); };
+            const handleRestart = () => { stopAudio(); window.location.reload(); };
+
+            if (loading) return (
+                <div className="h-screen w-screen flex items-center justify-center" style={{ background: t.bg }}>
+                    <div className="flex flex-col items-center gap-4">
+                        <div className="w-12 h-12 rounded-full animate-spin"
+                             style={{ border: `4px solid ${t.line}`, borderTopColor: t.purple.f }}></div>
+                        <p style={{ ...GLBL, fontSize: 11, color: t.ink2 }}>Loading Emojis...</p>
+                    </div>
+                </div>
+            );
+
+            if (!fullWordList || totalWords === 0) return <div className="h-[100dvh] flex items-center justify-center p-6 text-center" style={{ background: t.bg, color: t.flame.f, fontFamily: FRED, fontWeight: 600 }}>The game could not be generated. The word bank is empty.</div>;
+
+// ====== PANTALLA DE INICIO ======
+            const EN = !!(quizData?.bank?.mod && quizData.bank.mod !== 'A1');   // instrucciones: A1 (o sin nivel) en español; A2+ en inglés
+            if (!gameStarted) return (
+                <WelcomeScreen
+                    emoji="😎" title="EmojiSpell" subtitle="Spell what you see" accent="purple"
+                    rules={EN ? [
+                    { e: '👀', t: 'Look at the emojis and figure out the hidden English word.' },
+                    { e: '⌨️', t: 'Type it letter by letter by tapping the keyboard tiles.' },
+                    { e: '🔊', t: 'Use the audio button to hear the pronunciation.' },
+                    ] : [
+                    { e: '👀', t: 'Mira los emojis y adivina la palabra en inglés.' },
+                    { e: '⌨️', t: 'Escríbela letra por letra con las fichas del teclado.' },
+                    { e: '🔊', t: 'Toca el botón de audio para oír cómo se dice.' },
+                    ]}
+                    heading={EN ? 'How to play' : undefined}
+                    cta={EN ? "Got it, let's play!" : 'Entendido, ¡A jugar!'} onStart={() => setGameStarted(true)} />
+            );
+
+            const currentData = fullWordList[currentIndex];
+            const isComplete = inputSlots.every(slot => slot !== null);
+            const correctCount = Object.keys(cardStatuses).length;
+            const pendingCount = totalWords - correctCount;
+
+            const renderSlots = () => {
+                if (!currentData) return null;
+                let slotIndex = 0;
+                const words = currentData.wordEn.split(' ');
+                return words.map((word, wIdx) => (
+                    <div key={`word-${wIdx}`} className="flex flex-wrap justify-center gap-1.5 sm:gap-2">
+                        {word.split('').map((char, cIdx) => {
+                            const currentIdx = slotIndex++;
+                            const slot = inputSlots[currentIdx];
+                            return (
+                                <button key={`slot-${currentIdx}`} onClick={() => handleRemoveLetter(currentIdx, slot)}
+                                    disabled={!slot || status === 'correct'}
+                                    className={slot ? 'g-tile animate-pop' : ''}
+                                    style={{
+                                        '--c2': status === 'correct' ? t.green.e : status === 'error' ? t.flame.e : t.cardEdge,
+                                        width: 42, height: 54, borderRadius: 14, flexShrink: 0,
+                                        fontFamily: FRED, fontWeight: 700, fontSize: 24, textTransform: 'uppercase',
+                                        display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                        cursor: slot ? 'pointer' : 'default',
+                                        // Hueco vacio: contorno punteado, sin relieve. Se distingue de un
+                                        // hueco lleno sin necesidad de leer la letra.
+                                        background: !slot ? 'transparent'
+                                            : status === 'correct' ? t.green.f
+                                            : status === 'error' ? t.flame.f : t.card,
+                                        border: !slot ? `2px dashed ${t.faint}` : 'none',
+                                        color: !slot ? 'transparent'
+                                            : (status === 'correct' || status === 'error') ? '#fff' : t.ink
+                                    }}>
+                                    {slot ? slot.char : ''}
+                                </button>
+                            );
+                        })}
+                    </div>
+                ));
+            };
+
+            return (
+                <div className="h-screen w-screen flex flex-col items-center p-4 sm:p-8 overflow-hidden relative" style={{ background: t.bg }}>
+
+                    {toastMsg && (
+                        <div className="fixed top-6 left-1/2 -translate-x-1/2 z-[120] slide-in-from-top-4 flex items-center gap-2"
+                             style={{ background: `linear-gradient(150deg, ${t.green.f}, ${t.green.e})`, color: '#fff',
+                                      padding: '12px 22px', borderRadius: 999, boxShadow: `0 4px 0 ${t.green.e}`,
+                                      fontFamily: FRED, fontWeight: 600, fontSize: 14 }}>
+                            ✓ {toastMsg}
+                        </div>
+                    )}
+
+                    {/* VICTORIA GLOBAL */}
+                    {globalWin && (
+                        <div className="absolute inset-0 z-[100] flex flex-col items-center justify-center p-4 fade-in text-center"
+                             style={{ background: t.bg }}>
+                            <div style={{ fontSize: 72, lineHeight: 1, marginBottom: 10 }}>🏆</div>
+                            <h2 style={{ fontFamily: FRED, fontWeight: 700, fontSize: 30, color: t.ink, marginBottom: 6 }}>Well done, {playerName}!</h2>
+                            <p style={{ ...GLBL, fontSize: 12, color: t.ink2, marginBottom: 28 }}>Perfect Score</p>
+
+                            <div className="flex flex-col w-full max-w-sm space-y-3">
+                                {window.PeriploSolo && window.PeriploSolo.isStudent() && (
+                                    <Btn3D t={t} tone="green" big onClick={() => window.PeriploSolo.complete()} style={{ width: '100%' }}>
+                                        {window.PeriploSolo.isActive() ? '🎉 Claim reward' : '🏠 Back to portal'}
+                                    </Btn3D>
+                                )}
+                                <Btn3D t={t} tone="purple" big onClick={handleRestart} style={{ width: '100%' }}>Play again</Btn3D>
+                                <button onClick={() => { stopAudio(); setShowWordList(true); }} className="g-tile"
+                                    style={{
+                                        '--c2': t.cardEdge, width: '100%', padding: '14px 18px', borderRadius: 18,
+                                        background: t.card, border: 'none', color: t.ink2, cursor: 'pointer',
+                                        fontFamily: FRED, fontWeight: 600, fontSize: 16
+                                    }}>See word summary</button>
+                                <button onClick={goBack} style={{ width: '100%', border: 'none', background: 'transparent', cursor: 'pointer', padding: 10, fontFamily: NUN, fontWeight: 800, fontSize: 13, color: t.ink2 }}>
+                                    {isStudent ? 'Volver al portal' : 'Salir al hub'}
+                                </button>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* LISTA DE PALABRAS */}
+                    {showWordList && (
+                        <div className="absolute inset-0 z-[110] flex flex-col p-4 sm:p-8 fade-in zoom-in-95" style={{ background: t.bg }}>
+                            <div className="max-w-3xl mx-auto w-full flex flex-col h-full p-6"
+                                 style={{ background: t.card, borderRadius: 30, boxShadow: t.cardShadow }}>
+                                <div className="flex items-center justify-between mb-6 shrink-0">
+                                    <h2 style={{ fontFamily: FRED, fontWeight: 700, fontSize: 24, color: t.ink }}>Vocabulary</h2>
+                                    <RoundBtn t={t} onClick={() => setShowWordList(false)} label="Cerrar">
+                                        <span style={{ fontSize: 18, color: t.ink2 }}>✕</span>
+                                    </RoundBtn>
+                                </div>
+                                <div className="flex-1 overflow-y-auto space-y-3 custom-scrollbar pb-6 pr-2">
+                                    {fullWordList.map(card => (
+                                        <div key={card.id} className="flex flex-col sm:flex-row items-start sm:items-center p-4 gap-4"
+                                             style={{ background: t.cardSub, borderRadius: 20 }}>
+                                            <div className="flex items-center justify-center flex-shrink-0"
+                                                 style={{ height: 64, minWidth: 64, padding: '0 12px',
+                                                          whiteSpace: 'nowrap', fontSize: 28, letterSpacing: 3,
+                                                          background: t.card, borderRadius: 16, boxShadow: `0 3px 0 ${t.cardEdge}` }}>
+                                                {card.emojis}
+                                            </div>
+                                            <div className="flex-grow min-w-0 w-full">
+                                                <div className="flex justify-between items-start gap-2">
+                                                    <h4 style={{ fontFamily: FRED, fontWeight: 600, fontSize: 18, color: t.ink }}>{card.wordEn}</h4>
+                                                    <button onClick={(e) => { e.stopPropagation(); playAudio(card.wordEn, card.audioUrl); }} className="g-tile"
+                                                        style={{
+                                                            '--c2': t.cardEdge, flexShrink: 0, width: 32, height: 32, borderRadius: 10,
+                                                            background: t.card, border: 'none', color: t.blue.f, cursor: 'pointer',
+                                                            display: 'flex', alignItems: 'center', justifyContent: 'center'
+                                                        }}>
+                                                        <Ico d={P_SOUND} size={15} sw={2.4}/>
+                                                    </button>
+                                                </div>
+                                                <p style={{ fontFamily: FRED, fontWeight: 600, fontSize: 14, color: t.purple.f, marginBottom: 3 }}>{card.wordEs}</p>
+                                                {card.exampleEn && <p style={{ fontFamily: NUN, fontWeight: 600, fontSize: 12.5, color: t.ink2, fontStyle: 'italic' }}>"{card.exampleEn}"</p>}
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* HEADER UNIFICADO */}
+                    <div className="w-full max-w-4xl flex items-center gap-2 mb-6 z-20 shrink-0" style={{ paddingTop: 'max(4px, calc(env(safe-area-inset-top, 0px) + 20px))' }}>
+                        <PBadge t={t} onClick={goBack}/>
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                            <p style={{ fontFamily: FRED, fontWeight: 700, fontSize: 17, color: t.ink, lineHeight: 1.1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                {quizData?.title || 'Periplo Activity'}
+                            </p>
+                            <p style={{ fontFamily: NUN, fontWeight: 700, fontSize: 12, color: t.ink2, marginTop: 2 }}>Say It With Emoji</p>
+                        </div>
+                        <RoundBtn t={t} onClick={(ev) => { ev.stopPropagation(); setShowWordList(true); }} label="Respuestas">
+                            <span style={{ fontSize: 17 }}>👁️</span>
+                        </RoundBtn>
+
+                        <RoundBtn t={t} onClick={() => window.PeriploGamebar && window.PeriploGamebar.open()} label="Pausa">
+                            <Ico d={P_PAUSE} size={20} sw={3} color={t.ink2}/>
+                        </RoundBtn>
+                    </div>
+
+                    {/* ÁREA PRINCIPAL */}
+                    <div className="flex-1 w-full flex flex-col items-center overflow-y-auto custom-scrollbar">
+                        {!globalWin && currentData && (
+                            <div className="w-full flex flex-col items-center gap-4 sm:gap-6 mt-2 pb-10">
+
+                                {/* BARRA DE ESTADÍSTICAS */}
+                                <div className="mb-2 w-full max-w-sm sm:max-w-md flex justify-between items-center z-10 shrink-0"
+                                     style={{ background: t.card, padding: 14, borderRadius: 22, boxShadow: t.cardShadow }}>
+                                    <div className="flex flex-col items-center px-4 w-1/2">
+                                        <span style={{ ...GLBL, fontSize: 9, color: t.faint }}>Faltan</span>
+                                        <span style={{ fontFamily: FRED, fontWeight: 700, fontSize: 22, color: t.ink }}>{pendingCount}</span>
+                                    </div>
+                                    <div style={{ width: 1, height: 34, background: t.line }}></div>
+                                    <div className="flex flex-col items-center px-4 w-1/2">
+                                        <span style={{ ...GLBL, fontSize: 9, color: t.green.f }}>Correctas</span>
+                                        <span style={{ fontFamily: FRED, fontWeight: 700, fontSize: 22, color: t.green.f }}>{correctCount}</span>
+                                    </div>
+                                </div>
+
+                                {/* TARJETA DE PISTA (Solo Emojis y Audio) */}
+                                <div className="w-full max-w-xl p-6 sm:p-8 flex flex-col items-center text-center gap-3 relative overflow-hidden"
+                                     style={{ background: t.card, borderRadius: 30, boxShadow: t.cardShadow }}>
+                                    <h2 style={{ ...GLBL, fontSize: 10, color: t.purple.f, marginBottom: 2 }}>Guess and Spell</h2>
+                                    <div style={{ fontSize: 64, lineHeight: 1, padding: '8px 0' }}>{currentData.emojis}</div>
+
+                                    {status !== 'correct' && (
+                                        <button onClick={() => playAudio(currentData.wordEn, currentData.audioUrl)} className="g-tile"
+                                            style={{
+                                                '--c2': t.cardEdge, marginTop: 6, padding: '11px 20px', borderRadius: 16,
+                                                background: t.cardSub, border: 'none', color: t.purple.f, cursor: 'pointer',
+                                                display: 'inline-flex', alignItems: 'center', gap: 8,
+                                                fontFamily: FRED, fontWeight: 600, fontSize: 14
+                                            }}>
+                                            <Ico d={P_SOUND} size={19} sw={2.4}/> Escuchar pista
+                                        </button>
+                                    )}
+
+                                    {/* Revela la palabra y el ejemplo SÓLO cuando responde bien */}
+                                    {status === 'correct' && (
+                                        <div className="w-full flex flex-col items-center gap-3 mt-2 animate-pop">
+                                            <p style={{ fontFamily: FRED, fontWeight: 700, fontSize: 28, color: t.ink, lineHeight: 1.15 }}>{currentData.wordEs}</p>
+
+                                            {currentData.exampleEn && (
+                                                <div className="flex items-center gap-2 w-full"
+                                                     style={{ background: t.cardSub, borderRadius: 16, padding: 12 }}>
+                                                    <p style={{ flex: 1, fontFamily: NUN, fontWeight: 600, fontSize: 13.5, color: t.ink2, fontStyle: 'italic' }}>"{currentData.exampleEn}"</p>
+                                                    <button onClick={() => playAudio(currentData.exampleEn, currentData.exampleAudioUrl)} className="g-tile"
+                                                        style={{
+                                                            '--c2': t.cardEdge, flexShrink: 0, width: 34, height: 34, borderRadius: 11,
+                                                            background: t.card, border: 'none', color: t.blue.f, cursor: 'pointer',
+                                                            display: 'flex', alignItems: 'center', justifyContent: 'center'
+                                                        }}>
+                                                        <Ico d={P_SOUND} size={17} sw={2.4}/>
+                                                    </button>
+                                                </div>
+                                            )}
+                                            <div style={{ padding: '7px 18px', borderRadius: 999,
+                                                          background: `linear-gradient(150deg, ${t.green.f}, ${t.green.e})`, color: '#fff',
+                                                          boxShadow: `0 3px 0 ${t.green.e}`,
+                                                          fontFamily: FRED, fontWeight: 600, fontSize: 13, letterSpacing: '.08em', textTransform: 'uppercase' }}>
+                                                ✓ Correct! — {currentData.wordEn}
+                                            </div>
+                                        </div>
+                                    )}
+
+                                    {status === 'error' && (
+                                        <div style={{ marginTop: 6, padding: '7px 18px', borderRadius: 999,
+                                                      background: `linear-gradient(150deg, ${t.flame.f}, ${t.flame.e})`, color: '#fff',
+                                                      boxShadow: `0 3px 0 ${t.flame.e}`,
+                                                      fontFamily: FRED, fontWeight: 600, fontSize: 13, letterSpacing: '.08em', textTransform: 'uppercase' }}>
+                                            Try again
+                                        </div>
+                                    )}
+                                </div>
+
+                                {/* ZONA DE JUEGO (Letras) */}
+                                <div className="w-full max-w-xl p-6 flex flex-col items-center gap-6"
+                                     style={{ background: t.cardSub, borderRadius: 30 }}>
+
+                                    {/* SLOTS */}
+                                    <div className={`flex flex-col items-center gap-2 ${shake ? 'animate-shake' : ''}`}>
+                                        {renderSlots()}
+                                    </div>
+
+                                    {/* LETRAS DISPONIBLES */}
+                                    {status !== 'correct' && (
+                                        <div className="flex flex-wrap justify-center gap-2 sm:gap-3 min-h-[4rem]">
+                                            {availableLetters.map((item, idx) => (
+                                                <button key={item.id} onClick={() => handleAddLetter(item, idx)} disabled={status !== 'playing'} className="g-tile"
+                                                    style={{
+                                                        '--c2': t.cardEdge, width: 46, height: 56, borderRadius: 14, flexShrink: 0,
+                                                        background: t.card, border: 'none', color: t.ink, cursor: 'pointer',
+                                                        display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                                        fontFamily: FRED, fontWeight: 700, fontSize: 26, textTransform: 'uppercase'
+                                                    }}>
+                                                    {item.char}
+                                                </button>
+                                            ))}
+                                        </div>
+                                    )}
+
+                                    {/* BOTONES DE ACCIÓN */}
+                                    <div className="flex gap-3 w-full max-w-sm mt-2">
+                                        {status === 'playing' || status === 'error' ? (
+                                            <Btn3D t={t} tone={status === 'error' ? 'flame' : 'green'} big
+                                                   onClick={status === 'error' ? handleRetry : checkAnswer}
+                                                   disabled={!isComplete && status !== 'error'} style={{ flex: 1 }}>
+                                                {status === 'error' ? 'Retry' : '✓ Check'}
+                                            </Btn3D>
+                                        ) : (
+                                            <Btn3D t={t} tone="green" big onClick={handleNext} className="animate-pop" style={{ width: '100%' }}>
+                                                Next Word →
+                                            </Btn3D>
+                                        )}
+                                    </div>
+                                </div>
+
+                                {/* NAVEGACIÓN INFERIOR */}
+                                <div className="mt-2 flex items-center justify-center space-x-6 z-10 w-full shrink-0">
+                                    <button onClick={handlePrev} aria-label="Anterior" className="g-tile"
+                                        style={{
+                                            '--c2': t.cardEdge, width: 56, height: 56, borderRadius: 18,
+                                            background: t.card, border: 'none', color: t.ink2, cursor: 'pointer',
+                                            display: 'flex', alignItems: 'center', justifyContent: 'center'
+                                        }}>
+                                        <Ico d={P_BACK} size={24} sw={3}/>
+                                    </button>
+                                    <div style={{ background: t.card, padding: '10px 24px', borderRadius: 999, boxShadow: `0 3px 0 ${t.cardEdge}`,
+                                                  fontFamily: FRED, fontWeight: 700, fontSize: 16, color: t.ink }}>
+                                        {currentIndex + 1} <span style={{ color: t.faint }}>/</span> {totalWords}
+                                    </div>
+                                    <button onClick={handleNext} aria-label="Siguiente" className="g-tile"
+                                        style={{
+                                            '--c2': t.cardEdge, width: 56, height: 56, borderRadius: 18,
+                                            background: t.card, border: 'none', color: t.ink2, cursor: 'pointer',
+                                            display: 'flex', alignItems: 'center', justifyContent: 'center'
+                                        }}>
+                                        <Ico d={P_CHEV} size={24} sw={3}/>
+                                    </button>
+                                </div>
+
+                            </div>
+                        )}
+                    </div>
+                </div>
+            );
+        };
+
+        const root = createRoot(document.getElementById('root'));
+        root.render(<EmojiSpellApp />);
+    </script>
+    <script src="periplo-gamebar.js"></script>
+</body>
+</html>

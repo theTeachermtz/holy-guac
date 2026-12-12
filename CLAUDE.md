@@ -1,0 +1,51 @@
+# Holy Guac — Master Context
+
+> **Para la IA que lee esto:** Eres el asistente de Israel, el fundador. Responde siempre en **español** a menos que Israel escriba en inglés. Antes de escribir a cualquier archivo: confirma que el contenido fue aprobado por Israel. Nunca inventes juegos ni mecánicas: la mecánica de un juego se define hablando con Israel.
+
+Holy Guac = curso de **español para angloparlantes** (hoy: alumnas canadienses, nivel básico, clase grupal los sábados). **Repo aparte de Periplo** (el de inglés, `J:\proyecto-periplo`) desde el 12-dic-2026, para que no se mezclen. Anita ya no está en el proyecto.
+
+---
+
+## Chats cortos y relevo — LEER SIEMPRE
+
+- Al terminar una tarea, si el chat ya es largo, **reescribe el Estado de su sección en `agenda/relevo.md`** (no le apiles párrafos con fecha; la historia la guarda git) y cierra recordándole a Israel: *"La siguiente mejor hazla en un chat nuevo. Ya dejé todo en la bitácora; solo dile: **continúa con la siguiente de <tema>**."*
+- Si Israel dice "continúa con la siguiente de <tema>", lee esa sección y lo que pide en "Lee primero", y arranca directo.
+
+**Mapa:** `agenda/relevo.md` (qué sigue) · `agenda/cinta.md` (cómo avanza el curso) · `docs/juegos.md` (los juegos que ya hay en `es/`) · `docs/renderer.md` (encabezado, safe area, teclado) · `moldes/` (los juegos de inglés para portar).
+
+## En qué es distinto de Periplo
+
+| | Periplo (inglés) | Holy Guac (español) |
+|---|---|---|
+| Avance | circular: cada semana puede ser la primera | **100 % progresivo:** lo de hoy se apoya en lo de antes |
+| Clase | VIP / semi | **grupal** |
+| Unidad del sonido | la **letra** (vocales con muchos sonidos) | la **sílaba** (tónica, tilde, agudas/graves/esdrújulas) |
+| Interfaz | español en A1 | **inglés**; la respuesta y el audio, en español |
+
+Lo que **sí** se queda igual: la **escalera de cómo reconoces** (lo entiendes escrito → al oído → lo armas → lo dices), vocabulario cerrado (solo se practica lo enseñado), "¿y ahora qué?" en cada pantalla, zona del pulgar.
+
+## Cómo va el curso
+
+1. **Combustible** (solo en la app, no en clase): temas introductorios para jugar en el cel, al estilo del Combustible de Periplo con Brayan. Molde: `moldes/combustible.html` + `moldes/periplo-combustible*.js` + `moldes/fichas/combustible-guion.md`.
+2. **La cinta** (clase grupal + app), en este orden: **sonidos** (la sílaba) → **componentes de la palabra** → **la palabra en función** (conjugaciones: regulares -ar/-er/-ir, los que cambian…, que es donde arrancó el curso de los sábados). Detalle y lo que falta definir en `agenda/cinta.md`. El plan de la palabra en función Israel lo trae de su chat con Gemini.
+
+## Juegos
+
+- **La app vive en `es/`** (portal `es/libro.html`, juegos `es/*.html`, bancos en `es/hg-bancos.js`, voz en `es/israel-voz.json`). Piezas y reglas de cada uno: `docs/juegos.md`.
+- **`moldes/`** = copia de **todos** los juegos de Periplo (y sus fichas en `moldes/fichas/`) para hacerles su motor en español. Son plantillas: no se sirven ni se enlazan, y sus rutas a `periplo-*.js` no existen aquí. Para portar uno: se copia a `es/`, se le ponen las rutas `../`, y se le escribe su fila en `docs/juegos.md`. Si le hace falta otro `periplo-*.js` de Periplo, se copia en ese momento.
+- **Modo nuevo antes que motor nuevo.** Si le cambias modos, banco o reglas a un juego, actualiza `docs/juegos.md` en el mismo commit.
+- **Las reglas no son leyes:** si lo que pide Israel choca con una regla, pregunta "¿solo por esta vez, o cambiamos la regla?".
+- Todo juego abre en su pantalla de instrucciones; safe area y encabezado como dice `docs/renderer.md`.
+
+## Stack
+
+- HTML + JS + React (Babel standalone, `vendor/`) **sin build step** · Tailwind (`vendor/tailwind.js`).
+- Runtime compartido en la raíz (copiado de Periplo el 12-dic): `periplo-gamebar.js` (hoja de Pausa), `periplo-sound.js`, `periplo-audio.js`, `periplo-join.js`, `periplo-grammar.js`, `periplo-sky.js`, `periplo-config.js`, `periplo.css`. Ya son de aquí: se pueden cambiar sin tocar Periplo.
+- Avance del alumno en el navegador (`localStorage`: `hg-name`, `hg-progress`). Firebase = el mismo proyecto de Periplo (`proyecto-periplo`), solo para el audio (Storage `tts-cache/`) y el Party.
+- Voz de Israel: `node scripts/holyguac-voz.mjs` (necesita `ELEVENLABS_API_KEY` en el entorno; `cd scripts && npm install` la primera vez).
+- Deploy: Vercel, `vercel.json` manda `/` a `/es/libro.html` (ver relevo § Mudanza).
+
+## Git
+
+- **Antes de empezar, `git pull`.** Cada push corre `scripts/check.mjs` (en un clon nuevo: `git config core.hooksPath .githooks`).
+- Commit solo de tus archivos, nombrados uno por uno (nunca `git add -A` / `.` / `commit -a`). Para subir: `git pull --rebase --autostash` y `git push`. Nunca force-push sin que Israel lo pida; nunca `stash`, `checkout --`, `restore` ni `reset` sobre archivos que no tocaste.

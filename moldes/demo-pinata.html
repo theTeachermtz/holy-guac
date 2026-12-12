@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>La Piñata · Demo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  :root { --ink: #1f1a2e; --sun: #ffd166; --pink: #ff70a6; }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #8ecae6; touch-action: none;
+               font-family: 'Fredoka', system-ui, sans-serif; color: var(--ink); user-select: none; -webkit-user-select: none; }
+  canvas#scene { display: block; }
+  .hidden { display: none !important; }
+
+  #top { position: fixed; top: 0; left: 0; right: 0; padding: max(10px, calc(env(safe-area-inset-top, 0px) + 20px)) 12px 0; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; }
+  #qcard { width: 100%; max-width: 560px; background: #fff; border: 4px solid var(--ink); border-radius: 22px; box-shadow: 0 6px 0 var(--ink);
+           padding: 10px 14px 12px; text-align: center; transform: translateY(-140%); transition: transform .35s cubic-bezier(.3,1.4,.5,1); }
+  #qcard.in { transform: none; }
+  #qnum { font-size: 13px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #c9184a; }
+  #qtext { font-size: 22px; font-weight: 700; line-height: 1.2; margin-top: 2px; }
+  #qtext .emo { font-size: 34px; vertical-align: middle; }
+  #timer { height: 10px; border-radius: 6px; background: #ffe5ec; border: 2px solid var(--ink); margin-top: 8px; overflow: hidden; }
+  #timer i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #ff4d6d, #ffb703); transform-origin: left; }
+
+  #count { position: fixed; left: 50%; top: 46%; transform: translate(-50%, -50%); font-size: 110px; font-weight: 700; color: #fff; opacity: 0;
+           -webkit-text-stroke: 5px var(--ink); text-shadow: 0 8px 0 var(--ink); pointer-events: none; white-space: nowrap; }
+  #count.pop { animation: pop .9s ease-out forwards; }
+  @keyframes pop { 0% { transform: translate(-50%, -50%) scale(.3); opacity: 0; } 25% { transform: translate(-50%, -50%) scale(1.15); opacity: 1; } 100% { transform: translate(-50%, -50%) scale(1); opacity: 0; } }
+
+  #bottom { position: fixed; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; align-items: center; gap: 8px;
+            padding: 0 12px max(14px, env(safe-area-inset-bottom)); pointer-events: none; }
+  #hint { font-weight: 700; font-size: 17px; color: #fff; text-shadow: 0 2px 4px rgba(0,0,0,.8); text-align: center; min-height: 22px; }
+  #players { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+  .pl { background: #fff; border: 3px solid var(--ink); border-radius: 14px; padding: 3px 9px; font-weight: 700; font-size: 15px;
+        box-shadow: 0 3px 0 var(--ink); display: flex; align-items: center; gap: 5px; }
+  .pl.me { outline: 3px solid var(--sun); }
+
+  .overlay { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(20,10,30,.45); backdrop-filter: blur(3px); z-index: 10; }
+  .panel { width: 100%; max-width: 420px; max-height: 92dvh; overflow: auto; background: #fff; border: 4px solid var(--ink); border-radius: 28px; box-shadow: 0 8px 0 var(--ink); padding: 20px 18px 18px; text-align: center; }
+  .panel .big { font-size: 48px; }
+  .panel h1 { font-size: 25px; margin: 6px 0 12px; }
+  .rows { display: flex; flex-direction: column; gap: 8px; text-align: left; margin-bottom: 14px; }
+  .rows div { background: #fff0f5; border-radius: 14px; padding: 9px 12px; font-weight: 500; font-size: 15px; display: flex; gap: 10px; align-items: center; }
+  .rows span { font-size: 22px; }
+  .setup { margin-bottom: 14px; text-align: left; }
+  .setup label { display: block; font-weight: 700; font-size: 14px; margin: 8px 0 6px; }
+  .seg { display: flex; gap: 6px; }
+  .seg button { flex: 1; border: 3px solid var(--ink); border-radius: 14px; background: #fff; font-family: inherit; font-weight: 700; font-size: 15px; padding: 8px 4px; cursor: pointer; }
+  .seg button.on { background: var(--pink); color: #fff; }
+  .btn { width: 100%; border: 3px solid var(--ink); border-radius: 20px; font-family: inherit; font-weight: 700; font-size: 20px; padding: 14px 22px; cursor: pointer;
+         box-shadow: 0 5px 0 var(--ink); background: var(--sun); color: var(--ink); }
+  .btn:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--ink); }
+  table { width: 100%; border-collapse: collapse; margin: 4px 0 12px; font-size: 15px; }
+  td { padding: 6px 4px; border-bottom: 2px solid #ffe5ec; text-align: left; }
+  td.n { text-align: right; font-weight: 700; }
+  .rev { text-align: left; font-size: 14px; margin-bottom: 14px; display: flex; flex-direction: column; gap: 6px; }
+  .rev div { background: #fff0f5; border-radius: 12px; padding: 7px 10px; }
+  .rev em { font-style: normal; font-weight: 700; color: #2b9348; }
+</style>
+</head>
+<body>
+<canvas id="scene"></canvas>
+
+<div id="top" class="hidden">
+  <div id="qcard">
+    <div id="qnum"></div>
+    <div id="qtext"></div>
+    <div id="timer"><i id="bar"></i></div>
+  </div>
+</div>
+<div id="count"></div>
+<div id="bottom" class="hidden">
+  <div id="hint"></div>
+  <div id="players"></div>
+</div>
+
+<div class="overlay" id="welcome">
+  <div class="panel">
+    <div class="big">🪅</div>
+    <h1>Instrucciones de la dinámica</h1>
+    <div class="rows">
+      <div><span>📖</span>Lee la pista de arriba. Después de 3, 2, 1 la piñata revienta y llueven dulces con palabras.</div>
+      <div><span>👆</span>Toca el piso para caminar. Pasa por encima del dulce correcto para atraparlo: +2 🪙.</div>
+      <div><span>😵</span>Si agarras uno incorrecto te mareas un ratito. ¡Fíjate por dónde caminas!</div>
+    </div>
+    <div class="setup" id="setup">
+      <label>Rivales (bots)</label>
+      <div class="seg" id="segBots"><button data-v="0">Solo</button><button data-v="1">1</button><button data-v="2">2</button><button data-v="3" class="on">3</button></div>
+      <label>Dificultad de los bots</label>
+      <div class="seg" id="segLvl"><button data-v="easy">Fácil</button><button data-v="normal" class="on">Normal</button><button data-v="hard">Difícil</button></div>
+    </div>
+    <button class="btn" id="startBtn">Entendido, ¡A jugar!</button>
+  </div>
+</div>
+<div class="overlay hidden" id="end">
+  <div class="panel">
+    <div class="big">🍬</div>
+    <h1>¡Se acabaron los dulces!</h1>
+    <table id="scores"></table>
+    <div class="rev" id="review"></div>
+    <button class="btn" id="againBtn">Jugar de nuevo</button>
+  </div>
+</div>
+
+<script type="importmap">
+{ "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js" } }
+</script>
+<script type="module">
+import * as THREE from 'three';
+
+/* =====================================================================
+   DATOS — esquema "rain" de periplo-minigames.js: { cue | sentence, emoji?, answer, wrong }
+   ===================================================================== */
+const ITEMS = [
+  { emoji: '🐶', cue: 'in English', answer: 'dog', wrong: ['cat', 'duck', 'frog'] },
+  { sentence: 'Every day I ___ breakfast at 7.', answer: 'eat', wrong: ['eats', 'eating', 'eaten'] },
+  { cue: 'a person who fixes cars', answer: 'mechanic', wrong: ['doctor', 'teacher', 'chef'] },
+  { cue: 'past of <b>go</b>', answer: 'went', wrong: ['goed', 'gone', 'going'] },
+  { sentence: 'She has lived here ___ 2020.', answer: 'since', wrong: ['for', 'from', 'at'] },
+  { emoji: '🍎', cue: 'in English', answer: 'apple', wrong: ['orange', 'grape', 'pear'] },
+];
+const COIN = 2, READ_SECS = 2.2, COLLECT_SECS = 8;
+const BOT_LEVELS = {                     // reacción (s), puntería, velocidad
+  easy:   { react: 2.6, acc: 0.55, speed: 3.0 },   // react = lo que tardan en "leer" después de que caen los dulces
+  normal: { react: 1.8, acc: 0.72, speed: 3.5 },
+  hard:   { react: 1.1, acc: 0.88, speed: 4.2 },
+};
+const ROSTER = [
+  { name: 'Tú',    e: '🦊', color: 0xff7b54 },
+  { name: 'Marco', e: '🐼', color: 0x4d96ff },
+  { name: 'Sofia', e: '🦄', color: 0xc77dff },
+  { name: 'Lee',   e: '🐸', color: 0x52b788 },
+];
+// Dentro del Party: ?embed=1&names=Ana,Marco,Sofia,Lee[&bots=3&lvl=normal] — al terminar regresa las monedas
+const Q = new URLSearchParams(location.search);
+const EMBED = Q.get('embed') === '1';
+const NAMES = (Q.get('names') || '').split(',').filter(Boolean);
+NAMES.forEach((n, i) => { if (ROSTER[i]) ROSTER[i].name = n; });
+let botCount = Q.has('bots') ? +Q.get('bots') : EMBED ? Math.max(0, (NAMES.length || 4) - 1) : 3;
+let botLevel = Q.get('lvl') || 'normal';
+
+/* =====================================================================
+   ESCENA — una plaza con papel picado
+   ===================================================================== */
+const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('scene'), antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x8ecae6);
+scene.fog = new THREE.Fog(0x8ecae6, 30, 60);
+const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 200);
+const CAM = { pos: new THREE.Vector3(), look: new THREE.Vector3() };
+function fit() {
+  camera.aspect = innerWidth / innerHeight;
+  const portrait = camera.aspect < 0.8;
+  camera.fov = portrait ? 62 : 48;
+  CAM.pos.set(0, portrait ? 19 : 13.5, portrait ? 12 : 11);
+  CAM.look.set(0, 0, portrait ? -0.6 : -0.3);
+  camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight);
+}
+fit(); addEventListener('resize', fit);
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0xf4a261, 1.0));
+const sun = new THREE.DirectionalLight(0xffffff, 1.7);
+sun.position.set(-7, 18, 9); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
+Object.assign(sun.shadow.camera, { left: -11, right: 11, top: 11, bottom: -11, near: 1, far: 50 });
+scene.add(sun);
+
+const grad = new THREE.DataTexture(new Uint8Array([120,120,120,255, 200,200,200,255, 255,255,255,255]), 3, 1);
+grad.minFilter = grad.magFilter = THREE.NearestFilter; grad.needsUpdate = true;
+const toon = (c, extra = {}) => new THREE.MeshToonMaterial({ color: c, gradientMap: grad, ...extra });
+const OUTLINE = new THREE.MeshBasicMaterial({ color: 0x1f1a2e, side: THREE.BackSide });
+function mesh(geo, mat, { outline = 0, shadow = true } = {}) {
+  const m = new THREE.Mesh(geo, typeof mat === 'number' ? toon(mat) : mat);
+  m.castShadow = shadow; m.receiveShadow = true;
+  if (outline) { const o = new THREE.Mesh(geo, OUTLINE); o.scale.setScalar(outline); m.add(o); }
+  return m;
+}
+const at = (m, x, y, z) => { m.position.set(x, y, z); return m; };
+
+const ARENA = 7;                       // radio donde se puede caminar
+{
+  // piso de barro con un círculo de talavera
+  const floor = mesh(new THREE.CircleGeometry(40, 48), 0xe9c46a, { shadow: false }); floor.rotation.x = -Math.PI / 2; scene.add(floor);
+  const plaza = mesh(new THREE.CircleGeometry(ARENA + 0.8, 48), 0xf4a261, { shadow: false }); plaza.rotation.x = -Math.PI / 2; plaza.position.y = 0.01; scene.add(plaza);
+  const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d');
+  g.fillStyle = '#fdf0d5'; g.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) {
+    const x = i * 64 + 32, y = j * 64 + 32; g.fillStyle = (i + j) % 2 ? '#1d4e89' : '#e76f51';
+    g.beginPath(); for (let k = 0; k < 4; k++) { const a = k / 4 * Math.PI * 2 + Math.PI / 4; g.lineTo(x + Math.cos(a) * 22, y + Math.sin(a) * 22); } g.fill();
+  }
+  const tex = new THREE.CanvasTexture(c); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(3, 3); tex.colorSpace = THREE.SRGBColorSpace;
+  const tal = mesh(new THREE.CircleGeometry(ARENA, 48), toon(0xffffff, { map: tex }), { shadow: false }); tal.rotation.x = -Math.PI / 2; tal.position.y = 0.02; scene.add(tal);
+  // casitas de colores alrededor
+  const HOUSE = [0xff70a6, 0x70d6ff, 0xffd670, 0xe9ff70, 0xff9770, 0xb388eb];
+  for (let i = 0; i < 16; i++) {
+    const a = i / 16 * Math.PI * 2, r = 14 + (i % 2) * 1.5, w = 3 + (i % 3), h = 2.5 + (i % 4) * 0.6;
+    const g2 = new THREE.Group();
+    g2.add(at(mesh(new THREE.BoxGeometry(w, h, 2.4), HOUSE[i % HOUSE.length], { outline: 1.02 }), 0, h / 2, 0));
+    g2.add(at(mesh(new THREE.BoxGeometry(0.8, 1.4, 0.1), 0x6b3e26), 0, 0.7, 1.22));
+    for (const sx of [-w / 3, w / 3]) g2.add(at(mesh(new THREE.BoxGeometry(0.6, 0.6, 0.1), 0x8ecae6, { shadow: false }), sx, h * 0.62, 1.22));
+    g2.position.set(Math.cos(a) * r, 0, Math.sin(a) * r); g2.rotation.y = -a - Math.PI / 2; scene.add(g2);
+  }
+  // postes y papel picado
+  const POLES = [[-8, -6], [8, -6], [8, 6], [-8, 6]];
+  POLES.forEach(([x, z]) => scene.add(at(mesh(new THREE.CylinderGeometry(0.12, 0.15, 7, 8), 0x9c6644, { outline: 1.1 }), x, 3.5, z)));
+  const FLAG = [0xff006e, 0xffbe0b, 0x3a86ff, 0x8338ec, 0xfb5607, 0x06d6a0];
+  const flagGeo = new THREE.PlaneGeometry(0.55, 0.7);
+  const lines = [[0, 2], [1, 3], [0, 1]];   // sin la de enfrente: taparía la plaza
+  lines.forEach(([a, b], li) => {
+    const A = new THREE.Vector3(POLES[a][0], 6.8, POLES[a][1]), B = new THREE.Vector3(POLES[b][0], 6.8, POLES[b][1]);
+    const n = Math.round(A.distanceTo(B) / 0.75);
+    for (let k = 1; k < n; k++) {
+      const t = k / n, p = A.clone().lerp(B, t); p.y -= Math.sin(t * Math.PI) * 1.1;
+      const f = new THREE.Mesh(flagGeo, new THREE.MeshToonMaterial({ color: FLAG[(k + li) % FLAG.length], gradientMap: grad, side: THREE.DoubleSide }));
+      f.position.copy(p); f.position.y -= 0.35; f.lookAt(p.x + (B.z - A.z), p.y - 0.35, p.z - (B.x - A.x)); scene.add(f);
+    }
+  });
+}
+
+/* ---------- La piñata ---------- */
+const pinata = new THREE.Group();
+{
+  const body = mesh(new THREE.SphereGeometry(0.9, 16, 12), 0xff006e, { outline: 1.05 }); pinata.add(body);
+  const cols = [0xffbe0b, 0x3a86ff, 0x06d6a0, 0xfb5607, 0x8338ec, 0xffbe0b, 0x3a86ff];
+  const dirs = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1], [0.6, 0.6, 0.6]];
+  dirs.forEach((d, i) => {
+    const v = new THREE.Vector3(...d).normalize();
+    const c = mesh(new THREE.ConeGeometry(0.32, 1.1, 10), cols[i], { outline: 1.06 });
+    c.position.copy(v.clone().multiplyScalar(1.15)); c.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), v); pinata.add(c);
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.5, 6), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+    tip.position.copy(v.clone().multiplyScalar(1.85)); tip.quaternion.copy(c.quaternion); pinata.add(tip);
+  });
+}
+const PINATA_Y = 5.6;
+pinata.position.set(0, PINATA_Y, 0); scene.add(pinata);
+const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1, 6), new THREE.MeshBasicMaterial({ color: 0x5c4033 }));
+scene.add(rope);
+const shards = [];
+
+/* ---------- Dulces ---------- */
+const CANDY_COLORS = [0xff006e, 0xffbe0b, 0x3a86ff, 0x8338ec, 0xfb5607, 0x06d6a0];
+function wordSprite(text) {
+  const c = document.createElement('canvas'); const g = c.getContext('2d');
+  g.font = '700 54px Fredoka, sans-serif'; const w = Math.max(160, g.measureText(text).width + 50);
+  c.width = w; c.height = 92;
+  g.fillStyle = '#fff'; g.strokeStyle = '#1f1a2e'; g.lineWidth = 7; g.beginPath(); g.roundRect(5, 5, w - 10, 82, 36); g.fill(); g.stroke();
+  g.fillStyle = '#1f1a2e'; g.font = '700 54px Fredoka, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, w / 2, 49);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true })); s.scale.set(w / 92 * 1.0, 1.0, 1); s.renderOrder = 15; return s;
+}
+function makeCandy(word, color) {
+  const g = new THREE.Group();
+  const body = mesh(new THREE.SphereGeometry(0.32, 14, 10), color, { outline: 1.08 }); body.scale.set(1.25, 0.9, 0.9); g.add(body);
+  for (const sx of [-1, 1]) { const w = mesh(new THREE.ConeGeometry(0.22, 0.38, 8), color, { outline: 1.08 }); w.rotation.z = sx * Math.PI / 2; w.position.x = sx * 0.55; g.add(w); }
+  const label = wordSprite(word); label.position.y = 1.0; g.add(label);
+  g.userData.label = label;
+  return g;
+}
+let candies = [];
+
+/* ---------- Jugadores ---------- */
+function emojiSprite(e, label) {
+  const c = document.createElement('canvas'); c.width = 128; c.height = 160; const g = c.getContext('2d');
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.font = '92px serif'; g.fillText(e, 64, 60);
+  if (label) { g.font = '700 34px Fredoka, sans-serif'; g.lineWidth = 7; g.strokeStyle = '#1f1a2e'; g.strokeText(label, 64, 136); g.fillStyle = '#ffd166'; g.fillText(label, 64, 136); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false })); s.scale.set(0.72, 0.9, 1); s.renderOrder = 10; return s;
+}
+function makePlayer(p) {
+  const g = new THREE.Group();
+  g.add(at(mesh(new THREE.CylinderGeometry(0.22, 0.3, 0.55, 12), p.color, { outline: 1.07 }), 0, 0.28, 0));
+  g.add(at(mesh(new THREE.SphereGeometry(0.24, 14, 12), 0xffe0bd, { outline: 1.06 }), 0, 0.75, 0));
+  g.add(at(mesh(new THREE.SphereGeometry(0.25, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2.3), p.color), 0, 0.79, 0));
+  for (const sx of [-0.08, 0.08]) g.add(at(mesh(new THREE.SphereGeometry(0.04, 6, 5), 0x111111, { shadow: false }), sx, 0.78, 0.21));
+  const tag = emojiSprite(p.e, p.human ? 'TÚ' : ''); tag.position.y = 1.45; g.add(tag);
+  // estrellitas del mareo
+  const dizzy = new THREE.Group();
+  for (let k = 0; k < 3; k++) { const s = new THREE.Mesh(new THREE.OctahedronGeometry(0.1), new THREE.MeshBasicMaterial({ color: 0xffd60a })); s.position.set(Math.cos(k * 2.1) * 0.4, 0, Math.sin(k * 2.1) * 0.4); dizzy.add(s); }
+  dizzy.position.y = 1.15; dizzy.visible = false; g.add(dizzy);
+  scene.add(g);
+  return { mesh: g, dizzyMesh: dizzy };
+}
+let PLAYERS = [];
+function buildPlayers() {
+  PLAYERS.forEach(p => scene.remove(p.mesh));
+  PLAYERS = ROSTER.slice(0, 1 + botCount).map((r, i) => {
+    const p = { ...r, human: i === 0, coins: 0, rights: 0, pos: new THREE.Vector3(), target: null, dizzy: 0, bot: null };
+    Object.assign(p, makePlayer(p));
+    const a = i / (1 + botCount) * Math.PI * 2 + Math.PI / 2;
+    p.pos.set(Math.cos(a) * 2.6, 0, Math.sin(a) * 2.6);
+    p.mesh.position.copy(p.pos);
+    return p;
+  });
+}
+
+/* =====================================================================
+   JUEGO
+   ===================================================================== */
+const $ = id => document.getElementById(id);
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const rnd = n => Math.floor(Math.random() * n);
+let phase = 'intro', qi = 0, collectT = 0, history = [], swing = 0, burst = false;
+const me = () => PLAYERS[0];
+
+function renderPlayers() { $('players').innerHTML = PLAYERS.map(p => `<div class="pl ${p.human ? 'me' : ''}">${p.e} ${p.name} · 🪙${p.coins}</div>`).join(''); }
+function hint(t) { $('hint').textContent = t; }
+function bigCount(t) { const c = $('count'); c.textContent = t; c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop'); }
+function cueHTML(it) {
+  if (it.sentence) return it.sentence.replace('___', '<b style="color:#c9184a">____</b>');
+  return `${it.emoji ? `<span class="emo">${it.emoji}</span> ` : ''}${it.cue}`;
+}
+// cuántos dulces correctos: con más jugadores hay más (que no gane siempre el mismo)
+const rightCount = () => Math.max(1, Math.ceil(PLAYERS.length / 2));
+
+function spots(n) {                     // lugares separados dentro de la plaza
+  const out = [];
+  for (let t = 0; out.length < n && t < 500; t++) {
+    const a = Math.random() * Math.PI * 2, r = 1.8 + Math.random() * (ARENA - 2.6);
+    const p = new THREE.Vector3(Math.cos(a) * r, 0, Math.sin(a) * r);
+    if (out.every(o => o.distanceTo(p) > 2.1) && PLAYERS.every(pl => pl.pos.distanceTo(p) > 1.2)) out.push(p);
+  }
+  return out;
+}
+
+async function playRound() {
+  const it = ITEMS[qi];
+  phase = 'read'; burst = false;
+  candies.forEach(c => scene.remove(c)); candies = [];
+  pinata.visible = true; pinata.scale.setScalar(1);
+  $('qnum').textContent = `Dulce ${qi + 1} de ${ITEMS.length}`;
+  $('qtext').innerHTML = cueHTML(it);
+  $('bar').style.transform = 'scaleX(1)';
+  $('qcard').classList.add('in');
+  hint('Lee la pista…');
+  await wait(READ_SECS * 1000);
+  for (let n = 3; n > 0; n--) { bigCount(n); swing = 1; await wait(1000); }
+  bigCount('¡PUM!');
+  // revienta
+  pinata.visible = false; burst = true;
+  for (let k = 0; k < 22; k++) {
+    const s = mesh(new THREE.BoxGeometry(0.25, 0.25, 0.05), CANDY_COLORS[k % 6], { shadow: false });
+    s.position.set(0, PINATA_Y, 0); s.userData.v = new THREE.Vector3((Math.random() - .5) * 8, 3 + Math.random() * 4, (Math.random() - .5) * 8); s.userData.spin = Math.random() * 10;
+    scene.add(s); shards.push(s);
+  }
+  const words = [...Array(rightCount()).fill(it.answer), ...it.wrong];
+  const where = spots(words.length);
+  candies = words.map((w, i) => {
+    const c = makeCandy(w, CANDY_COLORS[i % 6]);
+    c.position.set(0, PINATA_Y, 0);
+    Object.assign(c.userData, { word: w, right: w === it.answer, from: new THREE.Vector3(0, PINATA_Y, 0), to: where[i], t: 0, landed: false, taken: false });
+    scene.add(c); return c;
+  });
+  phase = 'collect'; collectT = 0;
+  hint('¡Toca el piso para ir por el dulce correcto!');
+  // plan de los bots
+  PLAYERS.filter(p => !p.human).forEach(p => { p.bot = { next: 0.9 + BOT_LEVELS[botLevel].react * (0.75 + Math.random() * 0.5) }; p.target = null; });
+}
+
+function pickBotTarget(p) {
+  const L = BOT_LEVELS[botLevel];
+  const free = candies.filter(c => c.userData.landed && !c.userData.taken);
+  const right = free.filter(c => c.userData.right), wrong = free.filter(c => !c.userData.right);
+  let pool = Math.random() < L.acc ? right : wrong;
+  if (!pool.length) pool = right.length ? right : [];
+  if (!pool.length) { p.target = null; return; }
+  pool.sort((a, b) => a.position.distanceTo(p.pos) - b.position.distanceTo(p.pos));
+  p.target = pool[0].position.clone().setY(0);
+}
+
+function grab(p, c) {
+  c.userData.taken = true; scene.remove(c);
+  if (c.userData.right) {
+    p.coins += COIN; p.rights++; p.cheer = 1;
+    floatText(`+${COIN} 🪙`, p.pos, '#ffd166');
+    history[qi].who.push(p.name);
+  } else {
+    p.dizzy = 2; p.target = null;
+    floatText('😵', p.pos, '#ffffff');
+  }
+  renderPlayers();
+}
+
+async function endRound() {
+  phase = 'result';
+  const it = ITEMS[qi];
+  candies.forEach(c => { if (!c.userData.taken && !c.userData.right) c.userData.fade = true; if (c.userData.right && !c.userData.taken) c.userData.glow = true; });
+  hint(`Era: ${it.answer}`);
+  await wait(1800);
+  $('qcard').classList.remove('in');
+  await wait(500);
+  qi++;
+  if (qi >= ITEMS.length) { finish(); return; }
+  history.push({ it: ITEMS[qi], who: [] });
+  playRound();
+}
+
+function finish() {
+  phase = 'end';
+  const rows = [...PLAYERS].sort((a, b) => b.coins - a.coins);
+  $('scores').innerHTML = rows.map((p, i) => `<tr><td>${['🥇', '🥈', '🥉', '4º'][i]} ${p.e} ${p.name}</td><td class="n">${p.rights} 🍬</td><td class="n">🪙 ${p.coins}</td></tr>`).join('');
+  $('review').innerHTML = history.map((h, i) => `<div>${i + 1}. ${h.it.emoji || ''} ${(h.it.sentence || h.it.cue).replace(/<\/?b>/g, '')} → <em>${h.it.answer}</em><br><small>${h.who.length ? h.who.join(', ') : 'nadie'}</small></div>`).join('');
+  setTimeout(() => $('end').classList.remove('hidden'), 700);
+}
+
+function startGame() {
+  qi = 0; history = [{ it: ITEMS[0], who: [] }];
+  buildPlayers(); renderPlayers();
+  $('top').classList.remove('hidden'); $('bottom').classList.remove('hidden');
+  playRound();
+}
+
+/* ---------- Monedas flotantes ---------- */
+const floaters = [];
+function floatText(txt, pos, color) {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 96; const g = c.getContext('2d');
+  g.font = '700 64px Fredoka, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.lineWidth = 10; g.strokeStyle = '#1f1a2e'; g.strokeText(txt, 128, 50); g.fillStyle = color; g.fillText(txt, 128, 50);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true })); s.scale.set(1.6, 0.6, 1); s.renderOrder = 30;
+  s.position.copy(pos); s.position.y += 1.9; s.userData.t = 0; scene.add(s); floaters.push(s);
+}
+
+/* ---------- Controles: tocar el piso para caminar (o flechas / WASD) ---------- */
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hitP = new THREE.Vector3();
+const marker = new THREE.Mesh(new THREE.RingGeometry(0.25, 0.4, 24), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0 }));
+marker.rotation.x = -Math.PI / 2; marker.position.y = 0.05; scene.add(marker);
+let down = null;
+renderer.domElement.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY }; });
+renderer.domElement.addEventListener('pointerup', e => {
+  if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 14 || phase === 'intro' || phase === 'end') return;
+  ndc.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera);
+  if (!ray.ray.intersectPlane(floorPlane, hitP)) return;
+  if (hitP.length() > ARENA - 0.4) hitP.setLength(ARENA - 0.4);
+  me().target = hitP.clone(); marker.position.set(hitP.x, 0.05, hitP.z); marker.material.opacity = 1;
+});
+const keys = {};
+addEventListener('keydown', e => { keys[e.key.toLowerCase()] = true; });
+addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+for (const id of ['segBots', 'segLvl']) $(id).querySelectorAll('button').forEach(b => b.onclick = () => {
+  $(id).querySelectorAll('button').forEach(o => o.classList.toggle('on', o === b));
+  if (id === 'segBots') botCount = +b.dataset.v; else botLevel = b.dataset.v;
+});
+if (EMBED) $('setup').classList.add('hidden');
+$('startBtn').onclick = () => { $('welcome').classList.add('hidden'); startGame(); };
+$('againBtn').onclick = () => {
+  if (EMBED) { parent.postMessage({ type: 'minigame-result', coins: PLAYERS.map(p => p.coins) }, '*'); return; }
+  $('end').classList.add('hidden'); startGame();
+};
+if (EMBED) $('againBtn').textContent = 'Volver al tablero';
+
+/* =====================================================================
+   LOOP
+   ===================================================================== */
+const clock = new THREE.Clock();
+let time = 0;
+camera.position.set(0, 16, 20);
+
+function tick() {
+  const dt = Math.min(clock.getDelta(), 0.05); time += dt;
+
+  // piñata colgando
+  if (swing > 0) swing = Math.max(0, swing - dt * 1.6);
+  pinata.rotation.z = Math.sin(time * 2) * 0.12 + Math.sin(time * 14) * 0.35 * swing;
+  pinata.rotation.y += dt * 0.6;
+  pinata.position.x = Math.sin(time * 2) * 0.3;
+  rope.visible = pinata.visible;
+  rope.position.set(pinata.position.x / 2, (PINATA_Y + 7.2) / 2 + 0.6, 0); rope.scale.y = 7.2 - PINATA_Y + 0.6;
+  for (let i = shards.length - 1; i >= 0; i--) {
+    const s = shards[i]; s.userData.v.y -= 12 * dt; s.position.addScaledVector(s.userData.v, dt); s.rotation.x += s.userData.spin * dt; s.rotation.y += s.userData.spin * dt;
+    if (s.position.y < 0.03) { s.position.y = 0.03; s.userData.v.set(0, 0, 0); s.userData.spin = 0; s.userData.life = (s.userData.life || 0) + dt; if (s.userData.life > 3) { scene.remove(s); shards.splice(i, 1); } }
+  }
+
+  // dulces: salen volando de la piñata y caen
+  for (const c of candies) {
+    const u = c.userData;
+    if (!u.landed) {
+      u.t = Math.min(1, u.t + dt / 0.9);
+      c.position.lerpVectors(u.from, u.to, u.t); c.position.y = THREE.MathUtils.lerp(PINATA_Y, 0.3, u.t) + Math.sin(u.t * Math.PI) * 2.5;
+      c.rotation.y += dt * 8;
+      if (u.t >= 1) { u.landed = true; c.position.y = 0.3; }
+    } else {
+      c.position.y = 0.3 + Math.abs(Math.sin(time * 3 + c.id)) * 0.08;
+      c.rotation.y += dt * 0.8;
+      if (u.fade) { c.scale.multiplyScalar(1 - dt * 3); }
+      if (u.glow) { c.scale.setScalar(1 + Math.abs(Math.sin(time * 6)) * 0.3); }
+    }
+  }
+
+  // jugadores
+  for (const p of PLAYERS) {
+    const L = p.human ? { speed: 4.3 } : BOT_LEVELS[botLevel];
+    if (p.dizzy > 0) { p.dizzy -= dt; p.dizzyMesh.visible = true; p.dizzyMesh.rotation.y += dt * 6; p.mesh.rotation.y += dt * 9; }
+    else {
+      p.dizzyMesh.visible = false;
+      // bots: deciden a qué dulce ir
+      if (!p.human && phase === 'collect') {
+        p.bot.next -= dt;
+        const tgtGone = p.target && !candies.some(c => !c.userData.taken && c.userData.landed && c.position.distanceTo(p.target.clone().setY(c.position.y)) < 0.3);
+        if (p.bot.next <= 0 && (!p.target || tgtGone)) { pickBotTarget(p); p.bot.next = 0.4 + Math.random() * 0.4; }
+      }
+      let move = null;
+      if (p.human) {
+        const kx = (keys.arrowright || keys.d ? 1 : 0) - (keys.arrowleft || keys.a ? 1 : 0), kz = (keys.arrowdown || keys.s ? 1 : 0) - (keys.arrowup || keys.w ? 1 : 0);
+        if (kx || kz) { move = new THREE.Vector3(kx, 0, kz).normalize(); p.target = null; marker.material.opacity = 0; }
+      }
+      if (!move && p.target) {
+        const d = p.target.clone().sub(p.pos); d.y = 0;
+        if (d.length() < 0.08) { p.target = null; if (p.human) marker.material.opacity = 0; } else move = d.normalize();
+      }
+      if (move && phase !== 'end') {
+        p.pos.addScaledVector(move, L.speed * dt);
+        if (p.pos.length() > ARENA - 0.4) p.pos.setLength(ARENA - 0.4);
+        const want = Math.atan2(move.x, move.z); let dA = want - p.mesh.rotation.y; dA = Math.atan2(Math.sin(dA), Math.cos(dA)); p.mesh.rotation.y += dA * Math.min(1, dt * 12);
+      }
+    }
+    // atrapar dulces al pasar
+    if (phase === 'collect' && p.dizzy <= 0) for (const c of candies) if (c.userData.landed && !c.userData.taken && Math.hypot(c.position.x - p.pos.x, c.position.z - p.pos.z) < 0.65) { grab(p, c); break; }
+    let y = 0;
+    if (p.cheer > 0) { p.cheer -= dt; y = Math.abs(Math.sin(p.cheer * 10)) * 0.4; }
+    else if (p.target || (p.human && (keys.arrowup || keys.w || keys.arrowdown || keys.s || keys.arrowleft || keys.a || keys.arrowright || keys.d))) y = Math.abs(Math.sin(time * 14)) * 0.08;
+    p.mesh.position.set(p.pos.x, y, p.pos.z);
+  }
+  // que no se encimen
+  for (let i = 0; i < PLAYERS.length; i++) for (let j = i + 1; j < PLAYERS.length; j++) {
+    const a = PLAYERS[i].pos, b = PLAYERS[j].pos, d = a.distanceTo(b);
+    if (d > 0 && d < 0.6) { const push = b.clone().sub(a).setLength((0.6 - d) / 2); a.sub(push); b.add(push); }
+  }
+  marker.material.opacity = Math.max(0, marker.material.opacity - dt * 0.8);
+
+  if (phase === 'collect') {
+    collectT += dt;
+    $('bar').style.transform = `scaleX(${Math.max(0, 1 - collectT / COLLECT_SECS)})`;
+    const left = candies.filter(c => c.userData.right && !c.userData.taken).length;
+    if (collectT >= COLLECT_SECS || left === 0) endRound();
+  }
+
+  for (let i = floaters.length - 1; i >= 0; i--) {
+    const f = floaters[i]; f.userData.t += dt; f.position.y += dt * 1.1; f.material.opacity = Math.max(0, 1 - Math.max(0, f.userData.t - 0.9) / 0.7);
+    if (f.userData.t > 1.6) { scene.remove(f); f.material.map.dispose(); f.material.dispose(); floaters.splice(i, 1); }
+  }
+
+  if (phase === 'intro') { camera.position.set(Math.sin(time * 0.2) * 16, 10, Math.cos(time * 0.2) * 16); camera.lookAt(0, 2, 0); }
+  else { camera.position.lerp(CAM.pos, Math.min(1, dt * 2.5)); camera.lookAt(CAM.look); }
+
+  renderer.render(scene, camera);
+  requestAnimationFrame(tick);
+}
+buildPlayers();
+tick();
+</script>
+</body>
+</html>

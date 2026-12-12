@@ -1,0 +1,7 @@
+#!/bin/sh
+# Antes de subir: ¿se puede leer todo? (sintaxis de HTML/JS/JSON). Ver scripts/check.mjs.
+# Para saltarlo una vez: git push --no-verify
+node "$(git rev-parse --show-toplevel)/scripts/check.mjs" || {
+  echo "Push detenido: arregla los errores de arriba (o git push --no-verify)."
+  exit 1
+}

@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Deep Breath | Periplo</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🌬️</text></svg>">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <script type="importmap">
+    { "imports": { "react": "./vendor/react.js", "react/jsx-runtime": "./vendor/react.js", "react-dom/client": "./vendor/react.js" } }
+    </script>
+    <script src="vendor/babel.min.js"></script>
+    <script src="periplo-phonics.js"></script>
+    <script src="periplo-deep-breath.js"></script>
+    <script src="periplo-config.js"></script>
+    <script src="periplo-combustible-store.js"></script>
+    <script src="periplo-book-progress.js"></script>
+    <script>
+        // Abierto desde el libro (?from=book): las salidas regresan al libro, conservando demo y
+        // maqueta. En un <script> plano porque periplo-gamebar.js lo lee antes que el módulo.
+        (function () {
+            var q = new URLSearchParams(location.search);
+            if (q.get('from') !== 'book') return;
+            var back = new URLSearchParams();
+            ['demo', 'mock'].forEach(function (k) { if (q.get(k) === '1') back.set(k, '1'); });
+            window.PERIPLO_HOME_URL = 'student_book.html' + (back.toString() ? '?' + back.toString() : '');
+        })();
+    </script>
+    <link rel="stylesheet" href="periplo.css">
+    <style>
+        *, *::before, *::after { box-sizing: border-box; }
+        html, body, #root { height: 100%; margin: 0; }
+        body { overscroll-behavior-y: none; -webkit-tap-highlight-color: transparent; }
+        button { font-family: 'Fredoka', sans-serif; }
+        .g-btn { transition: transform .07s ease, box-shadow .07s ease; box-shadow: 0 5px 0 var(--c2), 0 8px 16px rgba(0,0,0,.16); }
+        .g-btn:active { transform: translateY(5px); box-shadow: 0 0 0 var(--c2), 0 2px 5px rgba(0,0,0,.18); }
+        .g-tile { transition: transform .08s ease, box-shadow .08s ease; box-shadow: 0 3px 0 var(--c2); }
+        .g-tile:active { transform: translateY(3px); box-shadow: 0 0 0 var(--c2); }
+        /* El círculo que respira se anima desde JS (componente Blob) */
+        @keyframes ring { from { transform: scale(.8); opacity: .7 } to { transform: scale(1.7); opacity: 0 } }
+        .ring { animation: ring 1.6s ease-out infinite; }
+        @keyframes rise { from { transform: translateY(10px); opacity: 0 } to { transform: translateY(0); opacity: 1 } }
+        .rise { animation: rise .45s ease both; }
+    </style>
+    <script id="paint-chrome-boot">(function(){try{
+        var d = localStorage.getItem('periplo-portal-theme') === 'dark';
+        document.documentElement.style.background = d ? '#120F26' : '#F6DEB4';
+    }catch(e){}})();</script>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel" data-type="module">
+    import React, { useState, useEffect, useRef } from 'react';
+    import { createRoot } from 'react-dom/client';
+
+    /* ══════════════════════════════════════════════════════════════════
+       DEEP BREATH — sesión de audífonos en calma. El guion vive en
+       periplo-deep-breath.js (?id=1.1). Guía = clon de Israel (es),
+       palabras = EST9 (en); los mp3 salen de periplo-voice-map.json y,
+       si falta alguno, habla la voz del navegador para no quedarse mudo.
+       ══════════════════════════════════════════════════════════════════ */
+    const params = new URLSearchParams(location.search);
+    const STUDENT = params.get('student') === 'true';
+    const ID = params.get('id') || '1.1';
+    const SESSION = window.PERIPLO_DEEP_BREATH.get(ID);
+    const goBack = () => { if (!STUDENT) location.href = 'hub.html'; };
+    // Desde el libro (?from=book&slot=ph-…): escuchar la sesión completa cumple el paso.
+    const BP = window.PERIPLO_BOOK_PROGRESS;
+    const FROM_BOOK = !!(BP && BP.ACTIVE);
+
+    const FRED = "Fredoka, 'Plus Jakarta Sans', sans-serif";
+    const NUN = "Nunito, 'Plus Jakarta Sans', sans-serif";
+    // MISMAS llaves en los dos temas (una llave que falte pinta invisible el elemento).
+    const THEMES = {
+        light: {
+            bg: 'radial-gradient(120% 80% at 50% -10%, #FFF4DD 0%, #FCEAC9 55%, #F6DEB4 100%)',
+            ink: '#33303B', ink2: '#8A8295', faint: '#B6AEBC', card: '#FFFFFF', cardEdge: '#EAD9BE',
+            cardShadow: '0 4px 0 #EAD9BE, 0 12px 22px rgba(150,110,50,0.12)',
+            purple: { f: '#8B6CF0', e: '#6747D2' }, teal: { f: '#17B8A6', e: '#0E8C7E' }, flame: { f: '#FF6A3D', e: '#D8431A' },
+            blobA: '#BFEFE6', blobB: '#D9CCFF', navBg: 'rgba(255,255,255,0.92)', navEdge: 'rgba(50,40,30,0.07)'
+        },
+        dark: {
+            bg: 'radial-gradient(120% 80% at 50% -10%, #2A2150 0%, #1B1638 50%, #120F26 100%)',
+            ink: '#FBF7FF', ink2: '#A79FC9', faint: '#6E668F', card: '#2A2350', cardEdge: '#15102E',
+            cardShadow: '0 4px 0 #15102E, 0 12px 24px rgba(0,0,0,0.4)',
+            purple: { f: '#A98BFF', e: '#7553E0' }, teal: { f: '#2ED3BE', e: '#149487' }, flame: { f: '#FF7A45', e: '#C9461C' },
+            blobA: '#1F5F5A', blobB: '#3B2F7A', navBg: 'rgba(36,30,68,0.94)', navEdge: 'rgba(255,255,255,0.08)'
+        }
+    };
+    const safeGet = (k, d) => { try { return localStorage.getItem(k) || d; } catch (e) { return d; } };
+    const safeSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+    const edgeColor = bg => { const m = String(bg).match(/#[0-9a-fA-F]{3,8}/g); return m ? m[m.length - 1] : bg; };
+    const paintChrome = bg => { try { document.documentElement.style.background = edgeColor(bg); document.body.style.background = bg; } catch (e) {} };
+
+    /* ---------- voces ---------- */
+    let MAP = null;
+    fetch('periplo-voice-map.json').then(r => r.ok ? r.json() : null).then(m => { MAP = m; }).catch(() => {});
+    const voiceKey = t => String(t || '').toLowerCase().replace(/[.,!?¿¡"“”]/g, '').replace(/\s+/g, ' ').trim();
+    // El mapa guarda el sha1 del mp3 (tts-cache/<sha1>.mp3, lectura pública, sin token).
+    const hashUrl = v => (v && /^[0-9a-f]{40}$/.test(v)) ? 'https://firebasestorage.googleapis.com/v0/b/proyecto-periplo.firebasestorage.app/o/tts-cache%2F' + v + '.mp3?alt=media' : (v || null);
+    const urlFor = (text, lang) => hashUrl(MAP && MAP[lang] && MAP[lang][voiceKey(text)]);
+    const muted = () => { const S = window.PERIPLO_SOUND; return !!(S && (S.isVoiceMuted ? S.isVoiceMuted() : S.isMuted && S.isMuted())); };
+
+    // UN solo <audio> para toda la sesión: iOS lo desbloquea con el toque de
+    // "Empezar" y después lo deja sonar solo. Uno nuevo por palabra se quedaría mudo.
+    const audio = new Audio();
+    let paused = false, token = 0;
+    class Aborted extends Error {}
+    const check = my => { if (my !== token) throw new Aborted(); };
+    const tick = ms => new Promise(r => setTimeout(r, ms));
+    async function wait(ms, my) { let left = ms; while (left > 0) { check(my); await tick(100); if (!paused) left -= 100; } check(my); }
+    async function untilResumed(my) { while (paused) { check(my); await tick(120); } }
+
+    async function say(text, lang, rate, my) {
+        await untilResumed(my);
+        if (muted()) { await wait(900 + String(text).length * 45, my); return; }
+        const url = urlFor(text, lang);
+        if (url) {
+            await new Promise(res => {
+                let done = false;
+                const iv = setInterval(() => { if (token !== my) { audio.pause(); fin(); } }, 150);
+                function fin() { if (done) return; done = true; clearInterval(iv); audio.onended = null; audio.onerror = null; res(); }
+                audio.onended = fin; audio.onerror = fin;
+                audio.src = url;
+                audio.defaultPlaybackRate = rate || 1; audio.playbackRate = rate || 1;   // cambiar src reinicia la velocidad
+                audio.preservesPitch = true; audio.webkitPreservesPitch = true; audio.mozPreservesPitch = true;
+                audio.play().catch(fin);
+            });
+        } else if ('speechSynthesis' in window) {
+            await new Promise(res => {
+                const u = new SpeechSynthesisUtterance(text);
+                u.lang = lang === 'es' ? 'es-MX' : 'en-US'; u.rate = (rate || 1) * 0.92;
+                const iv = setInterval(() => { if (token !== my) { speechSynthesis.cancel(); end(); } }, 150);
+                function end() { clearInterval(iv); res(); }
+                u.onend = end; u.onerror = end;
+                speechSynthesis.cancel(); speechSynthesis.speak(u);
+            });
+        }
+        check(my);
+    }
+    function pauseAll() { paused = true; try { audio.pause(); } catch (e) {} try { speechSynthesis.pause(); } catch (e) {} ambient.duck(true); }
+    function resumeAll() {
+        paused = false;
+        try { if (audio.src && !audio.ended && audio.currentTime > 0 && audio.paused) audio.play().catch(() => {}); } catch (e) {}
+        try { speechSynthesis.resume(); } catch (e) {}
+        ambient.duck(false);
+    }
+
+    /* ---------- ambiente (Web Audio) ----------
+       Todos son loops de ElevenLabs Sound Effects (sounds/ambiente-*.mp3, 17-nov):
+       lluvia ligera, cuenco tibetano, fogata (22-nov, en lugar del mar) y campanas de viento. Cada loop se cose
+       consigo mismo con un fundido de 0.6 s para que la vuelta no se note.
+       SAMPLE_GAIN empareja volúmenes (medidos: la fogata viene muy bajita, pico 0.34, por eso el 6). */
+    // Orden de Israel (22-nov): lluvia, cuenco, fogata (reemplazó al mar, que no le gustó), campanas.
+    const AMBIENTS = [['lluvia', '🌧️', 'Lluvia'], ['cuenco', '🥣', 'Cuenco'], ['fogata', '🔥', 'Fogata'], ['campanas', '🎐', 'Campanas'], ['nada', '🔇', 'Nada']];
+    const SAMPLE_GAIN = { fogata: 6, lluvia: 1.8, cuenco: 0.5, campanas: 1.4 };   // 22-nov: lluvia y campanas un poco más bajas (Israel)
+    // La 1ª vuelta arranca aquí (s): el cuenco trae 6 s de silencio antes del golpe y al
+    // tocarlo no se oía nada (medido 22-nov). Las vueltas siguientes van completas.
+    const START_AT = { cuenco: 5.8 };
+    // iPhone: Web Audio se calla con el switch de silencio (la voz, que va por <audio>, no).
+    // Por eso no se oían los ambientes en el iPhone. Igual que periplo-audio.js.
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+    const ambient = (() => {
+        let ctx = null, out = null, src = null, kind = 'nada', playing = null, ducked = false;
+        const LEVEL = 0.22;
+        const loops = {};   // kind → AudioBuffer ya cosido (se baja una sola vez)
+        async function loadLoop(k) {
+            if (loops[k]) return loops[k];
+            const raw = await ctx.decodeAudioData(await (await fetch(`sounds/ambiente-${k}.mp3`)).arrayBuffer());
+            const F = Math.floor(raw.sampleRate * 0.6), L = raw.length - F;
+            const b = ctx.createBuffer(raw.numberOfChannels, L, raw.sampleRate);
+            for (let c = 0; c < raw.numberOfChannels; c++) {
+                const s = raw.getChannelData(c), d = b.getChannelData(c);
+                for (let i = 0; i < L; i++) {
+                    if (i < F) { const a = i / F; d[i] = s[i] * Math.sqrt(a) + s[L + i] * Math.sqrt(1 - a); }
+                    else d[i] = s[i];
+                }
+            }
+            return (loops[k] = b);
+        }
+        function stopSrc() { try { src && src.stop(); } catch (e) {} src = null; playing = null; }
+        function set(k) {
+            kind = k; safeSet('deep-breath-amb', k);
+            if (!ctx || playing === k) return;      // ya suena (p. ej. lo probó en la bienvenida): que siga sin cortarse
+            stopSrc();
+            if (!SAMPLE_GAIN[k]) return;
+            loadLoop(k).then(buf => {
+                if (kind !== k) return;             // cambió de ambiente mientras bajaba
+                stopSrc();
+                src = ctx.createBufferSource(); src.buffer = buf; src.loop = true;
+                const g = ctx.createGain(); g.gain.value = SAMPLE_GAIN[k];
+                src.connect(g); g.connect(out); src.start(0, START_AT[k] || 0); playing = k;
+            }).catch(() => {});
+        }
+        return {
+            start(k) {
+                try {
+                    if (!ctx) { ctx = new (window.AudioContext || window.webkitAudioContext)(); out = ctx.createGain(); out.gain.value = LEVEL; out.connect(ctx.destination); }
+                    ctx.resume(); set(k);
+                } catch (e) {}
+            },
+            // Abre sonando lo elegido; si el navegador no deja sonar sin un toque, el
+            // primer toque en cualquier parte lo despierta (en iPhone, al soltar).
+            wake() { try { if (ctx && ctx.state !== 'running') ctx.resume(); } catch (e) {} },
+            set, get: () => kind,
+            duck(on) { ducked = on; if (out) out.gain.setTargetAtTime(on || muted() ? 0 : LEVEL, ctx.currentTime, 0.3); },
+            stop() { stopSrc(); }
+        };
+    })();
+
+    /* ---------- el guion ---------- */
+    // Tiempos (ms). Israel pidió más calma: aire entre frases y tiempo para repetir.
+    const GAP_GUIDE = 700;     // después de cada frase de la guía / al cerrar un bloque
+    const GAP_REPEAT = 2500;   // silencio para que el alumno repita la palabra (antes de la siguiente)
+    const GAP_FAST = 1500;     // entre la normal y la lenta (Israel: ~2 mississippis, 17-nov)
+    const GAP_SENTENCE = 300;  // entre oración y oración de la guía (el "punto y aparte")
+    // La guía va oración por oración: cada una es su propio audio (ver periplo-deep-breath.js).
+    async function sayGuide(text, my) {
+        const parts = window.PERIPLO_DEEP_BREATH.sentences(text);
+        for (let i = 0; i < parts.length; i++) {
+            await say(parts[i], 'es', 1, my);
+            if (i < parts.length - 1) await wait(GAP_SENTENCE, my);
+        }
+    }
+    async function run(ui, my, from = 0) {
+        const steps = SESSION.steps;
+        for (let i = from; i < steps.length; i++) {
+            const st = steps[i];
+            ui.progress(i / steps.length);
+            if (st.type === 'guide') {
+                ui.set({ mode: 'guide', text: st.say, face: st.face });
+                await sayGuide(st.say, my);
+                if (st.show) {
+                    // Varias palabras juntas en pantalla; la voz modelo las dice seguidas y cada una
+                    // se ilumina mientras suena. Sin la guía entre una y otra (Israel, 23-nov: las
+                    // pausitas de "La E de… La I de…" confundían más de lo que guiaban).
+                    await wait(500, my);
+                    for (let k = 0; k < st.show.length; k++) {
+                        ui.set({ mode: 'row', words: st.show, on: k, face: st.face });
+                        await say(st.show[k], 'en', 1, my); await wait(900, my);
+                    }
+                    ui.set({ mode: 'row', words: st.show, on: -1, face: st.face }); await wait(800, my);
+                }
+                if (st.en) {
+                    await wait(500, my);
+                    ui.set({ mode: 'word', word: st.en, face: st.face, phase: 'oye' });
+                    await say(st.en, 'en', 1, my); await wait(1500, my);
+                }
+                if (st.breath) {
+                    // La voz va con el círculo: "Inhala" cuando empieza a crecer, "Exhala" cuando baja.
+                    ui.set({ mode: 'breath' });
+                    const cues = window.PERIPLO_DEEP_BREATH.BREATH_CUES;
+                    for (let c = 0; c < st.breath; c++) {
+                        const [cin, cout] = c === 0 ? cues.first : cues.again;
+                        const p1 = say(cin, 'es', 1, my); await wait(BREATH_MS / 2, my); await p1;
+                        const p2 = say(cout, 'es', 1, my); await wait(BREATH_MS / 2, my); await p2;
+                    }
+                }
+                await wait(GAP_GUIDE, my);
+            } else if (st.type === 'listen') {
+                // normal → silencio para repetir → lenta → silencio para repetir (Israel, 17-nov)
+                for (const w of st.words) {
+                    ui.set({ mode: 'word', word: w, face: st.face, phase: 'oye' }); await say(w, 'en', 1, my);
+                    ui.set({ mode: 'word', word: w, face: st.face, phase: 'tu' }); await wait(GAP_FAST, my);
+                    ui.set({ mode: 'word', word: w, face: st.face, phase: 'lento' }); await say(w, 'en', 0.62, my);
+                    ui.set({ mode: 'word', word: w, face: st.face, phase: 'tu' }); await wait(GAP_REPEAT, my);
+                }
+                await wait(GAP_GUIDE, my);
+            } else if (st.type === 'pairs') {
+                for (const [a, b] of st.pairs) {
+                    ui.set({ mode: 'pair', a, b, on: 0 }); await say(a, 'en', 1, my); await wait(900, my);
+                    ui.set({ mode: 'pair', a, b, on: 1 }); await say(b, 'en', 1, my); await wait(400, my);
+                    ui.set({ mode: 'pair', a, b, on: 'tu' }); await wait(3000, my);
+                }
+                await wait(GAP_GUIDE, my);
+            } else if (st.type === 'eyes') {
+                ui.set({ mode: 'eyes' }); await wait(800, my);
+                for (const [a, b] of st.pairs) { await say(a, 'en', 1, my); await wait(1000, my); await say(b, 'en', 1, my); await wait(3200, my); }
+            } else if (st.type === 'exit') {
+                ui.set({ mode: 'exit', text: st.say });
+                await sayGuide(st.say, my);
+                const choice = await ui.ask(my);
+                if (choice === 'end') break;
+            } else if (st.type === 'anticipa') {
+                for (const w of st.words) {
+                    ui.set({ mode: 'anticipa', word: w, phase: 'lee' }); await wait(4000, my);
+                    ui.set({ mode: 'anticipa', word: w, phase: 'modelo' }); await say(w, 'en', 1, my); await wait(2200, my);
+                }
+            }
+        }
+        ui.progress(1);
+        ui.done();
+    }
+
+    /* ---------- piezas visuales (fuera de los componentes: identidad estable) ---------- */
+    const Ico = ({ d, size = 22, sw = 2.6, color = 'currentColor' }) => (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round"><path d={d}/></svg>
+    );
+    const P_PAUSE = 'M8 5v14M16 5v14';
+    const RoundBtn = ({ t, onClick, label, children }) => (
+        <button onClick={onClick} aria-label={label} className="g-tile" style={{ '--c2': t.cardEdge, width: 44, height: 44, borderRadius: 14, flexShrink: 0,
+            background: t.card, border: 'none', color: t.ink2, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{children}</button>
+    );
+    const PBadge = ({ t, onClick }) => {
+        const st = { '--c2': t.purple.e, width: 44, height: 44, flexShrink: 0, borderRadius: 14, border: 'none',
+            background: `linear-gradient(150deg, ${t.purple.f}, ${t.purple.e})`, display: 'flex', alignItems: 'center', justifyContent: 'center',
+            color: '#fff', fontFamily: FRED, fontWeight: 700, fontSize: 19 };
+        return STUDENT ? <div style={st}>P</div> : <button onClick={onClick} aria-label="Volver al hub" className="g-tile" style={{ ...st, cursor: 'pointer' }}>P</button>;
+    };
+    const Btn3D = ({ t, tone = 'teal', onClick, children, style }) => (
+        <button onClick={onClick} className="g-btn" style={{ '--c2': t[tone].e, background: `linear-gradient(150deg, ${t[tone].f}, ${t[tone].e})`,
+            border: 'none', cursor: 'pointer', color: '#fff', borderRadius: 20, padding: '16px 22px', fontFamily: FRED, fontWeight: 600, fontSize: 18,
+            display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 9, ...style }}>{children}</button>
+    );
+    // El círculo como en la 1ª versión (a Israel le gustaba así): siempre visible,
+    // respirando suave (6 s); en la respiración guiada crece y baja de verdad
+    // (8 s: 4 s Inhala + 4 s Exhala, arrancando chico). Reloj JS que se congela en
+    // pausa, para que la voz ("Inhala" / "Exhala") vaya al mismo ritmo.
+    const BREATH_MS = 8000, IDLE_MS = 6000;
+    const Blob = ({ t, deep, size = 240 }) => {
+        const el = useRef(null);
+        const deepRef = useRef(deep); deepRef.current = deep;
+        const [inhale, setInhale] = useState(true);
+        useEffect(() => {
+            let raf, last = performance.now(), lastIn = null, tt = 0, wasDeep = false, lo = .94, hi = 1.04;
+            const loop = now => {
+                const dt = Math.min(100, now - last); last = now;
+                const d = deepRef.current;
+                if (d !== wasDeep) tt = 0;                                   // cada modo arranca chico (= inhalar)
+                wasDeep = d;
+                if (!paused) tt += dt;
+                const ph = (tt % (d ? BREATH_MS : IDLE_MS)) / (d ? BREATH_MS : IDLE_MS);
+                lo += ((d ? .7 : .94) - lo) * 0.06; hi += ((d ? 1.18 : 1.04) - hi) * 0.06;   // sin brincos
+                const s = lo + (hi - lo) * (0.5 - 0.5 * Math.cos(2 * Math.PI * ph));
+                if (el.current) el.current.style.transform = `scale(${s})`;
+                const inn = ph < 0.5; if (inn !== lastIn) { lastIn = inn; setInhale(inn); }
+                raf = requestAnimationFrame(loop);
+            };
+            raf = requestAnimationFrame(loop);
+            return () => cancelAnimationFrame(raf);
+        }, []);
+        return (
+            <div style={{ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <div ref={el} style={{ width: size, height: size, borderRadius: '50%', opacity: .9, transition: 'width .6s ease, height .6s ease',
+                    background: `radial-gradient(circle at 35% 30%, ${t.blobA}, ${t.blobB})`, filter: 'blur(1px)' }}/>
+                {deep && <p className="rise" key={String(inhale)} style={{ position: 'absolute', fontFamily: FRED, fontWeight: 600, fontSize: 26, color: t.ink, margin: 0 }}>{inhale ? 'Inhala' : 'Exhala'}</p>}
+            </div>
+        );
+    };
+    const Tag = ({ t, children, strong }) => (
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 14px', borderRadius: 999, background: strong ? t.teal.f : t.card,
+            color: strong ? '#fff' : t.ink2, fontFamily: FRED, fontWeight: 600, fontSize: 15, boxShadow: strong ? 'none' : `0 2px 0 ${t.cardEdge}` }}>{children}</span>
+    );
+    const PHASE = { oye: '🔊 Escucha', lento: '🐢 Ahora más despacio', tu: '🗣️ Tu turno: repítela' };
+
+    /* ---------- App ---------- */
+    const App = () => {
+        const [themeKey, setThemeKey] = useState(() => safeGet('periplo-portal-theme', 'light'));
+        const t = THEMES[themeKey] || THEMES.light;
+        useEffect(() => { paintChrome(t.bg); }, [themeKey]);
+        useEffect(() => {
+            const onTheme = e => setThemeKey(e.detail === 'dark' ? 'dark' : 'light');
+            const onPause = () => pauseAll(), onResume = () => resumeAll();
+            window.addEventListener('periplo:theme', onTheme);
+            window.addEventListener('periplo:pause', onPause);
+            window.addEventListener('periplo:resume', onResume);
+            return () => { window.removeEventListener('periplo:theme', onTheme); window.removeEventListener('periplo:pause', onPause); window.removeEventListener('periplo:resume', onResume); };
+        }, []);
+
+        const [state, setState] = useState('welcome');            // welcome · playing · done
+        const [view, setView] = useState({ mode: 'guide', text: '' });
+        const [prog, setProg] = useState(0);
+        const [amb, setAmb] = useState(() => { const k = safeGet('deep-breath-amb', 'lluvia'); return AMBIENTS.some(a => a[0] === k) ? k : 'lluvia'; });
+        const askRef = useRef(null);
+
+        const ui = {
+            set: v => setView(v), progress: p => setProg(p), done: () => { setState('done'); if (FROM_BOOK) BP.markReto('deep-breath', 3); },
+            ask: my => new Promise(res => { askRef.current = res; }).then(c => { check(my); return c; })
+        };
+        const start = (from = 0) => {
+            const my = ++token; paused = false;
+            setState('playing'); setProg(0);
+            run(ui, my, from).catch(e => { if (!(e instanceof Aborted)) console.error(e); });
+        };
+        const begin = () => {
+            // El toque es el gesto que iOS pide: desbloquea el <audio> y el ambiente.
+            try { audio.src = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA='; audio.play().catch(() => {}); } catch (e) {}
+            ambient.start(amb);
+            start(0);
+        };
+        const restart = () => { token++; try { audio.pause(); speechSynthesis.cancel(); } catch (e) {} if (window.PeriploGamebar) window.PeriploGamebar.close(); start(0); };
+        const pickAmb = k => { setAmb(k); ambient.set(k); };
+        useEffect(() => {
+            ambient.start(amb);
+            const wake = () => ambient.wake();
+            const evs = ['pointerup', 'touchend', 'keydown'];
+            evs.forEach(e => window.addEventListener(e, wake, true));
+            return () => evs.forEach(e => window.removeEventListener(e, wake, true));
+        }, []);
+
+        useEffect(() => {
+            const G = window.PeriploGamebar; if (!G) return;
+            G.onRestart && G.onRestart(restart);
+            const cur = AMBIENTS.find(a => a[0] === amb) || AMBIENTS[0];
+            G.setItems && G.setItems([{ id: 'amb', icon: cur[1], label: 'Ambiente', value: cur[2], tone: 'blue',
+                choices: AMBIENTS.map(([id, icon, label]) => ({ id, icon, label })), onPick: pickAmb }]);
+        });
+
+        if (!SESSION) return <div style={{ padding: 40, fontFamily: NUN, color: t.ink }}>No existe el Deep Breath "{ID}".</div>;
+        const face = view.face != null ? SESSION.faces[view.face] : null;
+
+        const header = (
+            <header style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 8, paddingTop: 'max(12px, calc(env(safe-area-inset-top, 0px) + 20px))',
+                paddingRight: 12, paddingBottom: 10, paddingLeft: 12, background: t.navBg, borderBottom: `1px solid ${t.navEdge}`, backdropFilter: 'blur(8px)' }}>
+                <PBadge t={t} onClick={goBack}/>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                    <p style={{ fontFamily: FRED, fontWeight: 700, fontSize: 17, color: t.ink, lineHeight: 1.1, margin: 0 }}>Deep Breath</p>
+                    <p style={{ fontFamily: NUN, fontWeight: 700, fontSize: 12, color: t.ink2, margin: '2px 0 0' }}>{ID} · {SESSION.title}</p>
+                </div>
+                <span style={{ height: 44, display: 'flex', alignItems: 'center', gap: 4, padding: '0 12px', borderRadius: 14, background: t.card, fontSize: 20, boxShadow: `0 3px 0 ${t.cardEdge}` }}>
+                    {SESSION.faces.map(f => <span key={f.anchor}>{f.emoji}</span>)}
+                </span>
+                <RoundBtn t={t} onClick={() => window.PeriploGamebar && window.PeriploGamebar.open()} label="Pausa"><Ico d={P_PAUSE} size={20} sw={3} color={t.ink2}/></RoundBtn>
+            </header>
+        );
+
+        if (state === 'welcome') return (
+            <div style={{ height: '100%', display: 'flex', flexDirection: 'column', background: t.bg }}>
+                {header}
+                <div style={{ flex: 1, overflowY: 'auto', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+                    <div style={{ width: '100%', maxWidth: 400, background: t.card, borderRadius: 28, boxShadow: t.cardShadow, padding: 22 }}>
+                        <div style={{ fontSize: 40, textAlign: 'center' }}>🌬️</div>
+                        <h2 style={{ fontFamily: FRED, fontWeight: 700, fontSize: 24, color: t.ink, textAlign: 'center', margin: '6px 0 2px' }}>Instrucciones de la dinámica</h2>
+                        <p style={{ fontFamily: NUN, fontWeight: 700, fontSize: 14, color: t.ink2, textAlign: 'center', margin: '0 0 16px' }}>Deep Breath · {SESSION.title}</p>
+                        {[['🎧', 'Ponte audífonos y busca un lugar tranquilo.'], ['🗣️', 'En cada silencio, repite en voz alta lo que oíste.'],
+                          ['🙈', 'Habrá un momento con los ojos cerrados: solo escucha.'], ['⏱️', 'Son unos 5 minutos. A la mitad puedes terminar.']].map(([e, x]) => (
+                            <div key={x} style={{ display: 'flex', gap: 12, alignItems: 'center', padding: '9px 0' }}>
+                                <span style={{ fontSize: 24 }}>{e}</span>
+                                <span style={{ fontFamily: NUN, fontWeight: 700, fontSize: 15, color: t.ink }}>{x}</span>
+                            </div>
+                        ))}
+                        <p style={{ fontFamily: FRED, fontWeight: 600, fontSize: 12, letterSpacing: '.12em', textTransform: 'uppercase', color: t.ink2, margin: '14px 0 8px' }}>Ambiente</p>
+                        <div style={{ display: 'flex', gap: 6 }}>
+                            {AMBIENTS.map(([k, icon, label]) => (
+                                <button key={k} onClick={() => { setAmb(k); ambient.start(k); }} style={{ flex: 1, minWidth: 0, padding: '8px 2px', borderRadius: 14, cursor: 'pointer', fontFamily: FRED, fontWeight: 600, fontSize: 11,
+                                    display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3, overflow: 'hidden',
+                                    border: `2px solid ${amb === k ? t.teal.f : t.cardEdge}`, background: amb === k ? t.teal.f : 'transparent', color: amb === k ? '#fff' : t.ink2 }}><span style={{ fontSize: 20, lineHeight: 1 }}>{icon}</span>{label}</button>
+                            ))}
+                        </div>
+                    </div>
+                </div>
+                <div className="pb-safe" style={{ flexShrink: 0, padding: '12px 16px', display: 'flex', justifyContent: 'center' }}>
+                    <Btn3D t={t} onClick={begin} style={{ width: '100%', maxWidth: 400 }}>Entendido, ¡a empezar!</Btn3D>
+                </div>
+            </div>
+        );
+
+        if (state === 'done') return (
+            <div style={{ height: '100%', display: 'flex', flexDirection: 'column', background: t.bg }}>
+                {header}
+                <div className="rise" style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center', padding: 24 }}>
+                    <div style={{ fontSize: 64 }}>🌿</div>
+                    <h2 style={{ fontFamily: FRED, fontWeight: 700, fontSize: 32, color: t.ink, margin: '8px 0 4px' }}>¡Listo!</h2>
+                    <p style={{ fontFamily: NUN, fontWeight: 700, fontSize: 16, color: t.ink2, margin: 0 }}>{SESSION.faces.map(f => `${f.emoji} ${f.label}`).join(' · ')}</p>
+                </div>
+                <div className="pb-safe" style={{ flexShrink: 0, padding: '12px 16px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 }}>
+                    {/* Desde el libro lo que sigue es volver (el siguiente juego se abre allá): ese es el botón grande. */}
+                    {FROM_BOOK && <Btn3D t={t} onClick={() => { location.href = window.PERIPLO_HOME_URL; }} style={{ width: '100%', maxWidth: 360 }}>🏠 Volver al portal</Btn3D>}
+                    {FROM_BOOK
+                        ? <button onClick={restart} style={{ background: 'none', border: 'none', color: t.ink2, fontFamily: FRED, fontWeight: 600, fontSize: 15, cursor: 'pointer', padding: 8, minHeight: 44 }}>Otra vez</button>
+                        : <Btn3D t={t} onClick={restart} style={{ width: '100%', maxWidth: 360 }}>Otra vez</Btn3D>}
+                    {FROM_BOOK
+                        ? null
+                        : STUDENT
+                        ? <p style={{ fontFamily: NUN, fontWeight: 700, fontSize: 13, color: t.ink2 }}>Para salir, solo cierra esta pestaña de tu navegador.</p>
+                        : <button onClick={goBack} style={{ background: 'none', border: 'none', color: t.ink2, fontFamily: FRED, fontWeight: 600, fontSize: 15, cursor: 'pointer', padding: 8 }}>Volver al hub</button>}
+                </div>
+            </div>
+        );
+
+        // ── playing ──
+        const v = view;
+        return (
+            <div style={{ height: '100%', display: 'flex', flexDirection: 'column', background: t.bg }}>
+                {header}
+                <div style={{ height: 4, background: t.navEdge }}><div style={{ height: '100%', width: `${Math.round(prog * 100)}%`, background: t.teal.f, transition: 'width .6s ease' }}/></div>
+                <div style={{ flex: 1, position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: 20, overflow: 'hidden' }}>
+                    <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', pointerEvents: 'none' }}>
+                        <Blob t={t} deep={v.mode === 'breath'} size={v.mode === 'word' || v.mode === 'pair' || v.mode === 'anticipa' ? 300 : 240}/>
+                    </div>
+                    <div key={v.mode === 'row' ? 'row' + v.words.join() : v.mode + (v.word || v.a || '') + (v.phase || '') + String(v.on)} className="rise"
+                         style={{ position: 'relative', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16, maxWidth: 520 }}>
+                        {v.mode === 'guide' && <p style={{ fontFamily: NUN, fontWeight: 700, fontSize: 18, lineHeight: 1.45, color: t.ink2, margin: 0 }}>{v.text}</p>}
+                        {v.mode === 'word' && (<>
+                            {face && <Tag t={t}>{face.emoji} {face.label}</Tag>}
+                            <p style={{ fontFamily: FRED, fontWeight: 700, fontSize: 64, color: t.ink, margin: 0, lineHeight: 1 }}>{v.word}</p>
+                            <div style={{ position: 'relative' }}>
+                                {v.phase === 'tu' && <span className="ring" style={{ position: 'absolute', inset: 0, borderRadius: 999, border: `3px solid ${t.teal.f}` }}/>}
+                                <Tag t={t} strong={v.phase === 'tu'}>{PHASE[v.phase]}</Tag>
+                            </div>
+                        </>)}
+                        {v.mode === 'row' && (<>
+                            {face && <Tag t={t}>{face.emoji} {face.label}</Tag>}
+                            <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', justifyContent: 'center' }}>
+                                {v.words.map((w, i) => (
+                                    <span key={w} style={{ fontFamily: FRED, fontWeight: 700, fontSize: 44, padding: '6px 14px', borderRadius: 20,
+                                        color: v.on === i || v.on === -1 ? t.ink : t.faint, background: v.on === i ? t.card : 'transparent', transition: 'all .3s' }}>{w}</span>
+                                ))}
+                            </div>
+                            <Tag t={t}>🔊 Escucha</Tag>
+                        </>)}
+                        {v.mode === 'pair' && (<>
+                            <div style={{ display: 'flex', gap: 14, alignItems: 'center' }}>
+                                {[v.a, v.b].map((w, i) => (
+                                    <span key={w} style={{ fontFamily: FRED, fontWeight: 700, fontSize: 48, padding: '6px 16px', borderRadius: 20,
+                                        color: v.on === i || v.on === 'tu' ? t.ink : t.faint, background: v.on === i ? t.card : 'transparent', transition: 'all .3s' }}>{w}</span>
+                                ))}
+                            </div>
+                            <Tag t={t} strong={v.on === 'tu'}>{v.on === 'tu' ? '🗣️ Tu turno: repite las dos' : '🔊 Escucha la diferencia'}</Tag>
+                        </>)}
+                        {v.mode === 'exit' && (<>
+                            <p style={{ fontFamily: NUN, fontWeight: 700, fontSize: 18, lineHeight: 1.45, color: t.ink, margin: 0 }}>{v.text}</p>
+                            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
+                                <Btn3D t={t} tone="purple" onClick={() => askRef.current && askRef.current('end')}>Terminar aquí</Btn3D>
+                                <Btn3D t={t} onClick={() => askRef.current && askRef.current('go')}>Seguir · 2 min</Btn3D>
+                            </div>
+                        </>)}
+                        {v.mode === 'anticipa' && (<>
+                            <Tag t={t}>{v.phase === 'lee' ? '👀 Palabra nueva' : '🔊 Así suena'}</Tag>
+                            <p style={{ fontFamily: FRED, fontWeight: 700, fontSize: 64, color: t.ink, margin: 0, lineHeight: 1 }}>{v.word}</p>
+                            <div style={{ position: 'relative' }}>
+                                {v.phase === 'lee' && <span className="ring" style={{ position: 'absolute', inset: 0, borderRadius: 999, border: `3px solid ${t.teal.f}` }}/>}
+                                <Tag t={t} strong={v.phase === 'lee'}>{v.phase === 'lee' ? '🗣️ Léela en voz alta' : '¿Te salió igual?'}</Tag>
+                            </div>
+                        </>)}
+                    </div>
+                    {v.mode === 'eyes' && (
+                        <div className="rise" style={{ position: 'absolute', inset: 0, background: 'rgba(8,6,20,.92)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column', gap: 12 }}>
+                            <div style={{ fontSize: 44, opacity: .5 }}>🙈</div>
+                            <p style={{ fontFamily: NUN, fontWeight: 700, fontSize: 16, color: 'rgba(255,255,255,.4)', margin: 0 }}>Ojos cerrados. Solo escucha.</p>
+                        </div>
+                    )}
+                </div>
+            </div>
+        );
+    };
+
+    createRoot(document.getElementById('root')).render(<App/>);
+</script>
+<script src="periplo-sound.js"></script>
+<script src="periplo-gamebar.js"></script>
+</body>
+</html>

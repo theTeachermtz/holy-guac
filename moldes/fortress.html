@@ -1,0 +1,2039 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Fortress Builder | Periplo</title>
+    <!-- ── Preconnect a los orígenes de Firebase ──────────────────────
+         Sin esto, el DNS + TLS de estos orígenes no arranca hasta el final de
+         la cascada (después de tailwind, de babel, y de que babel compile el
+         JSX). Para entonces el watchdog de Firestore —10s, y se declara offline
+         si no responde— ya lleva rato corriendo. Esto lo adelanta al <head>. -->
+    <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+    <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🏰</text></svg>">
+    <script src="vendor/tailwind.js"></script>
+    <script>tailwind.config = { darkMode: 'class' }; document.documentElement.classList.add('dark');</script>
+    <script type="importmap">
+    {
+      "imports": {
+        "react": "./vendor/react.js",
+        "react/jsx-runtime": "./vendor/react.js",
+        "react-dom/client": "./vendor/react.js",
+        "lucide-react": "./vendor/lucide-react.js",
+        "firebase/app": "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js",
+        "firebase/firestore": "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js"
+      }
+    }
+    </script>
+    <script src="vendor/babel.min.js"></script>
+    <script src="vendor/confetti.browser.min.js"></script>
+    <script src="periplo-sound.js"></script>
+    <script src="periplo-audio.js"></script>
+    <script src="periplo-grammar.js"></script>
+    <script src="periplo-words-en.js"></script>  <!-- diccionario de G.typoCheck -->
+    <script src="periplo-solo.js"></script>
+    <script src="periplo-join.js"></script>
+    <!-- Avance del libro (?from=book&slot=…): reto superado + punto de guardado de los niveles -->
+    <script src="periplo-sky.js"></script>
+    <script src="periplo-config.js"></script>
+    <script src="periplo-combustible-store.js"></script>
+    <script src="periplo-book-progress.js"></script>
+    <script>
+      // Abierto desde el libro: todas las salidas regresan al libro (igual que carriles).
+      // <script> plano porque periplo-gamebar.js lo lee antes de que corra el módulo.
+      (function () {
+        var q = new URLSearchParams(location.search);
+        if (q.get('from') !== 'book') return;
+        var back = new URLSearchParams();
+        ['demo', 'mock'].forEach(function (k) { if (q.get(k) === '1') back.set(k, '1'); });
+        window.PERIPLO_HOME_URL = 'student_book.html' + (back.toString() ? '?' + back.toString() : '');
+      })();
+    </script>
+    <link rel="stylesheet" href="periplo.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800;900&family=DM+Serif+Display&family=Fredoka:wght@400;500;600;700&family=Nunito:wght@400;600;700;800&display=swap');
+        body { font-family: 'Plus Jakarta Sans', sans-serif; background-color: #09090b; overscroll-behavior-y: none; -webkit-tap-highlight-color: transparent; }
+
+        /* Voz "medieval": solo el pergamino y los títulos de pantalla. El resto es
+           chrome del portal del alumno (tokens THEMES + Fredoka/Nunito). */
+        .display-serif { font-family: 'DM Serif Display', Georgia, serif; }
+
+        /* Safe area lateral — el notch en horizontal se come los bordes */
+        .px-safe { padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
+
+        /* ── CARRIL DE LA OBRA ─────────────────────────────────────────────
+           Una sola pantalla, SIN scroll (19-nov-2026). La obra es lo que se
+           encoge al abrir el teclado: ocupa lo que sobre entre el HUD y la
+           barra de respuesta. Antes era una página que se scrolleaba y, con el
+           teclado arriba, las torres quedaban fuera de vista justo mientras
+           se escribía. Las torres no se apachurran: su alto es un % del carril
+           y la cámara se recalcula con cada cambio de alto visible. */
+        .tower-lane { flex: 1 1 0%; min-height: 0; }
+
+        /* Piedra de la torre: sillares de tamaño FIJO (26×8 px) con juntas
+           encontradas, no "dos filas por bloque": con el teclado arriba cada
+           bloque mide pocos px y las filas proporcionales se volvían rayas. Así
+           un bloque alto tiene varias filas y uno bajo, una. La junta es oscura
+           translúcida, sirve en los dos temas. La línea de arriba marca el bloque. */
+        .stone {
+            background-color: var(--stone);
+            background-image:
+                linear-gradient(180deg, rgba(255,255,255,.22), rgba(255,255,255,0) 40%, rgba(0,0,0,.10)),
+                url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='16'%3E%3Cg fill='rgba(40,28,44,.36)'%3E%3Crect y='7' width='26' height='1.4'/%3E%3Crect y='15' width='26' height='1'/%3E%3Crect x='24.6' width='1.4' height='7'/%3E%3Crect x='11.6' y='8.4' width='1.4' height='6.6'/%3E%3C/g%3E%3C/svg%3E");
+            background-size: 100% 100%, 26px 16px;
+            background-repeat: no-repeat, repeat;
+            box-shadow: inset 0 1.5px 0 var(--mortar), inset 3px 0 0 rgba(255,255,255,.18), inset -4px 0 0 rgba(0,0,0,.14);
+        }
+        .stone-ghost { border: 2px dashed var(--edge); border-radius: 4px; }
+
+        /* La hoja de acierto / respuesta sube desde abajo. */
+        @keyframes sheetUp { from { transform: translateY(100%) } to { transform: translateY(0) } }
+        .sheet-up { animation: sheetUp .32s cubic-bezier(.2,.9,.3,1.05) both; }
+        @keyframes roofIn { from { transform: translateY(-40%) scaleY(.4); opacity: 0 } to { transform: none; opacity: 1 } }
+        .roof-in { animation: roofIn .5s cubic-bezier(.3,.7,.4,1.4) both; transform-origin: bottom center; }
+
+        /* ── ESCENA "mobile game" ──────────────────────────────────────────
+           Nada de realismo: formas gordas, esquinas redondas, colores planos
+           saturados y un borde 3D abajo — el mismo lenguaje de los botones del
+           portal (0 Npx 0 <edge>). Los colores salen de THEMES por estilo
+           inline; aquí solo van formas y movimiento. */
+
+        /* Nube de caricatura: una cápsula sólida, sin blur. */
+        .cloud { position: absolute; border-radius: 9999px; will-change: transform; }
+        .cloud::before, .cloud::after {
+            content: ''; position: absolute; border-radius: 9999px; background: inherit;
+        }
+        .cloud::before { width: 58%; height: 168%; left: 8%;  bottom: 18%; }
+        .cloud::after  { width: 44%; height: 132%; right: 10%; bottom: 12%; }
+        @keyframes drift { from { transform: translateX(-5%) } to { transform: translateX(5%) } }
+
+        /* Bloque recién colocado: cae, se aplasta al aterrizar y rebota. */
+        @keyframes settle {
+            0%   { transform: translateY(-150%) scaleY(1.12) scaleX(.92); opacity: 0 }
+            55%  { transform: translateY(0)     scaleY(.80)  scaleX(1.14); opacity: 1 }
+            75%  { transform: translateY(-9%)   scaleY(1.06) scaleX(.97); opacity: 1 }
+            100% { transform: translateY(0)     scaleY(1)    scaleX(1);   opacity: 1 }
+        }
+        /* .25s de retraso: primero suena la moneda y luego cae (Israel, 25-nov-2026) */
+        .block-settle { animation: settle .52s cubic-bezier(.3,.7,.4,1.4) .25s both; }
+
+        /* Polvo al asentar el bloque */
+        @keyframes puff { from { opacity:.6; transform: translateX(-50%) scaleX(.35) } to { opacity:0; transform: translateX(-50%) scaleX(1.9) } }
+        .puff { animation: puff .55s ease-out both; }
+
+        /* El estandarte ondea; la torre terminada respira. */
+        @keyframes wave { 0%,100% { transform: rotate(-3deg) } 50% { transform: rotate(4deg) } }
+        .flag-wave { animation: wave 2.2s ease-in-out infinite; transform-origin: 4px 100%; }
+        @keyframes bob { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-3px) } }
+        .tower-bob { animation: bob 3.4s ease-in-out infinite; }
+
+        @keyframes dropIn { from { transform: translateY(-32px); opacity: 0 } to { transform: translateY(0); opacity: 1 } }
+        .drop-in { animation: dropIn .4s cubic-bezier(.2,.9,.3,1.25) both; }
+        @keyframes rumble { 0%,100%{transform:translateX(0)} 18%{transform:translateX(-7px)} 42%{transform:translateX(6px)} 68%{transform:translateX(-3px)} }
+        .rumble { animation: rumble .42s ease both; }
+        @keyframes glowPulse { 0%,100%{opacity:.35} 50%{opacity:.85} }
+        .glow-pulse { animation: glowPulse 1.6s ease-in-out infinite; }
+
+        /* ── Skin "mobile-game" — mismo que student_portal y darts ────────
+           Los colores NO viven aquí: vienen de THEMES por estilo inline, para
+           que claro/oscuro cambien en caliente. Aquí solo va el relieve. */
+        .g-btn { transition: transform .07s ease, box-shadow .07s ease;
+                 box-shadow: 0 5px 0 var(--c2), 0 8px 16px rgba(0,0,0,.16); }
+        .g-btn:hover  { filter: brightness(1.04); }
+        .g-btn:active { transform: translateY(5px); box-shadow: 0 0 0 var(--c2), 0 2px 5px rgba(0,0,0,.18); }
+        .g-btn:disabled { filter: grayscale(.5) opacity(.55); box-shadow: 0 5px 0 var(--c2); cursor: not-allowed; }
+
+        .g-tile { transition: transform .08s ease, box-shadow .08s ease;
+                  box-shadow: 0 3px 0 var(--c2); }
+        .g-tile:active   { transform: translateY(3px); box-shadow: 0 0 0 var(--c2); }
+        .g-tile:disabled { opacity: .45; box-shadow: 0 3px 0 var(--c2); cursor: not-allowed; }
+        /* "ver la respuesta" a la 2ª falla: palpita para que pare a pensar */
+        .pulse-reveal { animation: pulseReveal 0.9s ease-in-out infinite; }
+        @keyframes pulseReveal { 0%,100% { box-shadow: 0 0 0 0 var(--glow); transform: scale(1); } 50% { box-shadow: 0 0 0 8px var(--glow); transform: scale(1.04); } }
+    </style>
+    <!-- Pinta el <html> antes de que React arranque: sin esto el primer
+         cuadro deja la safe area en blanco y en iOS se alcanza a ver. -->
+    <script id="paint-chrome-boot">(function(){try{
+        var d = localStorage.getItem('periplo-portal-theme') === 'dark';
+        var S = window.PERIPLO_SKY, c = S && (d ? S.dark : S.light)[S.now()];
+        document.documentElement.style.background = c ? c.bg.match(/#[0-9a-fA-F]{6}/g).pop() : (d ? '#120F26' : '#F6DEB4');   // cielo de la hora
+    }catch(e){}})();</script>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel" data-type="module">
+    import React, { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo } from 'react';
+    import { createRoot, flushSync } from 'react-dom/client';
+    import { initializeApp } from 'firebase/app';
+    import { getFirestore, doc, getDoc } from 'firebase/firestore';
+    // OJO: vendor/lucide-react.js es un bundle CURADO. Solo importar iconos que ya
+    // se usen en otro renderer del repo, o el módulo truena y la pantalla queda negra.
+    import { Heart, Lightbulb, Send, Volume2, CheckCircle2 } from 'lucide-react';
+
+    const FIREBASE_CONFIG = {
+        apiKey: "AIzaSyD4d-Kx1jQbgrKIdeOftv7BM729m7MIGPo",
+        authDomain: "proyecto-periplo.firebaseapp.com",
+        projectId: "proyecto-periplo",
+        storageBucket: "proyecto-periplo.firebasestorage.app",
+        messagingSenderId: "236795998392",
+        appId: "1:236795998392:web:0da24b4f018611b55c844d"
+    };
+    const fbApp = initializeApp(FIREBASE_CONFIG);
+    const db = getFirestore(fbApp);
+
+    // Árbitro con IA (functions/arbiter.js): solo en el nivel 2 (traduce), cuando la lista
+    // rechazó y no fue typo. Si dice que sí, cuenta como acierto y queda en la bitácora de
+    // Israel. Si tarda o falla, cuenta como error, igual que antes. Ficha: motores/fortress.md § 3b.
+    const FB_CDN = 'https://www.gstatic.com/firebasejs/10.7.1/';
+    let fbAuthReady = null;
+    async function judgeCall(payload) {
+        if (!fbAuthReady) fbAuthReady = (async () => {
+            const a = await import(FB_CDN + 'firebase-auth.js');
+            const auth = a.getAuth(fbApp);
+            await auth.authStateReady();   // si ya había sesión (anónima o no), se reusa
+            if (!auth.currentUser) await a.signInAnonymously(auth);
+        })().catch(e => { fbAuthReady = null; throw e; });
+        await fbAuthReady;
+        const f = await import(FB_CDN + 'firebase-functions.js');
+        const call = f.httpsCallable(f.getFunctions(fbApp, 'us-central1'), 'judgeAnswer', { timeout: 12000 });
+        return (await call(payload)).data || {};
+    }
+
+    const WelcomeScreen = window.PERIPLO_JOIN.createWelcomeScreen(React);   // instrucciones
+
+    const urlParams   = new URLSearchParams(window.location.search);
+    const QUIZ_ID     = urlParams.get('id')  || null;
+    const TEACHER_UID = urlParams.get('uid') || 'teacher_builder_001';
+    const STUDENT     = urlParams.get('student') === 'true';
+
+    // ── Frame del portal del alumno ──────────────────────────────────────
+    // Tokens y primitivos copiados tal cual de darts.html / student_portal.jsx.
+    // Solo visten el chrome (encabezado, HUD, tarjetas, botones): la escena de
+    // la fortaleza y sus animaciones no se tocan.
+    const FRED = "Fredoka, 'Plus Jakarta Sans', sans-serif";
+    const NUN  = "Nunito, 'Plus Jakarta Sans', sans-serif";
+
+    const THEMES = {
+        light: {
+            name: 'Day', dark: false,
+            bg: 'radial-gradient(120% 80% at 50% -10%, #FFF4DD 0%, #FCEAC9 55%, #F6DEB4 100%)',
+            ink: '#33303B', ink2: '#8A8295', faint: '#B6AEBC',
+            card: '#FFFFFF', cardSub: '#FBF4EA', line: 'rgba(50,40,30,0.08)',
+            cardEdge: '#EAD9BE',
+            cardShadow: '0 4px 0 #EAD9BE, 0 12px 22px rgba(150,110,50,0.12)',
+            softShadow: '0 8px 20px rgba(150,110,50,0.10)',
+            flame: { f: '#FF6A3D', e: '#D8431A' }, green: { f: '#22B26A', e: '#178A4F' },
+            blue:  { f: '#3B9BF0', e: '#1F73C9' }, yellow:{ f: '#FFC22E', e: '#E29400' },
+            purple:{ f: '#8B6CF0', e: '#6747D2' }, pink:  { f: '#FF5C8A', e: '#DB335F' },
+            navBg: 'rgba(255,255,255,0.92)', navEdge: 'rgba(50,40,30,0.07)',
+        },
+        dark: {
+            name: 'Night', dark: true,
+            bg: 'radial-gradient(120% 80% at 50% -10%, #2A2150 0%, #1B1638 50%, #120F26 100%)',
+            ink: '#FBF7FF', ink2: '#A79FC9', faint: '#6E668F',
+            card: '#2A2350', cardSub: '#221C44', line: 'rgba(255,255,255,0.09)',
+            cardEdge: '#15102E',
+            cardShadow: '0 4px 0 #15102E, 0 12px 24px rgba(0,0,0,0.4)',
+            softShadow: '0 10px 26px rgba(0,0,0,0.4)',
+            flame: { f: '#FF7A45', e: '#C9461C' }, green: { f: '#2ED27E', e: '#19914F' },
+            blue:  { f: '#54A9FF', e: '#2E72CC' }, yellow:{ f: '#FFCE3D', e: '#D89C00' },
+            purple:{ f: '#A98BFF', e: '#7553E0' }, pink:  { f: '#FF6E9E', e: '#D43E72' },
+            navBg: 'rgba(36,30,68,0.94)', navEdge: 'rgba(255,255,255,0.08)',
+        },
+    };
+    if (window.PERIPLO_SKY) window.PERIPLO_SKY.tint(THEMES);   // fondo = cielo de la hora del libro (periplo-sky.js)
+    const GLBL = { fontFamily: FRED, fontWeight: 600, fontSize: 11, letterSpacing: '.13em', textTransform: 'uppercase' };
+
+    const safeGet = (k, d) => { try { return localStorage.getItem(k) || d; } catch (e) { return d; } };
+    const safeSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+
+    // El navegador pinta la safe area con el fondo del <html>, no con el del
+    // <body>. El color que toca el borde es la ultima parada del degradado.
+    const edgeColor = (bg) => {
+        const m = String(bg).match(/#[0-9a-fA-F]{3,8}/g);
+        return m ? m[m.length - 1] : bg;
+    };
+    const paintChrome = (bg) => {
+        const borde = edgeColor(bg);
+        try {
+            document.documentElement.style.background = borde;
+            document.body.style.background = bg;
+            let meta = document.querySelector('meta[name="theme-color"]');
+            if (!meta) { meta = document.createElement('meta'); meta.name = 'theme-color'; document.head.appendChild(meta); }
+            meta.setAttribute('content', borde);
+        } catch (e) {}
+    };
+
+    // El tema se comparte con el portal por localStorage: si el alumno lo puso
+    // en modo noche alla, el juego abre en modo noche.
+    const useTheme = () => {
+        const [themeKey, setThemeKey] = useState(() => safeGet('periplo-portal-theme', 'light'));
+        // El tema ya no se cambia desde el banner: vive en la hoja de Pausa
+        // (periplo-gamebar.js), la única superficie que TODOS los juegos comparten.
+        // Aquí solo se escucha lo que se decidió allá.
+        useEffect(() => {
+            const onTheme = e => setThemeKey(e.detail === 'dark' ? 'dark' : 'light');
+            window.addEventListener('periplo:theme', onTheme);
+            return () => window.removeEventListener('periplo:theme', onTheme);
+        }, []);
+        const t = THEMES[themeKey] || THEMES.light;
+        useEffect(() => { safeSet('periplo-portal-theme', themeKey); paintChrome(t.bg); }, [themeKey]);
+        return [t, setThemeKey];
+    };
+
+    // ── Primitivos visuales ──────────────────────────────────────────────
+    // Van FUERA del componente a proposito: definidos adentro, su identidad
+    // cambiaria en cada render y React remontaria el subarbol (el input perderia
+    // el foco y la camara de la obra se reiniciaria sola).
+    // Pantalla final, molde de Carriles y Chat: "Jugar de nuevo" en color
+    // arriba y "🏠 Volver al portal" debajo, mismo tamaño, en blanco.
+    const portalBtn = t => ({ width: '100%', background: t.card, color: t.ink, '--c': t.card, '--c2': t.cardEdge });
+
+    const Btn3D = ({ t, tone = 'yellow', big, disabled, onClick, children, style, className = '' }) => {
+        const ac = t[tone] || t.yellow;
+        return (
+            <button onClick={onClick} disabled={disabled} className={`g-btn ${className}`}
+                style={{
+                    '--c': ac.f, '--c2': ac.e,
+                    background: `linear-gradient(150deg, ${ac.f}, ${ac.e})`,
+                    border: 'none', cursor: 'pointer', color: '#fff',
+                    borderRadius: big ? 20 : 16, padding: big ? '16px 22px' : '12px 16px',
+                    fontFamily: FRED, fontWeight: 600, fontSize: big ? 19 : 15,
+                    display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 9,
+                    ...style
+                }}>{children}</button>
+        );
+    };
+
+    // Boton redondo del encabezado. 44px: el minimo que un dedo acierta.
+    const RoundBtn = ({ t, onClick, label, children, style }) => (
+        <button onClick={onClick} aria-label={label} className="g-tile"
+            style={{
+                '--c2': t.cardEdge, width: 44, height: 44, borderRadius: 14, flexShrink: 0,
+                background: t.card, border: 'none', color: t.ink2, cursor: 'pointer',
+                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                fontFamily: FRED, fontWeight: 700, fontSize: 15, ...style
+            }}>{children}</button>
+    );
+
+    // La P del encabezado: la salida rapida al portal.
+    const PBadge = ({ t, onClick }) => (
+        <button onClick={onClick} aria-label="Volver al portal" className="g-tile"
+            style={{
+                '--c2': t.purple.e, width: 44, height: 44, flexShrink: 0, borderRadius: 14, border: 'none',
+                background: `linear-gradient(150deg, ${t.purple.f}, ${t.purple.e})`, cursor: 'pointer',
+                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                color: '#fff', fontFamily: FRED, fontWeight: 700, fontSize: 19
+            }}>P</button>
+    );
+
+    const Ico = ({ d, size = 22, sw = 2.6, color = 'currentColor' }) => (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color}
+             strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round"><path d={d}/></svg>
+    );
+    const P_PAUSE = 'M8 5v14M16 5v14';
+    const P_SOUND = 'M4 9v6h4l5 4V5L8 9H4Zm12 .5a4 4 0 0 1 0 5m2.5-7.5a7 7 0 0 1 0 10';
+    const P_MUTE  = 'M4 9v6h4l5 4V5L8 9H4Zm11 1 5 5m0-5-5 5';
+    const P_REDO  = 'M3 12a9 9 0 1 0 3-6.7M3 4v5h5';
+
+    // ── Economía ─────────────────────────────────────────────────────────
+    // Dos ayudas distintas, a propósito con precios al revés de lo que parece:
+    //
+    //   ANDAMIO (5 🪙) — se pide ANTES de escribir, sin haber fallado. No da la
+    //     respuesta: da el esqueleto (cuántas palabras, con qué letra empieza
+    //     cada una, dónde va el apóstrofe y el signo final). Cuesta un bloque
+    //     entero de ganancia, pero NO cuesta corazón.
+    //   REVELAR (2 🪙) — solo aparece DESPUÉS de fallar, y ahí ya pagaste medio
+    //     corazón. Da la respuesta completa.
+    //
+    // Por eso el andamio es más caro: se paga por no arriesgar la torre. Fallar
+    // a propósito para ver la respuesta barata sigue siendo una opción, pero
+    // cuesta vidas — y 6 fallos tiran la fortaleza.
+    const START_COINS    = 10;
+    const REWARD_BLOCK   = 5;
+    const SCAFFOLD_COST  = 5;   // pista antes de intentar
+    const REVEAL_COST    = 2;   // respuesta completa, solo tras fallar
+    const START_LIVES    = 3;
+    const LIFE_PER_MISS  = 0.5;
+    // Rescate: quedarse sin corazones ya no es game over automatico. Mientras
+    // alcancen las monedas se puede comprar otro corazon y seguir DONDE IBA — perder
+    // una fortaleza de 24 bloques en el ultimo bloque no ensena nada, solo quema las
+    // ganas de volver a jugar. El castigo es el precio: sale directo del marcador.
+    const REVIVE_COST    = 20;
+    const REVIVE_HEARTS  = 1;
+    const MAX_BLOCKS     = 24;
+    // Compás para ver caer el bloque: al acertar, el teclado baja y la página sube
+    // a la obra. Sin esta pausa el bloque se asentaba detrás del teclado y el
+    // alumno nunca veía la única recompensa visual que tiene el juego.
+    const BLOCK_BEAT     = 1150;
+
+    // ── Cámara ───────────────────────────────────────────────────────────
+    const ZOOM_SCALE = 1.16;  // trabajando en una torre
+    const WIDE_SCALE = 0.88;  // toma abierta entre torres
+    // Alto que ocupa la torre más alta dentro del escenario, ANTES del zoom.
+    // ZOOM_SCALE * TOWER_H debe quedar por debajo de 100 o la corona se corta.
+    // El techo cónico y el estandarte van ENCIMA de ese alto: por eso 60 y no 74.
+    const TOWER_H    = 60;
+
+    // ── Torres ───────────────────────────────────────────────────────────
+    const TOWER_NAMES = ['TORRE SUR', 'TORRE CENTRAL', 'TORRE NORTE'];
+    const splitTowers = (n) => {
+        if (n <= 0) return [];
+        if (n < 6)  return [n];
+        const a = Math.max(1, Math.round(n * 0.25));
+        const b = Math.max(1, Math.round(n / 3));
+        const c = n - a - b;
+        return c < 1 ? [n] : [a, b, c];
+    };
+
+    // matches · NO_AUTOFILL · randomFieldName — periplo-grammar.js. Es la MISMA
+    // comparación que usa dashboard-fortress.html al expandir las respuestas
+    // aceptadas; si las dos copias se desfasan, el alumno escribe bien y el juego
+    // se lo rechaza.
+    const G = window.PERIPLO_GRAMMAR;
+    const accepts = (item, input) => G.matches(item?.en, input);
+
+    // ── Niveles (bancos del plan nuevo) ──────────────────────────────────
+    // Un banco con `kind` en sus frases se juega por niveles, de menos a más, y
+    // CADA TORRE ES UN NIVEL. Cada nivel se baraja en cada partida y juega
+    // `play` frases de las que trae (el banco produce 2 de más). Los bancos
+    // viejos (sin `kind`) siguen igual: orden del teacher, torres por tamaño.
+    //   fix         corrige la frase mal escrita (`wrong`), un solo error
+    //   translate   traduce del español (`es`)
+    //   dictation   escucha y escribe (suena en[0]), sin casillas de guía
+    // Al cerrar el nivel 2 ya superó el reto; el 3 necesita audio y es opcional.
+    const LEVELS = [
+        { kind: 'fix',       tower: 'NIVEL 1', label: 'Nivel 1', verb: 'Corrige la frase',   play: 3, emoji: '🛠️' },
+        { kind: 'translate', tower: 'NIVEL 2', label: 'Nivel 2', verb: 'Traduce y construye', play: 6, emoji: '📜' },
+        { kind: 'dictation', tower: 'NIVEL 3', label: 'Nivel 3', verb: 'Escucha y escribe',  play: 9, emoji: '🎧' },
+    ];
+    const RETO_LEVEL = 1;   // índice del nivel que, al cerrarlo, supera el reto
+    const isLeveled = (bank) => (bank?.phrases || []).some(p => p.kind);
+    const shuffle = (a) => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
+
+    // Punto de guardado: el nivel donde arranca la próxima vez. Desde el libro vive
+    // en la cuenta del alumno (retos[casilla].ckpt); fuera, en este navegador.
+    const BP = window.PERIPLO_BOOK_PROGRESS;
+    const FROM_BOOK = !!(BP && BP.ACTIVE);
+    const CKPT_KEY = `periplo-fortress-ckpt-${QUIZ_ID || 'mock'}`;
+    let ckptCache = 0;
+    // Estrellas: errores (e) y ayudas (h = andamio o ver la respuesta) del intento, que va del
+    // nivel 1 hasta terminar el 3 o volver a empezar. Se guardan con el ckpt (book-progress).
+    const ATT = BP ? BP.attempt() : null;
+    const getCkpt = () => FROM_BOOK ? ckptCache : (+safeGet(CKPT_KEY, 0) || 0);
+    const setCkpt = (lv) => {
+        if (FROM_BOOK) { ckptCache = lv || 0; BP.save({ ckpt: lv || null }); return; }
+        if (lv) safeSet(CKPT_KEY, String(lv)); else { try { localStorage.removeItem(CKPT_KEY); } catch (e) {} }
+    };
+
+    // ── El andamio ───────────────────────────────────────────────────────
+    // Deja visible la PRIMERA letra de cada palabra y cambia el resto por un
+    // punto medio, conservando espacios y puntuación. Esa mezcla cubre de un
+    // solo golpe los tres tipos de atorón:
+    //   · "no sé ni por dónde" → ve cuántas palabras son y con cuál arranca.
+    //   · "sé el inicio, no el verbo" → la inicial del verbo basta para jalarlo.
+    //   · "sé el verbo, no cómo se acomoda" → el apóstrofe y el "?" final
+    //     delatan la estructura (contracción, pregunta) sin decir las palabras.
+    // Nunca revela una palabra completa: teclear sigue siendo trabajo del alumno.
+    const scaffold = (text) => (text || '').split(/(\s+)/).map(tok => {
+        if (/^\s*$/.test(tok)) return tok;
+        let first = true;
+        return [...tok].map(ch => {
+            if (!/[a-zA-ZáéíóúñüÁÉÍÓÚÑÜ]/.test(ch)) return ch;   // apóstrofe, ?, . se ven
+            if (first) { first = false; return ch; }
+            return '·';
+        }).join('');
+    }).join('');
+
+    // ── Sonido (WebAudio, sin assets) ────────────────────────────────────
+    // UN SOLO AudioContext para toda la partida: los navegadores topan en ~6 por
+    // pestaña y de ahí en adelante el juego se queda mudo sin avisar. Antes cada
+    // beep creaba el suyo y los tiraba — una partida larga agotaba la cuota.
+    // Mismo patrón que ya usan darts y holycow.
+    let _actx = null;
+    const actx = () => {
+        try {
+            if (!_actx) _actx = new (window.AudioContext || window.webkitAudioContext)();
+            // iOS también lo deja en 'interrupted' (al sonar la voz, al volver de otra app,
+            // con el teclado abierto): antes solo se despertaba de 'suspended' y la moneda
+            // y la piedra se quedaban mudas mientras la voz sí sonaba (Israel, 25-nov-2026).
+            if (_actx.state !== 'running' && _actx.state !== 'closed') _actx.resume().catch(() => {});
+            return _actx;
+        } catch (e) { return null; }
+    };
+    // iOS solo deja crear/reanudar audio dentro de un gesto: se llama al empezar.
+    const unlockAudio = () => { actx(); };
+
+    // BUS MAESTRO — todo cuelga de aquí, para poder bajarle a todo de golpe.
+    let _master = null;
+    const master = () => {
+        const c = actx(); if (!c) return null;
+        if (!_master) { _master = c.createGain(); _master.gain.value = .9; _master.connect(c.destination); }
+        return _master;
+    };
+
+    const beep = (freq, dur, type = 'sine', vol = 0.2) => {
+        const c = actx(); if (!c) return;
+        try {
+            const t = c.currentTime;
+            const o = c.createOscillator(), g = c.createGain();
+            o.connect(g); g.connect(master());
+            o.frequency.value = freq; o.type = type;
+            g.gain.setValueAtTime(vol, t);
+            g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+            o.start(t); o.stop(t + dur);
+        } catch (e) {}
+    };
+
+    // Ruido blanco: la materia prima del cascajo y de los aplausos.
+    const noiseSrc = (c, dur) => {
+        const len = Math.max(1, Math.floor(c.sampleRate * dur));
+        const buf = c.createBuffer(1, len, c.sampleRate);
+        const d = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+        const s = c.createBufferSource(); s.buffer = buf; return s;
+    };
+
+    // PIEDRA QUE ASIENTA — el sonido del bloque colocado. Dos capas: un golpe
+    // grave que cae de 150 a 45 Hz (la masa del sillar tocando su sitio) y un
+    // cascajo corto de ruido filtrado (el polvo que suelta). Los dos beepitos
+    // de antes sonaban a videojuego de 8 bits, no a cantería.
+    const playStone = () => {
+        const c = actx(); if (!c) return;
+        try {
+            const t = c.currentTime;
+            const o = c.createOscillator(), g = c.createGain();
+            o.type = 'sine';
+            o.frequency.setValueAtTime(150, t);
+            o.frequency.exponentialRampToValueAtTime(45, t + .18);
+            g.gain.setValueAtTime(.0001, t);
+            g.gain.exponentialRampToValueAtTime(.55, t + .012);
+            g.gain.exponentialRampToValueAtTime(.0001, t + .42);
+            o.connect(g); g.connect(master()); o.start(t); o.stop(t + .45);
+
+            const n = noiseSrc(c, .3), f = c.createBiquadFilter(), ng = c.createGain();
+            f.type = 'bandpass'; f.frequency.value = 1700; f.Q.value = .7;
+            ng.gain.setValueAtTime(.0001, t);
+            ng.gain.exponentialRampToValueAtTime(.16, t + .02);
+            ng.gain.exponentialRampToValueAtTime(.0001, t + .28);
+            n.connect(f); f.connect(ng); ng.connect(master()); n.start(t); n.stop(t + .3);
+        } catch (e) {}
+    };
+
+    // APLAUSOS — ~90 chasquidos de ruido filtrado, agolpados al principio y
+    // soltándose después (por eso el Math.pow con exponente < 1). No es una
+    // grabación, pero da el gesto de una sala que aplaude y se apaga sola.
+    const playApplause = (dur = 2) => {
+        const c = actx(); if (!c) return;
+        try {
+            const t0 = c.currentTime;
+            const bus = c.createGain(); bus.gain.value = .5; bus.connect(master());
+            for (let i = 0; i < 90; i++) {
+                const t = t0 + Math.pow(Math.random(), .55) * dur;
+                const n = noiseSrc(c, .05), f = c.createBiquadFilter(), g = c.createGain();
+                f.type = 'bandpass'; f.frequency.value = 1100 + Math.random() * 2600; f.Q.value = 1.1;
+                g.gain.setValueAtTime(.0001, t);
+                g.gain.exponentialRampToValueAtTime(.05 + Math.random() * .07, t + .004);
+                g.gain.exponentialRampToValueAtTime(.0001, t + .05);
+                n.connect(f); f.connect(g); g.connect(bus); n.start(t); n.stop(t + .06);
+            }
+        } catch (e) {}
+    };
+
+    // ACIERTO (25-nov-2026, Israel): primero la MONEDA (dos notas que suben, el
+    // "ding" de premio) y enseguida la PIEDROTA que cae a tierra: retumbo grave
+    // con un estallido de polvo, más explosión que golpecito. El golpe solo
+    // (playStone) se oía a error.
+    const playCoin = () => {
+        const c = actx(); if (!c) return;
+        try {
+            const t = c.currentTime;
+            [[988, 0, .07], [1319, .07, .32]].forEach(([f, at, dur]) => {
+                const o = c.createOscillator(), g = c.createGain();
+                o.type = 'square'; o.frequency.value = f;
+                g.gain.setValueAtTime(.0001, t + at);
+                g.gain.exponentialRampToValueAtTime(.09, t + at + .006);
+                g.gain.exponentialRampToValueAtTime(.0001, t + at + dur);
+                o.connect(g); g.connect(master()); o.start(t + at); o.stop(t + at + dur + .02);
+            });
+        } catch (e) {}
+    };
+    const playBoulder = () => {
+        const c = actx(); if (!c) return;
+        try {
+            const t = c.currentTime;
+            // la masa: cae de 110 a 32 Hz y tarda en apagarse (retumbo)
+            const o = c.createOscillator(), g = c.createGain();
+            o.type = 'sine';
+            o.frequency.setValueAtTime(110, t);
+            o.frequency.exponentialRampToValueAtTime(32, t + .5);
+            g.gain.setValueAtTime(.0001, t);
+            g.gain.exponentialRampToValueAtTime(.8, t + .01);
+            g.gain.exponentialRampToValueAtTime(.0001, t + .9);
+            o.connect(g); g.connect(master()); o.start(t); o.stop(t + .95);
+            // el estallido: ruido grave que se va cerrando (tierra que salta)
+            const n = noiseSrc(c, .9), f = c.createBiquadFilter(), ng = c.createGain();
+            f.type = 'lowpass';
+            f.frequency.setValueAtTime(1400, t);
+            f.frequency.exponentialRampToValueAtTime(120, t + .8);
+            ng.gain.setValueAtTime(.0001, t);
+            ng.gain.exponentialRampToValueAtTime(.5, t + .015);
+            ng.gain.exponentialRampToValueAtTime(.0001, t + .85);
+            n.connect(f); f.connect(ng); ng.connect(master()); n.start(t); n.stop(t + .9);
+        } catch (e) {}
+    };
+    // El retumbo cae cuando el bloque aterriza: .25s de retraso + 55% de .52s.
+    const playPlace = () => { playCoin(); setTimeout(playBoulder, 530); };
+    const playWrong = () => beep(140, .22, 'square', .2);
+    // Torre completada: fanfarria corta + la sala aplaudiendo encima.
+    const playTower = () => {
+        [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => beep(f, .18, 'sine', .17), i * 110));
+        playApplause(2.2);
+    };
+
+    // Torre completa: confeti de los dos lados, junto con los aplausos (Israel, 25-nov-2026).
+    const towerConfetti = () => {
+        try {
+            if (!window.confetti) return;
+            window.confetti({ particleCount: 70, angle: 60, spread: 60, origin: { x: 0, y: .65 } });
+            window.confetti({ particleCount: 70, angle: 120, spread: 60, origin: { x: 1, y: .65 } });
+        } catch (e) {}
+    };
+
+    // Sin música: la intro de 15 s se quitó (21-nov-2026, Israel no la quiere).
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // MOCK — se usa cuando el juego se abre sin ?id=. En producción el banco
+    // lo arma dashboard-fortress.html (type: 'FORTRESS').
+    // ═══════════════════════════════════════════════════════════════════════
+    const MOCK = {
+        title: 'Past Continuous & Past Simple',
+        phrases: [
+            { es: "Estaba aconsejando", en: ["I was advising", "He was advising", "She was advising", "It was advising"], tip: "En pasado continuo el verbo siempre lleva -ing; lo que cambia con el sujeto es was o were." },
+            { es: "No estabas animando", en: ["You weren't encouraging", "You were not encouraging"], tip: "La negación va en el auxiliar (was/were), nunca en el verbo principal." },
+            { es: "¿Estábamos apoyando?", en: ["Were we supporting?"] },
+            { es: "Estaban recomendando", en: ["They were recommending", "You were recommending"] },
+            { es: "No estaba prometiendo", en: ["I wasn't promising", "I was not promising", "He wasn't promising", "He was not promising", "She wasn't promising", "She was not promising", "It wasn't promising", "It was not promising"] },
+            { es: "¿Estabas presentando?", en: ["Were you presenting?"] },
+            { es: "Estábamos saludando", en: ["We were greeting", "We were saying hi", "We were saying hello"] },
+            { es: "No estaban perdonando", en: ["They weren't forgiving", "They were not forgiving", "You weren't forgiving", "You were not forgiving"] },
+            { es: "¿Estaba elogiando?", en: ["Was I praising?", "Was he praising?", "Was she praising?", "Was it praising?"] },
+            { es: "Estabas criticando", en: ["You were criticizing"] },
+            { es: "No estábamos apreciando", en: ["We weren't appreciating", "We were not appreciating"] },
+            { es: "Observé", en: ["I observed", "I watched"] },
+            { es: "No probó", en: ["He didn't prove", "He did not prove", "She didn't prove", "She did not prove", "It didn't prove", "It did not prove", "He didn't test", "She didn't test", "He did not test", "She did not test"] },
+            { es: "¿Analizaron?", en: ["Did they analyze?", "Did you analyze?"] },
+            { es: "Demostramos", en: ["We demonstrated", "We showed"] },
+            { es: "No descubriste", en: ["You didn't discover", "You did not discover"] },
+            { es: "¿Inventó?", en: ["Did he invent?", "Did she invent?", "Did it invent?"] },
+            { es: "Calculé", en: ["I calculated"] },
+            { es: "No disolvieron", en: ["They didn't dissolve", "They did not dissolve", "You didn't dissolve", "You did not dissolve"] },
+            { es: "¿Contuvo?", en: ["Did it contain?", "Did he contain?", "Did she contain?"] },
+            { es: "Calentamos", en: ["We heated", "We heated up"] },
+            { es: "No enfrió", en: ["He didn't cool", "She didn't cool", "It didn't cool", "It didn't cool down", "He did not cool", "She did not cool", "It did not cool", "It did not cool down"] },
+            { es: "¿Pensaste?", en: ["Did you think?"] },
+            { es: "Creyeron", en: ["They believed", "You believed"] },
+            { es: "No supe", en: ["I didn't know", "I did not know"] },
+            { es: "¿Concluyeron?", en: ["Did they conclude?", "Did you conclude?"] }
+        ]
+    };
+
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // ESCENARIO — cielo, cerros, suelo
+    // ═══════════════════════════════════════════════════════════════════════
+    // Lenguaje visual: el mismo del portal del alumno (Monopoly Go / Parchís
+    // Star). Formas gordas, esquinas redondas, color plano y canto 3D abajo.
+    // Nada de degradados "realistas" ni texturas: a 375px se vuelven lodo.
+    //
+    // La paleta sale de THEMES y por eso `t` entra como prop: de día es un
+    // mediodía de pradera, de noche es la misma noche morada del portal.
+    const SCENE = (t) => t.dark ? {
+        sky:    'linear-gradient(180deg, #241C4C 0%, #2E2560 46%, #3A2F73 100%)',
+        far:    '#2B2360', near: '#241D52',
+        ground: '#1E5A44', groundTop: '#2A7A5C',
+        orb:    '#E9E2FF', orbGlow: 'rgba(233,226,255,.28)',
+        cloud:  'rgba(255,255,255,.13)',
+        star:   'rgba(255,255,255,.75)',
+        // Piedra de las torres y la tierra donde descansa el pergamino. MISMAS
+        // llaves en los dos temas: una que falte pinta la torre invisible.
+        stone:  '#8F89B3', stoneEdge: '#5F5987', mortar: 'rgba(28,22,58,.45)',
+        door:   '#5A3820', doorEdge: '#3A2210', win: '#17122C',
+        dirt:   '#1A4A39', dirtTop: '#1E5A44',
+    } : {
+        sky:    'linear-gradient(180deg, #9BD8FF 0%, #C7ECFF 48%, #FFEFC9 100%)',
+        far:    '#8FCB93', near: '#6FB577',
+        ground: '#4CA35C', groundTop: '#6DC272',
+        orb:    '#FFD84D', orbGlow: 'rgba(255,216,77,.45)',
+        cloud:  'rgba(255,255,255,.92)',
+        star:   'transparent',
+        stone:  '#DCD3C3', stoneEdge: '#A89C88', mortar: 'rgba(110,92,70,.42)',
+        door:   '#8A5428', doorEdge: '#56331A', win: '#3B2F4A',
+        dirt:   '#3E8E4E', dirtTop: '#4CA35C',
+    };
+
+    // Posiciones fijas: sembrar estrellas al azar en cada render las haría
+    // parpadear de sitio en cada tecla que escribe el alumno.
+    const STARS = [[12,16],[27,9],[41,21],[58,12],[71,25],[84,14],[92,30],[19,32],[64,6],[35,38]];
+
+    const Backdrop = ({ t }) => {
+        const s = SCENE(t);
+        return (
+            <>
+                {/* Sol / luna: un círculo plano con un halo suave detrás */}
+                <div className="absolute left-[15%] top-[14%] w-14 h-14 rounded-full pointer-events-none"
+                     style={{ background: s.orb, boxShadow: `0 0 0 10px ${s.orbGlow}, 0 0 46px 18px ${s.orbGlow}` }} />
+
+                {/* Estrellas: solo de noche (de día el color es transparente) */}
+                {t.dark && STARS.map(([x, y], i) => (
+                    <span key={i} className="absolute rounded-full pointer-events-none"
+                          style={{ left: `${x}%`, top: `${y}%`, width: i % 3 ? 3 : 4, height: i % 3 ? 3 : 4, background: s.star }} />
+                ))}
+
+                {/* Nubes gordas: cápsulas sólidas con dos bultos (::before/::after) */}
+                <div className="cloud w-24 h-5 left-[6%] top-[30%]"   style={{ background: s.cloud, animation: 'drift 26s ease-in-out infinite alternate' }} />
+                <div className="cloud w-16 h-4 right-[10%] top-[19%]" style={{ background: s.cloud, animation: 'drift 34s ease-in-out infinite alternate-reverse' }} />
+                <div className="cloud w-20 h-4 left-[46%] top-[9%]"   style={{ background: s.cloud, animation: 'drift 44s ease-in-out infinite alternate' }} />
+
+                {/* Cerros redondos, dos capas. Sin picos: la silueta puntiaguda
+                    era lo que más peleaba con el resto del portal. */}
+                <svg className="absolute left-0 w-full h-[30%] pointer-events-none" style={{ bottom: 'var(--ground)' }} viewBox="0 0 400 100" preserveAspectRatio="none">
+                    <path d="M0 100 V62 Q46 24 96 60 Q140 92 186 56 Q232 20 282 58 Q330 94 366 58 Q386 40 400 50 V100 Z" fill={s.far} />
+                    <path d="M0 100 V78 Q54 46 110 78 Q158 104 208 76 Q258 48 306 78 Q350 104 400 74 V100 Z" fill={s.near} />
+                </svg>
+
+                {/* Suelo — altura fija en px (var --ground) porque la fila de torres usa
+                    ese mismo valor como padding-bottom, y un padding en % se resolvería
+                    contra el ANCHO del contenedor, no contra el alto. */}
+                <div className="absolute bottom-0 left-0 right-0 pointer-events-none"
+                     style={{ height: 'var(--ground)', background: s.ground,
+                              boxShadow: `inset 0 5px 0 ${s.groundTop}` }} />
+            </>
+        );
+    };
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // UNA TORRE
+    // ═══════════════════════════════════════════════════════════════════════
+    // De piedra, no de fichas de color (19-nov-2026): cada bloque es una hilada
+    // de sillares, con puerta en la base y ventanas en arco. El color de cada
+    // torre vive en lo que la distingue de lejos — techo, estandarte y letrero —
+    // que es lo que hace legible de un vistazo en cuál vas. El amarillo se
+    // reserva para la UI (y la luz de las ventanas).
+    const TOWER_TONES = ['purple', 'blue', 'pink'];
+    // Techos alternados: cono, almenas, cono. Así la fila se lee "castillo" y no
+    // tres columnas iguales.
+    const TOWER_ROOFS = ['cone', 'battlement', 'cone'];
+
+    // Estandarte: asta + banderín.
+    const Flag = ({ color, pole, h = 26 }) => (
+        <svg className="flag-wave pointer-events-none" width={h * .9} height={h} viewBox="0 0 28 30" overflow="visible" style={{ display: 'block' }}>
+            <line x1="4" y1="2" x2="4" y2="30" stroke={pole} strokeWidth="2.6" strokeLinecap="round" />
+            <path d="M5.5 3 L25 8 L5.5 14 Z" fill={color} />
+            <circle cx="4" cy="1.8" r="2.3" fill={pole} />
+        </svg>
+    );
+
+    const Tower = React.forwardRef(({ t, tower, built, nextIdx, lastBuilt, maxSize, active, done, tone, roof }, ref) => {
+        const ac = t[tone] || t.purple;
+        const s  = SCENE(t);
+        return (
+        // Ancho EN LÍNEA, no con clases w-[19vw]: Tailwind CDN genera las clases
+        // arbitrarias después del primer pintado y la cámara medía torres sin
+        // ancho todavía — por eso la torre en turno quedaba cargada a un lado.
+        <div ref={ref} className={`relative flex flex-col items-center justify-end ${done ? 'tower-bob' : ''}`}
+             style={{ width: '19vw', maxWidth: 104, minWidth: 50, height: `${(tower.size / maxSize) * TOWER_H}%` }}>
+
+            {/* Remate de la torre terminada. Vive FUERA del alto de la torre
+                (bottom:100%), por eso TOWER_H deja aire arriba. El wrapper no lleva
+                transform: roof-in lo pisaría. */}
+            {done && roof === 'cone' && (
+                <div className="absolute pointer-events-none" style={{ bottom: '100%', left: '-9%', width: '118%', marginBottom: -1 }}>
+                    <div className="roof-in flex flex-col items-center">
+                        <div style={{ marginBottom: -3, marginLeft: 10 }}><Flag color={t.yellow.f} pole={s.doorEdge} h={20}/></div>
+                        <svg viewBox="0 0 100 62" width="100%" style={{ display: 'block' }}>
+                            <path d="M50 0 L96 54 L4 54 Z" fill={ac.f} />
+                            <path d="M50 0 L96 54 L50 54 Z" fill={ac.e} opacity=".55" />
+                            <path d="M50 0 L28 54 L36 54 Z" fill="#fff" opacity=".18" />
+                            <rect x="0" y="52" width="100" height="10" rx="3" fill={ac.e} />
+                        </svg>
+                    </div>
+                </div>
+            )}
+            {done && roof === 'battlement' && (
+                <div className="absolute pointer-events-none flex flex-col items-center" style={{ bottom: 'calc(100% + 8px)', left: 0, width: '100%' }}>
+                    <div className="roof-in" style={{ marginLeft: 10 }}><Flag color={ac.f} pole={s.doorEdge} h={26}/></div>
+                </div>
+            )}
+
+            <div className="relative w-full flex-1 min-h-0 flex flex-col-reverse">
+                {[...Array(tower.size)].map((_, i) => {
+                    const g       = tower.start + i;
+                    const isBuilt = built.includes(g);
+                    const isTop   = i === tower.size - 1;
+                    const isNext  = g === nextIdx;
+                    const isNew   = g === lastBuilt;
+                    const door    = isBuilt && i === 0;
+                    // Ventana en arco cada 3 hiladas, con luz adentro.
+                    const win     = isBuilt && i > 0 && !isTop && i % 3 === 1;
+
+                    return (
+                        <div key={i}
+                            className={`relative flex-1 min-h-0 w-full ${isBuilt ? `stone ${isNew ? 'block-settle' : ''}` : 'stone-ghost'}`}
+                            style={isBuilt
+                                ? { '--stone': s.stone, '--mortar': s.mortar, zIndex: isNew ? 2 : 1,
+                                    // Bloques vecinos recorridos medio sillar: la junta no se alinea.
+                                    backgroundPosition: `0 0, ${i % 2 ? 13 : 0}px 2px` }
+                                : { '--edge': isNext ? ac.f : 'rgba(255,255,255,.45)',
+                                    background: isNext ? 'rgba(255,255,255,.18)' : 'rgba(255,255,255,.06)',
+                                    marginTop: 2 }}>
+
+                            {/* Cornisa bajo el techo: una franja más oscura y saliente */}
+                            {isBuilt && isTop && (
+                                <div className="absolute top-0 h-[30%] min-h-[4px] rounded-sm"
+                                     style={{ left: '-5%', right: '-5%', background: s.stoneEdge, boxShadow: '0 2px 0 rgba(0,0,0,.18)' }} />
+                            )}
+
+                            {/* Almenas: merlones de piedra sobre la última hilada */}
+                            {isBuilt && isTop && roof === 'battlement' && (
+                                <div className="absolute flex justify-between" style={{ left: '-5%', right: '-5%', bottom: '100%', height: 9 }}>
+                                    {[0, 1, 2, 3].map(k => (
+                                        <div key={k} className="w-[19%] h-full rounded-t-[3px]"
+                                             style={{ background: s.stone, boxShadow: `inset 0 2px 0 rgba(255,255,255,.25), inset -3px 0 0 ${s.mortar}` }} />
+                                    ))}
+                                </div>
+                            )}
+
+                            {/* Puerta de madera en arco, en la base */}
+                            {door && (
+                                <div className="absolute left-1/2 bottom-0 w-[30%] h-[80%] min-h-[8px] rounded-t-full"
+                                     style={{ transform: 'translateX(-50%)', background: s.door, border: `2px solid ${s.doorEdge}`, borderBottom: 'none' }} />
+                            )}
+
+                            {/* Ventana en arco: se enciende en la torre en turno o terminada */}
+                            {win && (
+                                <div className="absolute left-1/2 top-[18%] w-[15%] h-[64%] min-h-[5px] rounded-t-full"
+                                     style={{ transform: 'translateX(-50%)', background: done || active ? t.yellow.f : s.win,
+                                              boxShadow: done || active ? `0 0 7px 1px ${t.yellow.f}88` : 'none',
+                                              border: `1.5px solid ${s.stoneEdge}` }} />
+                            )}
+
+                            {/* Halo del bloque en turno (mientras se celebra, el bloque ya
+                                está puesto y el halo lo teñiría) */}
+                            {isNext && !isBuilt && (
+                                <div className="absolute inset-0 glow-pulse pointer-events-none"
+                                     style={{ borderRadius: 4, background: ac.f, opacity: .3 }} />
+                            )}
+
+                            {/* Polvo al asentar */}
+                            {isNew && (
+                                <div className="puff absolute left-1/2 -bottom-1 h-[4px] w-[140%] rounded-full pointer-events-none"
+                                     style={{ background: 'rgba(255,255,255,.5)' }} />
+                            )}
+                        </div>
+                    );
+                })}
+            </div>
+
+            {/* Zócalo de piedra */}
+            <div className="w-[118%] h-[7px] shrink-0 rounded-[3px]"
+                 style={{ background: s.stoneEdge, boxShadow: `0 2px 0 rgba(0,0,0,.22)` }} />
+
+            {/* Letrero en el pasto, al pie de la torre: color de la torre cuando
+                está en turno o terminada. */}
+            <div className="absolute left-1/2 whitespace-nowrap transition-all duration-500"
+                 style={{
+                     top: 'calc(100% + 5px)', transform: 'translateX(-50%)',
+                     fontFamily: FRED, fontWeight: 600, fontSize: 9, letterSpacing: '.06em',
+                     padding: '2px 8px', borderRadius: 999,
+                     background: done || active ? ac.f : 'rgba(0,0,0,.22)',
+                     color: '#fff', opacity: done || active ? 1 : .7,
+                     boxShadow: done || active ? `0 2px 0 ${ac.e}` : 'none'
+                 }}>
+                {tower.name}
+            </div>
+        </div>
+        );
+    });
+
+    // ═══════════════════════════════════════════════════════════════════════
+    function FortressApp() {
+        const [bank, setBank]           = useState(null);
+        const [loading, setLoading]     = useState(true);
+        const [deck, setDeck]           = useState([]);
+        const [gameState, setGameState] = useState('welcome'); // welcome | playing | victory | defeat
+        const [idx, setIdx]             = useState(0);
+        const [built, setBuilt]         = useState([]);
+        const [lastBuilt, setLastBuilt] = useState(null);
+        const [input, setInput]         = useState('');
+        const [lives, setLives]         = useState(START_LIVES);
+        const [coins, setCoins]         = useState(START_COINS);
+        const [firstTry, setFirstTry]   = useState(0);
+        const [missedHere, setMissedHere] = useState(false);
+        // Fallos en la frase actual. A la 2ª (ya vio la pista y aun así falló) baja el
+        // teclado y "ver la respuesta" palpita: que pare a pensar. Mismo gesto que
+        // Spell the Phrase a la 3ª letra (Israel, 25-nov-2026).
+        const [misses, setMisses]       = useState(0);
+        const [scaffolded, setScaffolded] = useState(false); // andamio comprado en ESTA frase
+        const [scaffoldsUsed, setScaffoldsUsed] = useState(0);
+        const [revives, setRevives]     = useState(0);      // corazones comprados en esta partida
+        const [result, setResult]       = useState(null);   // { n: estrellas, why } al superar el reto o terminar
+        const [prompt, setPrompt]       = useState(null);   // null | 'suggest' | 'broke' | 'revive'
+        const [missedText, setMissedText] = useState(null); // el texto que fallo: bloquea reintentar identico
+        // Se guarda EL TEXTO, no un flag: al acertar el indice ya avanzo, y un flag
+        // acabaria mostrando la nota de la frase siguiente.
+        const [noteText, setNoteText]   = useState(null);
+        const [banner, setBanner]       = useState(null);
+        const [locked, setLocked]       = useState(false);
+        // Acierto en espera: la frase se queda a la vista con su 🔊 hasta que el
+        // alumno da "Siguiente". Antes el juego avanzaba solo y le arrancaba de
+        // los ojos justo lo que acababa de construir — y solo la oía una vez.
+        // Guarda { item, next, tower } porque al avanzar hace falta saber si
+        // además hay que mover la cámara a la torre siguiente.
+        const [awaiting, setAwaiting]   = useState(null);
+        // Mientras el árbitro revisa: NO deshabilita el input (en iOS eso cierra el teclado).
+        const [judging, setJudging]     = useState(false);
+        // Niveles: tamaño de cada torre de ESTA partida ([{ lv, size }]) y dónde
+        // quedó guardado. `partial` = se fue tras el reto sin jugar el último nivel.
+        const [deckLevels, setDeckLevels] = useState([]);
+        const [ckpt, setCkptState]      = useState(0);
+        const [partial, setPartial]     = useState(false);
+        const [camera, setCamera]       = useState({ t: 0, wide: false });
+        const [shaking, setShaking]     = useState(false);
+        // El sonido dejó de ser un interruptor de este juego: es la preferencia
+        // global que se prende y apaga desde la hoja de Pausa (periplo-sound.js).
+        // Aquí solo se refleja, para que los efectos sigan consultando `muted`.
+        const [muted, setMuted]         = useState(() => !!(window.PERIPLO_SOUND && window.PERIPLO_SOUND.isMuted()));
+        useEffect(() => window.PERIPLO_SOUND && window.PERIPLO_SOUND.subscribe(setMuted), []);
+        const [viewportH, setViewportH] = useState(null);
+        const [viewportTop, setViewportTop] = useState(0);
+        const [resizeTick, setResizeTick] = useState(0);
+        const [t, setThemeKey]          = useTheme();   // tema compartido con el portal
+
+        const inputRef   = useRef(null);
+        const fieldName  = useRef(G.randomFieldName());
+        const rowRef     = useRef(null);
+        const towerRefs  = useRef([]);
+        const timers     = useRef([]);
+        const clearTimers = () => { timers.current.forEach(clearTimeout); timers.current = []; };
+        const later = (fn, ms) => { timers.current.push(setTimeout(fn, ms)); };
+        const answerVoice = useRef(null);   // la frase acertada, en voz alta (ver goNext)
+        useEffect(() => () => clearTimers(), []);
+
+        const focusInput = () => { try { inputRef.current?.focus({ preventScroll: true }); } catch (e) { inputRef.current?.focus(); } };
+
+        // Ya no hay página que encuadrar: la partida es una sola pantalla del alto
+        // visible (viewportH) y la obra es la que se encoge con el teclado.
+
+        // La P del encabezado. El alumno NUNCA llega al hub del teacher, pero sí
+        // vuelve a SU portal: desde que la badge es botón (frame del portal), dejarla
+        // muerta en modo alumno era un botón que se ve tocable y no hace nada.
+        // Mismo comportamiento que darts.
+        const goBack = () => {
+            if (FROM_BOOK && window.PERIPLO_HOME_URL) { window.location.href = window.PERIPLO_HOME_URL; return; }
+            if (STUDENT) {
+                const S = window.PeriploSolo;
+                // Si venía de una misión del Patio, exit() la cierra SIN contarla como
+                // jugada. Solo se llama cuando de verdad va a navegar.
+                if (S && S.exit && ((S.isActive && S.isActive()) || (S.isStudent && S.isStudent()))) { S.exit(); return; }
+                window.location.href = 'student_portal.html';
+                return;
+            }
+            window.location.href = 'hub.html';
+        };
+
+        // ── Carga del banco ──────────────────────────────────────────────
+        useEffect(() => {
+            const load = async () => {
+                try {
+                    if (QUIZ_ID) {
+                        const snap = await getDoc(doc(db, `artifacts/periplo-app-v1/users/${TEACHER_UID}/quizzes`, QUIZ_ID));
+                        const d = snap.exists() ? snap.data() : null;
+                        const phrases = d?.phrases || d?.content?.phrases || [];
+                        setBank(phrases.length ? { title: d.title || 'Fortress Builder', phrases, play: d.content?.play || null, mod: d.bank?.mod || null } : MOCK);
+                    } else {
+                        setBank(MOCK);
+                    }
+                } catch (e) { console.error(e); setBank(MOCK); }
+                try { if (FROM_BOOK) { const e = await BP.entry(); ckptCache = (e && e.ckpt) || 0; await ATT.resume(); } } catch (e) {}
+                setCkptState(getCkpt());
+                setLoading(false);
+            };
+            load();
+        }, []);
+
+        // Alto visible real: visualViewport ya descuenta el teclado en iOS/Android.
+        useEffect(() => {
+            const vv = window.visualViewport;
+            const onWin = () => setResizeTick(t => t + 1);
+            window.addEventListener('resize', onWin);
+            window.addEventListener('orientationchange', onWin);
+            if (!vv) return () => { window.removeEventListener('resize', onWin); window.removeEventListener('orientationchange', onWin); };
+            // offsetTop: en iOS la ventana visual se DESPLAZA al abrir el teclado.
+            // Sin compensarlo, el contenedor de alto fijo se queda donde estaba y
+            // aparece el hueco negro con el boton pegado a la isla — el mismo bug
+            // que tenia darts. Se remuestrea al asentar: el valor bueno llega tarde.
+            let settle = [];
+            const sample = () => { noteVV(); setViewportH(vv.height); setViewportTop(Math.round(vv.offsetTop)); setResizeTick(t => t + 1); };
+            const onResize = () => { sample(); settle.forEach(clearTimeout); settle = [120, 320, 600].map(ms => setTimeout(sample, ms)); };
+            vv.addEventListener('resize', onResize);
+            vv.addEventListener('scroll', onResize);
+            onResize();
+            return () => {
+                settle.forEach(clearTimeout);
+                vv.removeEventListener('resize', onResize);
+                vv.removeEventListener('scroll', onResize);
+                window.removeEventListener('resize', onWin);
+                window.removeEventListener('orientationchange', onWin);
+            };
+        }, []);
+
+        // ── El teclado sigue el turno ────────────────────────────────────
+        // Mientras `locked` (bloque cayendo, torre terminada, derrumbe) el teclado
+        // baja: la obra crece y se ve caer el bloque. Al soltarlo vuelve el foco.
+        // goNext y retry ya enfocan dentro del toque (iOS solo abre el teclado
+        // así); esto es el respaldo para los caminos sin toque. Va en un efecto y no en el
+        // handler porque focus() sobre un input disabled no hace nada, y durante el
+        // compás el input SÍ está disabled. El camino del fallo (`prompt`) no entra
+        // aquí: ahí el alumno tiene que leer los botones del panel, no las torres.
+        useEffect(() => {
+            if (gameState !== 'playing') return;
+            if (locked) {
+                try { inputRef.current?.blur(); } catch (e) {}
+            } else if (!prompt) {
+                focusInput();
+            }
+        }, [gameState, locked, idx]);
+
+        // ── Geometría de la fortaleza ────────────────────────────────────
+        const towers = useMemo(() => {
+            // Por niveles: una torre por nivel. Sin niveles: torres por tamaño.
+            if (deckLevels.length) {
+                let start = 0;
+                return deckLevels.map(({ lv, size }, i) => {
+                    const t = { id: i, lv, name: LEVELS[lv].tower, label: LEVELS[lv].label, size, start, end: start + size - 1 };
+                    start += size;
+                    return t;
+                });
+            }
+            const sizes = splitTowers(deck.length);
+            let start = 0;
+            return sizes.map((size, i) => {
+                const name = sizes.length === 3 ? TOWER_NAMES[i] : `TORRE ${i + 1}`;
+                const t = { id: i, name, label: name.replace('TORRE', 'Torre'), size, start, end: start + size - 1 };
+                start += size;
+                return t;
+            });
+        }, [deck.length, deckLevels]);
+
+        const maxTower = towers.reduce((m, t) => Math.max(m, t.size), 1);
+        const towerIdx = towers.findIndex(t => idx >= t.start && idx <= t.end);
+        const curTower = towerIdx < 0 ? 0 : towerIdx;
+
+        // ── Cámara medida, no adivinada ──────────────────────────────────
+        // El bug anterior era translateX en %: un porcentaje del ANCHO DEL PANEL,
+        // no de la distancia a la torre — por eso se iba a la orilla. Ahora se mide
+        // el centro real de la columna (offsetLeft/offsetWidth, que ignoran el
+        // transform) y se traslada esa diferencia en píxeles.
+        //
+        // El transform es `scale(z) translateX(tx)`: CSS aplica la traslación en el
+        // sistema local y LUEGO la escala, así que el desplazamiento visual es tx*z.
+        // Con transform-origin en el centro-abajo de la fila, tx = rowCenter - towerCenter
+        // deja la torre exactamente en el centro después de escalar.
+        //
+        // Solo se ANIMA cuando cambia la toma. Un recálculo por resize o por abrir
+        // el teclado reencuadra al instante — si no, cada vez que sale el teclado
+        // se dispararía un paneo de 1.5s que nadie pidió.
+        //
+        // SIN ACORDEÓN (25-nov-2026, Israel): las torres miden un % del alto de la fila,
+        // y antes la fila medía lo que la escena — al subir el teclado la escena se
+        // encogía y aplastaba los bloques. Ahora la fila tiene el alto de la escena SIN
+        // teclado (rowH) y queda pegada abajo: con teclado la escena es una ventana más
+        // chica y lo de arriba sale de cuadro. ty baja la vista lo justo para que el
+        // hueco en turno (o el bloque recién puesto) quede a la vista.
+        const [cam, setCam] = useState({ scale: ZOOM_SCALE, tx: 0, ty: 0, rowH: null, animate: false });
+        const lastShot = useRef(null);
+        const sceneRef = useRef(null);
+        const fullH = useRef({ w: 0, h: 0 });
+        // Alto visible MÁXIMO visto con este ancho = la pantalla sin teclado (se toma
+        // desde las instrucciones, donde todavía no hay teclado). El teclado se mide
+        // contra él: en iOS innerHeight TAMBIÉN se encoge con el teclado, y medir
+        // innerHeight − visualViewport daba 0 → las torres se seguían apachurrando.
+        const maxVV = useRef({ w: 0, h: 0 });
+        const noteVV = () => {
+            const vv = window.visualViewport; if (!vv) return;
+            if (maxVV.current.w !== window.innerWidth) maxVV.current = { w: window.innerWidth, h: 0 };
+            maxVV.current.h = Math.max(maxVV.current.h, vv.height);
+        };
+        useLayoutEffect(() => {
+            if (gameState !== 'playing') return;
+            const row = rowRef.current;
+            if (!row) return;
+            // Alto de la escena sin teclado: lo que mide ahora + lo que tapa el teclado.
+            // Se queda con el mayor (la hoja de Siguiente también le quita alto) y se
+            // vuelve a medir si cambia la ventana (giro del cel, escritorio).
+            const sc = sceneRef.current;
+            const hv = sc ? sc.clientHeight : 0;
+            const vv = window.visualViewport;
+            noteVV();
+            const kb = vv ? Math.max(0, maxVV.current.h - vv.height) : 0;
+            if (fullH.current.w !== window.innerWidth) fullH.current = { w: window.innerWidth, h: 0 };
+            fullH.current.h = Math.max(fullH.current.h, hv + kb);
+            const rowH = Math.max(hv, fullH.current.h);
+            const z = camera.wide ? WIDE_SCALE : ZOOM_SCALE;
+            let tx = 0;
+            if (!camera.wide) {
+                const el = towerRefs.current[camera.t];
+                if (el) tx = (row.offsetWidth / 2) - (el.offsetLeft + el.offsetWidth / 2);
+            }
+            // Hueco en turno: cada hilada mide lo mismo en todas las torres
+            // (TOWER_H % del alto útil entre la torre más alta). 28 = --ground.
+            let ty = 0;
+            const tw = towers[curTower];
+            if (!camera.wide && tw && hv) {
+                const k = Math.min(Math.max(idx - tw.start, 0), tw.size - 1);
+                const course = (TOWER_H / 100) * (rowH - 28) / maxTower;
+                const slotTop = z * (28 + (k + 1) * course);
+                ty = Math.max(0, slotTop + 20 - hv);
+            }
+            const shot = `${camera.t}:${camera.wide}`;
+            const animate = lastShot.current !== null && lastShot.current !== shot;
+            lastShot.current = shot;
+            setCam({ scale: z, tx, ty, rowH, animate });
+        }, [camera, gameState, deck.length, viewportH, resizeTick, towers.length, idx, curTower, maxTower, awaiting, prompt, missedText, scaffolded]);
+
+        // ── Ciclo de partida ─────────────────────────────────────────────
+        const startGame = useCallback((fromLevel) => {
+            clearTimers();
+            // iOS solo destraba el audio dentro de un gesto del usuario, y este
+            // callback cuelga del botón de empezar: es la única ventana que hay.
+            unlockAudio();
+            // Desde el nivel 1 = intento nuevo (cuenta de errores en cero); desde un ckpt, sigue la cuenta.
+            if (ATT && !(isLeveled(bank) && Number.isInteger(fromLevel) && fromLevel > 0)) ATT.fresh();
+            setResult(null);
+            let pool, lvls = [];
+            if (isLeveled(bank)) {
+                // Por niveles: cada nivel barajado y topado en su `play`. Arranca en
+                // `fromLevel` (punto de guardado) o en el 1.
+                const from = Number.isInteger(fromLevel) ? fromLevel : 0;
+                pool = [];
+                LEVELS.forEach((L, lv) => {
+                    if (lv < from) return;
+                    const play = (bank.play && bank.play[L.kind]) || L.play;
+                    const items = shuffle(bank.phrases.filter(p => p.kind === L.kind)).slice(0, play);
+                    if (!items.length) return;
+                    lvls.push({ lv, size: items.length });
+                    pool.push(...items);
+                });
+            } else {
+                // ORDEN DEL TEACHER, no aleatorio. El dashboard permite subir y bajar
+                // cada frase justo para poder graduar la dificultad y decidir qué cae
+                // en qué torre; barajar aquí tiraría esa decisión a la basura.
+                // Si el banco trae más de MAX_BLOCKS, se juegan las PRIMERAS — o sea,
+                // las que el teacher dejó arriba.
+                pool = (bank?.phrases || []).slice(0, MAX_BLOCKS);
+            }
+            setDeckLevels(lvls);
+            setPartial(false);
+            setDeck(pool);
+            towerRefs.current = [];   // un banco más chico puede armar menos torres
+            setGameState('playing');
+            setIdx(0); setBuilt([]); setLastBuilt(null); setInput(''); setLives(START_LIVES);
+            setAwaiting(null);   // si se reinicia con una celebración abierta, se va con ella
+            setCoins(START_COINS); setFirstTry(0); setMissedHere(false); setMisses(0);
+            setScaffolded(false); setScaffoldsUsed(0); setRevives(0);
+            setPrompt(null); setBanner(null); setLocked(false); setShaking(false);
+            setMissedText(null); setNoteText(null);
+            setCamera({ t: 0, wide: false });
+            lastShot.current = null;   // el primer encuadre no se anima
+            later(focusInput, 120);
+        }, [bank]);
+
+        // "Reiniciar" de la hoja de Pausa rehace la partida con el mazo ya cargado,
+        // en vez de recargar la página entera.
+        useEffect(() => { window.PeriploGamebar && window.PeriploGamebar.onRestart(startGame); }, [startGame]);
+
+        const speakAnswer = (item) => {
+            // Sin `muted`: ese es el canal de ambiente. La voz tiene el suyo y
+            // periplo-audio.js ya lo respeta — si filtráramos aquí, apagar la
+            // música callaría también la pronunciación.
+            if (!item) return;
+            // item.audioUrl = mp3 de ElevenLabs de la frase ★ (en[0]), generado por
+            // scripts/update-phrase-audio.js. Si no existe, speak() cae al TTS del
+            // navegador como siempre — por eso pasarlo es seguro en mazos viejos.
+            window.PERIPLO_AUDIO?.speak((item.en || [])[0] || '', 'en-US', item.audioUrl);
+        };
+
+        // Dictado: la frase suena sola al entrar (y con 🔊 se repite). Espera a que
+        // se suelte el compás para no encimarse con la frase que se acaba de acertar.
+        const sayDictation = () => {
+            const it = deck[idx];
+            if (it && it.kind === 'dictation') window.PERIPLO_AUDIO?.speak((it.en || [])[0] || '', 'en-US', it.audioUrl);
+        };
+        useEffect(() => {
+            if (gameState !== 'playing' || locked || deck[idx]?.kind !== 'dictation') return;
+            const tm = setTimeout(sayDictation, 450);
+            return () => clearTimeout(tm);
+        }, [gameState, idx, locked, deck]);
+
+        const finish = useCallback(() => {
+            setLocked(true);
+            // Ganó el último nivel: la próxima vez empieza desde el 1. Y si el banco
+            // no llega al nivel del reto (o arrancó después), terminar también lo supera.
+            if (deckLevels.length) { setCkpt(0); setCkptState(0); }
+            // Terminó todo (con el nivel opcional): tope ⭐⭐⭐.
+            if (ATT) { const n = ATT.stars(true); setResult({ n, why: ATT.why(true) }); if (FROM_BOOK) BP.markReto('fortress', n); }
+            setBanner('¡Último bloque colocado!');
+            setCamera({ t: 1, wide: true });
+            // La última torre también se aplaude, como las demás.
+            if (!(window.PERIPLO_SOUND && window.PERIPLO_SOUND.isMuted())) later(playTower, 320);
+            later(towerConfetti, 320);
+            later(() => {
+                setGameState('victory');
+                try { window.confetti && window.confetti({ particleCount: 140, spread: 80, origin: { y: .6 } }); } catch (e) {}
+            }, 2500);
+        }, [deckLevels]);
+
+        // "Lo hago después": ya superó el reto, se va con el siguiente nivel guardado.
+        const leaveAfterReto = useCallback(() => {
+            clearTimers();
+            setAwaiting(null); setBanner(null); setNoteText(null);
+            setPartial(true);
+            setGameState('victory');
+            try { window.confetti && window.confetti({ particleCount: 110, spread: 75, origin: { y: .6 } }); } catch (e) {}
+        }, []);
+
+        // `also`: la respuesta del alumno que aceptó el árbitro (no estaba en la lista).
+        // `near`: el árbitro la aceptó pero con otra palabra que la enseñada ({es, en}).
+        const onCorrect = useCallback((also, near) => {
+            const item = deck[idx];
+            const next = idx + 1;
+            setBuilt(b => [...b, idx]);
+            setLastBuilt(idx);
+            setCoins(c => c + REWARD_BLOCK);
+            // "A la 1ª" es sin fallar Y sin andamio: si te dieron el esqueleto,
+            // el bloque cuenta igual pero el mérito no es el mismo.
+            if (!missedHere && !scaffolded) setFirstTry(n => n + 1);
+            setInput(''); setPrompt(null); setMissedHere(false); setMisses(0); setScaffolded(false);
+            setMissedText(null);
+            // Al acertar la nota es el dato que se lleva de la frase. `item` es la frase
+            // que se acaba de contestar, no la siguiente: el indice ya avanzo.
+            // Si la aceptó el árbitro (forma propia), su mensaje es la nota: el tip se escribió
+            // pensando en las anotadas y, junto a una forma distinta, parece corrección
+            // ("they o you" cuando ya puso they). Israel, 25-nov-2026.
+            setNoteText(typeof also === 'string' ? null : ((item?.tip || '').trim() || null));
+            if (!muted) playPlace();
+            // Guardado aparte: si da Siguiente antes de que suene, se cancela (goNext).
+            clearTimeout(answerVoice.current);
+            answerVoice.current = setTimeout(() => speakAnswer(item), 1150);   // después del retumbo, no encima
+
+            if (next >= deck.length) { finish(); return; }
+
+            // El avance ya NO es automático: se celebra aquí y se espera a que el
+            // alumno dé "Siguiente" (ver goNext). `locked` mantiene el input fuera
+            // de juego mientras tanto.
+            const finishedTower = towers.find(t => t.end === idx);
+            // Nivel cerrado: se guarda el siguiente. Si es el del reto, queda superado
+            // y el panel ofrece irse ya: el siguiente nivel necesita audio y tiempo.
+            let gate = false;
+            if (finishedTower && finishedTower.lv != null) {
+                const nextLv = towers[finishedTower.id + 1]?.lv;
+                if (nextLv != null) { setCkpt(nextLv); setCkptState(nextLv); }
+                // Reto superado (solo lo obligatorio): tope ⭐⭐; el nivel 3 da la tercera.
+                if (finishedTower.lv >= RETO_LEVEL && ATT) {
+                    const n = ATT.stars(false);
+                    setResult({ n, why: ATT.why(false, 'el nivel 3') });
+                    if (FROM_BOOK) BP.markReto('fortress', n);
+                }
+                gate = finishedTower.lv === RETO_LEVEL && nextLv != null;
+            }
+            setLocked(true);
+            setAwaiting({ item, next, tower: finishedTower || null, gate, also: typeof also === 'string' ? also : null, near: near || null });
+
+            if (finishedTower && finishedTower.id < towers.length - 1) {
+                // Torre terminada: cartel, medio corazón de regalo, aplausos y toma
+                // abierta. El traslado de cámara a la torre siguiente ya no va con
+                // temporizador — ocurre al continuar.
+                setBanner(gate ? '¡Reto superado!' : `¡${finishedTower.label} ${finishedTower.lv != null ? 'completado' : 'completada'}!`);
+                setLives(v => Math.min(START_LIVES, v + 1));
+                if (!muted) later(playTower, 320);
+                later(towerConfetti, 320);
+                setCamera({ t: finishedTower.id, wide: true });
+            } else {
+                setBanner(`¡Correcto! +${REWARD_BLOCK} 🪙`);
+            }
+        }, [deck, idx, towers, missedHere, scaffolded, muted, finish]);
+
+        // "Siguiente": cierra la celebración y mueve la obra. Si lo que se cerró
+        // fue una torre, primero viaja la cámara y luego entra la frase — si no,
+        // el bloque nuevo aparecería antes de que se vea a dónde nos movimos.
+        const goNext = useCallback(() => {
+            const a = awaiting;
+            if (!a) return;
+            setAwaiting(null);
+            setBanner(null);
+            setNoteText(null);
+            // La frase que acaba de acertar ya no suena encima de la siguiente
+            // (Israel, 1-dic-2026: contestando rápido se oía la anterior).
+            clearTimeout(answerVoice.current);
+            window.PERIPLO_AUDIO?.stop();
+            if (a.tower && a.tower.id < towers.length - 1) {
+                setCamera({ t: a.tower.id + 1, wide: false });
+                later(() => { setIdx(a.next); setLocked(false); later(focusInput, 120); }, 700);
+            } else {
+                // flushSync: el input deja de estar disabled ANTES de enfocar, todavía
+                // dentro del toque. Con un setTimeout, iOS ya no abre el teclado.
+                flushSync(() => { setIdx(a.next); setLocked(false); });
+                focusInput();
+            }
+        }, [awaiting, towers]);
+
+        // `why`: el porqué del árbitro (Gemini), si lo revisó. Va en lugar de la nota.
+        const onWrong = useCallback((why) => {
+            const left = lives - LIFE_PER_MISS;
+            setLives(left);
+            setMissedHere(true);
+            const nth = misses + 1;
+            if (ATT) ATT.add('e');
+            setMisses(nth);
+            // Reinicia la animación sin remontar el nodo (remontarlo cortaría la
+            // transición de cámara y, si el input viviera dentro, el foco).
+            setShaking(false);
+            requestAnimationFrame(() => setShaking(true));
+            later(() => setShaking(false), 460);
+            // El texto NO se borra: se queda en rojo hasta que el alumno lo toca.
+            // Casi siempre el error es una letra o una palabra — reescribir la frase
+            // entera para corregir una "d" era el peor castigo posible.
+            setMissedText(input);
+            // Pista gratis: la nota del teacher se abre al fallar.
+            setNoteText((typeof why === 'string' && why.trim()) || (deck[idx]?.tip || '').trim() || null);
+            if (!muted) playWrong();
+            if (left <= 0) {
+                setLocked(true);
+                setBanner('¡La torre se derrumba!');
+                if (coins >= REVIVE_COST) {
+                    // Todavía no es derrota: se le ofrece pagar por seguir. El bloque
+                    // en curso y las torres levantadas se quedan como estaban.
+                    later(() => { setPrompt('revive'); setLocked(false); setBanner(null); }, 1400);
+                } else {
+                    later(() => setGameState('defeat'), 2200);
+                }
+            } else {
+                setBanner('¡Bloque inestable! −½ ❤️');
+                later(() => setBanner(b => (b && b.startsWith('¡Bloque inestable')) ? null : b), 1600);
+                // A la 2ª baja el teclado: si no, tapa la pista y el botón que palpita.
+                // Tocar el input lo vuelve a abrir.
+                if (nth >= 2) { try { inputRef.current?.blur(); } catch (e) {} }
+                else later(focusInput, 460);
+            }
+        }, [lives, muted, input, deck, idx, coins, misses]);
+
+        // También sirve para el aviso de pregunta/afirmación (G.formCheck), con su cartel.
+        const onTypo = useCallback((typo, title) => {
+            const msg = title || 'Fue un typo: este no te cuesta corazón';
+            setShaking(false);
+            requestAnimationFrame(() => setShaking(true));
+            later(() => setShaking(false), 460);
+            setMissedText(input);
+            setNoteText(typo.message);
+            setBanner(msg);
+            later(() => setBanner(b => b === msg ? null : b), 1800);
+            later(focusInput, 460);
+        }, [input]);
+
+        const check = useCallback(() => {
+            if (!input.trim() || locked || prompt || judging) return;
+            // El mismo texto que ya falló no se vuelve a tallar — ni por Enter.
+            if (missedText !== null) return;
+            unlockAudio();   // Enter o el botón cuentan como gesto: despierta los efectos antes del acierto
+            if (accepts(deck[idx], input)) { onCorrect(); return; }
+            // Error de dedo ("cokk" por "cook"): sabía la respuesta, así que no cuesta
+            // corazón, pero tiene que corregirlo (mismo candado que el fallo). Qué
+            // cuenta como typo lo decide G.typoCheck: una palabra real nunca lo es.
+            const typo = G.typoCheck ? G.typoCheck(deck[idx]?.en, input) : null;
+            if (typo) { onTypo(typo, typo.kind === 'known' ? 'Ojo con esta palabra: no te cuesta corazón' : undefined); return; }
+            const it = deck[idx];
+            // La armó como pregunta y va afirmativa, o al revés: distracción, no temario.
+            // Igual que el typo: no cuesta corazón, se corrige, y no se gasta en Gemini.
+            const form = G.formCheck ? G.formCheck(it?.en, input, it?.es) : null;
+            if (form) { onTypo(form, 'Ojo con la forma: este no te cuesta corazón'); return; }
+            if (it?.kind !== 'translate' || !QUIZ_ID) { onWrong(); return; }
+            // Nivel 2: antes de quitar corazón, el árbitro revisa si también es correcta.
+            const answer = input.trim();
+            setJudging(true);
+            setBanner('Gemini está revisando tu respuesta…');
+            // ok → acierto · near → acierto con recordatorio de la palabra · no → error con su porqué.
+            judgeCall({ uid: TEACHER_UID, quizId: QUIZ_ID, es: it.es, accepted: it.en, answer })
+                .then(v => {
+                    setJudging(false); setBanner(null);
+                    if (v.verdict === 'near') onCorrect(answer, v.word || {});
+                    else if (v.ok) onCorrect(answer);
+                    else onWrong(v.why);
+                })
+                .catch(e => { console.warn('fortress: árbitro no disponible', e); setJudging(false); setBanner(null); onWrong(); });
+        }, [input, locked, prompt, judging, missedText, deck, idx, onCorrect, onWrong, onTypo]);
+
+        // Cerrar la respuesta revelada. El texto escrito SE QUEDA: el alumno acaba
+        // de leer la forma buena y lo que sigue es corregir la suya, no rehacerla.
+        const retry = () => { flushSync(() => setPrompt(null)); focusInput(); };
+
+        // Comprar un corazón para no perder la fortaleza. Se puede repetir cuantas
+        // veces alcancen las monedas: lo que frena el abuso es el precio, no un tope.
+        const buyHeart = () => {
+            if (coins < REVIVE_COST) return;
+            setCoins(c => c - REVIVE_COST);
+            setLives(REVIVE_HEARTS);
+            setRevives(n => n + 1);
+            setPrompt(null);
+            setBanner('¡Refuerzos! La torre aguanta.');
+            later(() => setBanner(b => (b && b.startsWith('¡Refuerzos')) ? null : b), 1800);
+            // La frase fallida sigue en rojo en el input: se retoma corrigiéndola,
+            // no volviendo a escribirla.
+            later(focusInput, 120);
+        };
+
+        // Revelar la respuesta completa — solo se ofrece tras fallar.
+        const buyReveal = () => {
+            if (coins < REVEAL_COST) { setPrompt('broke'); return; }
+            setCoins(c => c - REVEAL_COST);
+            if (ATT) ATT.add('h');
+            setPrompt('suggest');
+        };
+
+        // Pedir el andamio — disponible sin haber intentado. Se paga una sola vez
+        // por frase: una vez comprado se queda en pantalla hasta cambiar de bloque.
+        const buyScaffold = () => {
+            if (scaffolded || locked) return;
+            if (coins < SCAFFOLD_COST) { setPrompt('broke'); return; }
+            setCoins(c => c - SCAFFOLD_COST);
+            setScaffolded(true);
+            setScaffoldsUsed(n => n + 1);
+            if (ATT) ATT.add('h');
+            later(focusInput, 60);
+        };
+
+        // ── Pantallas ────────────────────────────────────────────────────
+        if (loading) return (
+            <div className="min-h-screen-safe w-screen flex items-center justify-center" style={{ background: t.bg }}>
+                <div className="w-12 h-12 rounded-full animate-spin"
+                     style={{ border: `4px solid ${t.line}`, borderTopColor: t.yellow.f }} />
+            </div>
+        );
+
+        if (gameState === 'welcome' && isLeveled(bank)) {
+            // Con punto de guardado: arranca en el nivel donde se quedó.
+            const saved = ckpt > 0 && ckpt < LEVELS.length ? ckpt : 0;
+            const S = LEVELS[saved];
+            const EN = !!(bank?.mod && bank.mod !== 'A1');   // A1 (o sin nivel) en español; A2+ en inglés
+            return (
+                <WelcomeScreen
+                    emoji={saved ? S.emoji : '🏰'} accent="yellow"
+                    title={saved ? `Sigues en el ${S.label.toLowerCase()}` : 'Fortress Builder'}
+                    subtitle={saved ? 'El reto ya lo superaste. Aquí sigues, por el orgullo.' : 'Construye de menos a más'}
+                    rules={EN ? [
+                        { e: '🛠️', t: <><b>Level 1:</b> the sentence is wrong. Write it right.</> },
+                        { e: '📜', t: <><b>Level 2:</b> put the Spanish into English. Then you're done.</> },
+                        { e: '🎧', t: <><b>Level 3</b> (optional): listen and write.</> },
+                        { e: '❤️', t: <>Each mistake = half a heart. 💡 helps for {SCAFFOLD_COST} 🪙.</> },
+                    ] : [
+                        { e: '🛠️', t: <><b>Nivel 1:</b> la frase viene mal. Escríbela bien.</> },
+                        { e: '📜', t: <><b>Nivel 2:</b> pasa el español a inglés. Con eso ya cumpliste.</> },
+                        { e: '🎧', t: <><b>Nivel 3</b> (si quieres): escucha y escribe.</> },
+                        { e: '❤️', t: <>Cada error = medio corazón. 💡 te ayuda por {SCAFFOLD_COST} 🪙.</> },
+                    ]}
+                    heading={EN ? 'How to play' : undefined}
+                    extra={saved ? (
+                        <button onClick={() => startGame(0)}
+                            style={{ width: '100%', border: 'none', background: 'transparent', cursor: 'pointer', padding: 8, fontFamily: NUN, fontWeight: 800, fontSize: 13, color: t.ink2 }}>
+                            {EN ? 'Start from level 1' : 'Empezar desde el nivel 1'}
+                        </button>
+                    ) : null}
+                    cta={saved ? (EN ? `Keep going: level ${saved + 1}` : `Seguir en el ${S.label.toLowerCase()}`) : (EN ? "Let's build!" : '¡A construir!')}
+                    onStart={() => startGame(saved)} />
+            );
+        }
+
+        if (gameState === 'welcome') return (
+            <WelcomeScreen
+                emoji="🏰" title="Fortress Builder" subtitle="Construye traduciendo" accent="yellow"
+                rules={(bank?.mod && bank.mod !== 'A1') ? [   // A1 (o sin nivel) en español; A2+ en inglés
+                    { e: '📜', t: <>Put the Spanish into English.</> },
+                    { e: '🧱', t: <>Each right answer adds a block. Three towers = your fortress.</> },
+                    { e: '❤️', t: <>Each mistake = half a heart. Out of hearts? Buy one for {REVIVE_COST} 🪙.</> },
+                    { e: '💡', t: <>Stuck? 💡 gives you the frame for {SCAFFOLD_COST} 🪙.</> },
+                ] : [
+                    { e: '📜', t: <>Pasa el español a inglés.</> },
+                    { e: '🧱', t: <>Cada acierto pone un bloque. Tres torres = tu fortaleza.</> },
+                    { e: '❤️', t: <>Cada error = medio corazón. Sin corazones, compras otro por {REVIVE_COST} 🪙.</> },
+                    { e: '💡', t: <>¿Atorado? 💡 te da el esqueleto por {SCAFFOLD_COST} 🪙.</> },
+                ]}
+                heading={(bank?.mod && bank.mod !== 'A1') ? 'How to play' : undefined}
+                cta={(bank?.mod && bank.mod !== 'A1') ? "Let's build!" : '¡A construir!'} onStart={() => startGame()} />
+        );
+
+        if (gameState === 'victory' || gameState === 'defeat') {
+            const win = gameState === 'victory';
+            const ac  = win ? t.green : t.flame;
+            return (
+                <div className="w-screen flex flex-col px-safe fade-in overflow-hidden"
+                     style={{ height: viewportH ? `${viewportH}px` : '100dvh', transform: `translateY(${viewportTop}px)`, background: t.bg }}>
+                    <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar flex flex-col items-center justify-center text-center px-6 py-6"
+                         style={{ paddingTop: 'max(24px, calc(env(safe-area-inset-top, 0px) + 20px))' }}>
+                        <div style={{ fontSize: 52, lineHeight: 1, marginBottom: 8 }}>{partial ? '🏆' : win ? '🏰' : '🧱'}</div>
+                        <h2 style={{ fontFamily: FRED, fontWeight: 700, fontSize: 26, color: win ? t.ink : ac.f, marginBottom: 6, lineHeight: 1.1 }}>
+                            {partial ? '¡Reto superado!' : win ? '¡Fortaleza completada!' : 'La torre ha caído'}
+                        </h2>
+                        <p style={{ fontFamily: NUN, fontWeight: 600, fontSize: 13.5, color: t.ink2, maxWidth: 300, marginBottom: 22, lineHeight: 1.5 }}>
+                            {partial
+                                ? `Te queda el ${LEVELS[ckpt]?.label.toLowerCase() || 'último nivel'}: escuchar y escribir. La próxima vez que entres, arrancas ahí.`
+                                : win
+                                ? 'Cada bloque se sostiene sobre una frase correcta. Buen trabajo, constructor.'
+                                : 'Te quedaste sin corazones. Los cimientos aguantan otro intento.'}
+                        </p>
+                        {/* Estrellas del intento y por qué (te falta el nivel 3 / tuviste N errores). */}
+                        {win && result && (
+                            <div style={{ marginTop: -8, marginBottom: 20, maxWidth: 300 }}>
+                                <p aria-label={`${result.n} de 3 estrellas`} style={{ fontSize: 34, lineHeight: 1, letterSpacing: 4 }}>
+                                    {[0, 1, 2].map(i => <span key={i} style={{ opacity: i < result.n ? 1 : .2, filter: i < result.n ? 'none' : 'grayscale(1)' }}>⭐</span>)}
+                                </p>
+                                <p style={{ fontFamily: NUN, fontWeight: 700, fontSize: 12.5, color: t.ink2, marginTop: 8, lineHeight: 1.45 }}>{result.why}</p>
+                            </div>
+                        )}
+                        {/* 2×2 en vez de una fila: con 4 stats, 4 columnas se rompen a 320px */}
+                        <div className="grid grid-cols-2 gap-2 w-full max-w-[280px]">
+                            {[
+                                { label: 'Bloques',   value: <>{built.length}<span style={{ color: t.faint, fontSize: 14 }}>/{deck.length}</span></>, color: t.ink },
+                                { label: 'A la 1ª',   value: firstTry,      color: t.green.f },
+                                { label: 'Andamios',  value: scaffoldsUsed, color: t.blue.f },
+                                { label: 'Monedas',   value: coins,         color: t.yellow.f },
+                            ].map(s => (
+                                <div key={s.label} style={{ background: t.card, borderRadius: 18, padding: '12px 8px', boxShadow: `0 3px 0 ${t.cardEdge}`, minWidth: 0 }}>
+                                    <p style={{ ...GLBL, fontSize: 9, color: t.faint, marginBottom: 3 }}>{s.label}</p>
+                                    <p style={{ fontFamily: FRED, fontWeight: 700, fontSize: 20, color: s.color }}>{s.value}</p>
+                                </div>
+                            ))}
+                        </div>
+
+                        {/* Los rescates no van en el grid: se cuentan aparte para que se
+                            vea POR QUÉ el marcador quedó más bajo de lo que se esperaba. */}
+                        {revives > 0 && (
+                            <p style={{ fontFamily: NUN, fontWeight: 700, fontSize: 12, color: t.ink2, marginTop: 12, lineHeight: 1.45 }}>
+                                🛟 {revives} {revives === 1 ? 'rescate' : 'rescates'} · <span style={{ color: t.flame.f }}>−{revives * REVIVE_COST} 🪙</span>
+                            </p>
+                        )}
+                    </div>
+
+                    <div className="shrink-0 w-full max-w-xs mx-auto px-4 pt-3 flex flex-col gap-2.5"
+                         style={{ paddingBottom: 'max(16px, env(safe-area-inset-bottom))' }}>
+                        {partial ? (
+                            <Btn3D t={t} tone="yellow" big onClick={() => startGame(ckpt)} style={{ width: '100%' }}>
+                                {LEVELS[ckpt]?.emoji} Jugar el {LEVELS[ckpt]?.label.toLowerCase()} ahora
+                            </Btn3D>
+                        ) : (
+                            <Btn3D t={t} tone="yellow" big onClick={() => startGame(win ? 0 : ckpt)} style={{ width: '100%' }}>
+                                {win ? 'Construir de nuevo' : 'Reconstruir la torre'}
+                            </Btn3D>
+                        )}
+                        {/* Solo se reclama recompensa si la fortaleza quedó en pie. */}
+                        {win && STUDENT && window.PeriploSolo && (
+                            <Btn3D t={t} tone="green" big onClick={() => window.PeriploSolo.complete()} style={window.PeriploSolo.isActive() ? { width: '100%' } : portalBtn(t)}>
+                                {window.PeriploSolo.isActive() ? '🎉 Reclamar recompensa' : '🏠 Volver al portal'}
+                            </Btn3D>
+                        )}
+                        {/* Desde el libro: regresar al libro (ahí se ve la casilla hecha). */}
+                        {FROM_BOOK && window.PERIPLO_HOME_URL && (
+                            <Btn3D t={t} big onClick={() => { window.location.href = window.PERIPLO_HOME_URL; }} style={portalBtn(t)}>
+                                🏠 Volver al portal
+                            </Btn3D>
+                        )}
+                        {FROM_BOOK && window.PERIPLO_HOME_URL ? null : !STUDENT ? (
+                            <button onClick={goBack} style={{ width: '100%', border: 'none', background: 'transparent', cursor: 'pointer', padding: 10, fontFamily: NUN, fontWeight: 800, fontSize: 13, color: t.ink2 }}>
+                                Salir al hub
+                            </button>
+                        ) : !win && window.PeriploSolo ? (
+                            <button onClick={() => window.PeriploSolo.exit()} style={{ width: '100%', border: 'none', background: 'transparent', cursor: 'pointer', padding: 10, fontFamily: NUN, fontWeight: 800, fontSize: 13, color: t.ink2 }}>
+                                Volver al portal
+                            </button>
+                        ) : (
+                            <p style={{ textAlign: 'center', fontFamily: NUN, fontWeight: 700, fontSize: 11.5, color: t.ink2, paddingBottom: 4, lineHeight: 1.45 }}>
+                                Para salir, solo cierra esta pestaña de tu navegador.
+                            </p>
+                        )}
+                    </div>
+                </div>
+            );
+        }
+
+        // ─────────────────────────── PARTIDA ─────────────────────────────
+        // UNA SOLA PANTALLA, sin scroll (19-nov-2026), del alto visible real:
+        //   encabezado · HUD en una fila · LA OBRA (se encoge con el teclado,
+        //   con el pergamino en la tierra al pie de las torres) · barra de
+        //   respuesta (💡 · input · ➤).
+        // Al acertar baja el teclado y sube una HOJA desde abajo con la frase,
+        // la nota, 🔊 y Siguiente, mientras el bloque cae en la torre. La misma
+        // hoja sirve para "ver la respuesta", el rescate y "sin monedas".
+        // En pantalla ancha: obra a la izquierda, pergamino y respuesta a la derecha.
+        const item = deck[idx];
+        if (!item) return null;
+        const progress = (built.length / deck.length) * 100;
+        const bannerTone = banner?.includes('derrumba') ? 'bad' : banner?.startsWith('¡Correcto!') ? 'good' : banner?.startsWith('¡Bloque inestable') ? 'bad' : 'info';
+        // La respuesta en rojo bloquea el tallado: hasta que el alumno la toque, el
+        // boton se apaga. Sin esto, re-tallar lo mismo quedaba a un toque.
+        const needsFix = missedText !== null;
+        const kind = item.kind || 'translate';
+        const L = LEVELS.find(x => x.kind === kind);
+        const subtitle = deckLevels.length ? `${L.label} · ${L.verb}` : 'Traduce y construye';
+        const cue = kind === 'fix' ? 'Corrige esta frase' : kind === 'dictation' ? 'Escucha y escríbela' : 'Traduce este pergamino';
+        const placeholder = kind === 'fix' ? 'Escribe la frase bien…' : kind === 'dictation' ? 'Escribe lo que oyes…' : 'Escríbela en inglés…';
+        const sheetOpen = !!awaiting || !!prompt;
+        // La pista (nota del teacher o aviso de typo) sigue a la vista mientras
+        // corrige: se va al cambiar de bloque, no al teclear la primera letra.
+        const showHint = needsFix || (!!noteText && !awaiting);
+        const sc = SCENE(t);
+        // No soltar el foco del input al tocar ➤ o 💡: en el cel cerraría el
+        // teclado a media frase. mousedown es donde el navegador mueve el foco.
+        const keepFocus = (e) => e.preventDefault();
+
+        // El pergamino es la pieza de arte del juego y se queda igual en los dos
+        // temas, a propósito. Se usa dos veces: dentro de la escena (cel) y en la
+        // columna de respuesta (pantalla ancha).
+        const scroll = (
+            <div className="relative flex items-stretch rounded-lg overflow-visible shadow-[0_6px_18px_-6px_rgba(0,0,0,.5)]">
+                <div className="w-2.5 shrink-0 rounded-l-lg"
+                     style={{ background: 'linear-gradient(90deg,#78350f,#b45309 45%,#5c2c06)' }} />
+                <div className="flex-1 min-w-0 px-3.5 py-2.5 text-center"
+                     style={{
+                         background: 'linear-gradient(180deg,#f7ead0 0%,#f1dfba 55%,#e6d0a4 100%)',
+                         boxShadow: 'inset 0 0 26px rgba(120,53,15,.22)'
+                     }}>
+                    {kind === 'dictation' ? (
+                        // Dictado: el pergamino es el botón para volver a oír.
+                        <button onMouseDown={keepFocus} onClick={() => { sayDictation(); focusInput(); }} aria-label="Escuchar otra vez"
+                            className="inline-flex items-center justify-center gap-2 display-serif text-stone-900"
+                            style={{ border: 'none', background: 'transparent', cursor: 'pointer', fontSize: 'clamp(18px, 4.8vw, 26px)', minHeight: 44 }}>
+                            <Volume2 size={24}/> Toca para oír otra vez
+                        </button>
+                    ) : kind === 'fix' ? (
+                        // Corrige: la frase mal escrita, con subrayado ondulado de "algo está mal".
+                        <p className="display-serif text-stone-900 leading-tight break-words"
+                           style={{ fontSize: 'clamp(18px, 4.8vw, 28px)', textDecoration: 'underline wavy #b91c1c', textDecorationThickness: 1.5, textUnderlineOffset: 6 }}>
+                            {item.wrong}
+                        </p>
+                    ) : (
+                        <p className="display-serif text-stone-900 leading-tight break-words"
+                           style={{ fontSize: 'clamp(18px, 4.8vw, 28px)' }}>
+                            {item.es}
+                        </p>
+                    )}
+                </div>
+                <div className="w-2.5 shrink-0 rounded-r-lg"
+                     style={{ background: 'linear-gradient(90deg,#5c2c06,#b45309 55%,#78350f)' }} />
+                <div className="absolute -right-1.5 -bottom-1.5 w-5 h-5 rounded-full"
+                     style={{ background: 'radial-gradient(circle at 35% 30%, #ef4444, #991b1b 60%, #611010)',
+                              boxShadow: '0 2px 6px rgba(0,0,0,.6), inset 0 -2px 3px rgba(0,0,0,.45)' }} />
+            </div>
+        );
+
+        const sheetCard = { background: t.cardSub, borderRadius: 16, padding: '11px 14px' };
+        const speakBtn = (it, color) => (
+            <RoundBtn t={t} label="Escuchar"
+                      onClick={() => window.PERIPLO_AUDIO?.speak((it?.en || [])[0] || '', 'en-US', it?.audioUrl)}
+                      style={{ background: t.card, color }}>
+                <Volume2 size={18}/>
+            </RoundBtn>
+        );
+
+        return (
+            <div className="w-screen flex flex-col overflow-hidden px-safe"
+                 style={{ height: viewportH ? `${viewportH}px` : '100dvh', transform: `translateY(${viewportTop}px)`, background: t.bg }}>
+
+                {/* ── ENCABEZADO — único elemento con el inset de la isla ── */}
+                <header style={{
+                    flexShrink: 0, display: 'flex', alignItems: 'center', gap: 8,
+                    paddingTop: 'max(12px, calc(env(safe-area-inset-top, 0px) + 20px))', paddingRight: 12, paddingBottom: 10, paddingLeft: 12,
+                    background: t.navBg, borderBottom: `1px solid ${t.navEdge}`, backdropFilter: 'blur(8px)'
+                }}>
+                    <PBadge t={t} onClick={goBack}/>
+
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                        <p style={{ fontFamily: FRED, fontWeight: 700, fontSize: 17, color: t.ink, lineHeight: 1.1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            Fortress Builder
+                        </p>
+                        <p style={{ fontFamily: NUN, fontWeight: 700, fontSize: 12, color: t.ink2, marginTop: 2 }}>
+                            {subtitle}
+                        </p>
+                    </div>
+
+                    <div style={{
+                        flexShrink: 0, height: 44, display: 'flex', alignItems: 'center', gap: 5, padding: '0 12px',
+                        borderRadius: 14, background: t.card, boxShadow: `0 3px 0 ${t.cardEdge}`,
+                        fontFamily: FRED, fontWeight: 700, fontSize: 16, color: t.ink
+                    }}>🪙 {coins}</div>
+
+                    <RoundBtn t={t} onClick={() => window.PeriploGamebar && window.PeriploGamebar.open()} label="Pausa">
+                        <Ico d={P_PAUSE} size={20} sw={3} color={t.ink2}/>
+                    </RoundBtn>
+                </header>
+
+                {/* ── HUD en UNA fila: corazones · torre y bloque · avance ── */}
+                <div style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 10, padding: '7px 14px', background: t.navBg }}>
+                    <div className="flex gap-0.5 shrink-0">
+                        {[0, 1, 2].map(i => {
+                            const w = lives >= i + 1 ? '100%' : lives === i + 0.5 ? '50%' : '0%';
+                            return (
+                                <div key={i} className="relative w-[17px] h-[17px]">
+                                    <Heart size={17} className="absolute inset-0" style={{ color: t.cardEdge, fill: t.cardSub }}/>
+                                    <div className="absolute inset-0 overflow-hidden transition-all duration-300" style={{ width: w }}>
+                                        <Heart size={17} style={{ color: t.flame.f, fill: t.flame.f }}/>
+                                    </div>
+                                </div>
+                            );
+                        })}
+                    </div>
+                    <span style={{ ...GLBL, fontSize: 10, color: t.faint, flexShrink: 0, whiteSpace: 'nowrap' }}>
+                        {towers[curTower]?.name} · <span style={{ color: t.ink2 }}>{idx + 1}/{deck.length}</span>
+                    </span>
+                    <div style={{ flex: 1, minWidth: 30, height: 8, borderRadius: 999, background: t.cardSub, overflow: 'hidden' }}>
+                        <div style={{ height: '100%', width: `${progress}%`, borderRadius: 999, background: `linear-gradient(90deg, ${t.yellow.f}, ${t.yellow.e})`, transition: 'width .5s' }}/>
+                    </div>
+                </div>
+
+                {/* ── CUERPO ── */}
+                <div className="flex-1 min-h-0 flex flex-col lg:flex-row">
+
+                    {/* ═══ LA OBRA — se lleva todo el alto que sobre ═══ */}
+                    <div className="tower-lane flex flex-col border-b lg:border-b-0 lg:border-r" style={{ borderColor: t.line }}>
+                        {/* El temblor va AQUÍ, no en la fila de torres: una animación de
+                            transform pisaría el transform de cámara. */}
+                        <div ref={sceneRef} className={`relative flex-1 min-h-0 overflow-hidden flex flex-col justify-end ${shaking ? 'rumble' : ''}`}
+                             style={{ '--ground': '28px', background: sc.sky }}>
+                            <Backdrop t={t} />
+
+                            {/* Cartel de transición / derrumbe. Centrado con flex, no con
+                                -translate-x-1/2: drop-in escribe transform y lo pisaría. */}
+                            {banner && (
+                                <div key={banner} className="absolute top-2.5 inset-x-0 z-30 px-4 flex justify-center pointer-events-none drop-in">
+                                    <div className="max-w-[92%] px-4 py-2 rounded-2xl text-center"
+                                         style={{
+                                             background: t.card,
+                                             boxShadow: `0 3px 0 ${t.cardEdge}, ${t.softShadow}`,
+                                             borderLeft: `4px solid ${bannerTone === 'bad' ? t.flame.f : bannerTone === 'good' ? t.green.f : t.yellow.f}`
+                                         }}>
+                                        <p style={{ fontFamily: FRED, fontWeight: 600, fontSize: 13.5, lineHeight: 1.35,
+                                                    color: bannerTone === 'bad' ? t.flame.f : bannerTone === 'good' ? t.green.f : t.ink }}>
+                                            {banner}
+                                        </p>
+                                    </div>
+                                </div>
+                            )}
+
+                            {/* Fila de torres. `relative` para que offsetLeft de cada columna
+                                se mida contra ESTA fila (es su offsetParent) y la cámara
+                                calcule bien el centro. */}
+                            <div ref={rowRef}
+                                 className="relative z-10 w-full shrink-0 flex items-end justify-center px-3"
+                                 style={{
+                                     height: cam.rowH ? cam.rowH : '100%',
+                                     gap: 'min(5vw, 36px)',   // en línea: ver el ancho de Tower
+                                     paddingBottom: 'var(--ground)',
+                                     transformOrigin: 'bottom center',
+                                     transform: `translateY(${cam.ty}px) scale(${cam.scale}) translateX(${cam.tx}px)`,
+                                     transition: cam.animate ? 'transform 1.5s cubic-bezier(.4,0,.2,1)' : 'transform .3s ease-out'
+                                 }}>
+                                {towers.map((tower, i) => (
+                                    <Tower key={tower.id} t={t} tone={TOWER_TONES[i % TOWER_TONES.length]}
+                                        roof={TOWER_ROOFS[i % TOWER_ROOFS.length]}
+                                        ref={el => { towerRefs.current[i] = el; }}
+                                        tower={tower} built={built} nextIdx={idx} lastBuilt={lastBuilt}
+                                        maxSize={maxTower} active={i === curTower && !locked}
+                                        done={built.includes(tower.end)} />
+                                ))}
+                            </div>
+                        </div>
+
+                        {/* El pergamino, en la tierra al pie del castillo (solo cel): lo
+                            que dice la frase y la torre se ven juntos. */}
+                        <div className={`${sheetOpen ? 'hidden' : 'lg:hidden'} shrink-0 px-3 pt-1 pb-2.5`} style={{ background: sc.dirt, boxShadow: `inset 0 3px 0 ${sc.dirtTop}` }}>
+                            <p style={{ ...GLBL, fontSize: 9, color: 'rgba(255,255,255,.85)', margin: '2px 0 5px', textAlign: 'center' }}>{cue}</p>
+                            {scroll}
+                        </div>
+                    </div>
+
+                    {/* ═══ RESPUESTA ═══ */}
+                                        <div className="relative shrink-0 lg:flex-1 lg:min-h-0 flex flex-col lg:justify-center lg:max-w-lg lg:mx-auto lg:w-full"
+                         style={{ background: t.cardSub }}>
+
+                        <div className="hidden lg:block px-4 pt-4">
+                            <p style={{ ...GLBL, fontSize: 9, color: t.faint, marginBottom: 6 }}>{cue}</p>
+                            {scroll}
+                        </div>
+
+                        {/* Con la hoja abierta, la barra se esconde (no se desmonta: el
+                            input nunca se remonta) y la hoja ocupa su lugar EN EL FLUJO.
+                            Así la obra se encoge encima de la hoja y el bloque que cae
+                            queda a la vista; flotando encima, la hoja tapaba la base. */}
+                        <div style={{ display: sheetOpen ? 'none' : 'contents' }}>
+                        {/* Franja de ayuda: el andamio comprado, o la pista tras fallar.
+                            Compacta y sin scroll propio (zona del pulgar). */}
+                        {(scaffolded || showHint) && (
+                            <div className="px-3 pt-2.5 flex flex-col gap-2">
+                                {scaffolded && (
+                                    <div className="fade-in" style={{ background: t.card, borderRadius: 14, padding: '7px 12px', boxShadow: `0 2px 0 ${t.cardEdge}` }}>
+                                        <div className="flex items-center justify-between gap-2">
+                                            <p style={{ ...GLBL, fontSize: 9, color: t.blue.f }}>Andamio</p>
+                                            <p style={{ fontFamily: NUN, fontWeight: 700, fontSize: 9.5, color: t.faint }}>
+                                                {(item.en?.[0] || '').trim().split(/\s+/).filter(Boolean).length} palabras
+                                            </p>
+                                        </div>
+                                        {/* Monoespaciado: los puntos tienen que alinearse como casillas */}
+                                        <p className="break-words"
+                                           style={{ fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fontWeight: 700,
+                                                    color: t.blue.f, lineHeight: 1.5,
+                                                    fontSize: 'clamp(14px, 4vw, 19px)', letterSpacing: '.06em' }}>
+                                            {scaffold(item.en?.[0] || '')}
+                                        </p>
+                                    </div>
+                                )}
+                                {showHint && (
+                                    <div className="fade-in" style={{ background: t.card, borderRadius: 14, padding: '8px 12px', boxShadow: `0 2px 0 ${t.cardEdge}`, borderLeft: `4px solid ${needsFix ? t.flame.f : t.yellow.f}` }}>
+                                        {needsFix && (
+                                            <p style={{ fontFamily: FRED, fontWeight: 600, fontSize: 13, color: t.flame.f, marginBottom: noteText ? 3 : 0 }}>
+                                                Corrige lo que escribiste y vuelve a tallar
+                                            </p>
+                                        )}
+                                        {noteText && (
+                                            <p style={{ fontFamily: NUN, fontWeight: 700, fontSize: 12.5, color: t.ink, lineHeight: 1.4, wordBreak: 'break-word' }}>
+                                                {missedHere && <span style={{ color: t.yellow.e }}>Pista: </span>}{noteText}
+                                            </p>
+                                        )}
+                                        {needsFix && <button onMouseDown={keepFocus} onClick={buyReveal} disabled={locked}
+                                            className={misses >= 2 ? 'pulse-reveal' : ''}
+                                            style={misses >= 2 ? {
+                                                     marginTop: 6, minHeight: 40, border: 'none', borderRadius: 999, padding: '0 14px', cursor: 'pointer',
+                                                     background: t.yellow.f, color: '#3a2b00', fontFamily: FRED, fontWeight: 700, fontSize: 13.5,
+                                                     display: 'inline-flex', alignItems: 'center', gap: 6, '--glow': t.yellow.f + '66'
+                                                 } : {
+                                                     marginTop: 4, minHeight: 32, border: 'none', background: 'transparent', padding: 0, cursor: 'pointer',
+                                                     color: t.blue.f, fontFamily: FRED, fontWeight: 600, fontSize: 12.5,
+                                                     display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                                            <Lightbulb size={13}/> No la encuentro — ver la respuesta ({REVEAL_COST} 🪙)
+                                        </button>}
+                                    </div>
+                                )}
+                            </div>
+                        )}
+
+                        {/* Fila de respuesta: 💡 · input · ➤ */}
+                        <div className="flex items-center gap-2 px-3 pt-2.5"
+                             style={{ paddingBottom: 'max(10px, env(safe-area-inset-bottom))' }}>
+
+                            {/* Andamio: pedir ayuda SIN intentar. Se esconde tras comprarlo
+                                o mientras hay un error que corregir. */}
+                            {!scaffolded && !needsFix && (
+                                <button onMouseDown={keepFocus} onClick={buyScaffold} disabled={locked} className="g-tile"
+                                    aria-label={`Andamio, ${SCAFFOLD_COST} monedas`}
+                                    style={{
+                                        '--c2': t.cardEdge, width: 46, height: 50, flexShrink: 0, borderRadius: 14,
+                                        background: t.card, border: 'none', cursor: 'pointer',
+                                        color: coins < SCAFFOLD_COST ? t.faint : t.blue.f,
+                                        display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 1
+                                    }}>
+                                    <Lightbulb size={17}/>
+                                    <span style={{ fontFamily: FRED, fontWeight: 700, fontSize: 10 }}>{SCAFFOLD_COST}🪙</span>
+                                </button>
+                            )}
+
+                            {/* Input: teclado real, no captura letra a letra. autoCapitalize y
+                                autoCorrect apagados para que el móvil no "corrija" la gramática
+                                que se está evaluando. 16px evita el zoom de iOS.
+                                {...G.NO_AUTOFILL} y el name aleatorio matan el autofill de tarjetas.
+                                Nunca se desmonta: la hoja se pone ENCIMA, no en su lugar. */}
+                            <input
+                                ref={inputRef}
+                                type="text"
+                                value={input}
+                                // Basta con que el texto cambie para volver a habilitar el tallado:
+                                // borrar una letra lo cumple, y agregar la palabra que faltaba
+                                // también — exigir SOLO borrar dejaría atorado a quien falló por
+                                // omisión.
+                                onChange={(e) => { const v = e.target.value; setInput(v); if (missedText !== null && v !== missedText) setMissedText(null); }}
+                                onKeyDown={(e) => { if (e.key === 'Enter') check(); }}
+                                placeholder={placeholder}
+                                disabled={locked || !!prompt}
+                                name={fieldName.current} id={fieldName.current}
+                                autoCapitalize="off" autoCorrect="off" spellCheck={false}
+                                enterKeyHint="send"
+                                {...G.NO_AUTOFILL}
+                                className="flex-1 min-w-0 focus:outline-none transition-colors"
+                                style={{
+                                    background: t.card, color: t.ink, fontFamily: NUN, fontWeight: 700, fontSize: 16,
+                                    height: 50, padding: '0 14px', borderRadius: 16,
+                                    // Rojo mientras la respuesta fallida siga intacta: es lo que
+                                    // le deja ver que escribió "behidn" y no "behind".
+                                    border: `2px solid ${needsFix ? t.flame.f : t.cardEdge}`,
+                                    boxShadow: `0 3px 0 ${needsFix ? t.flame.e : t.cardEdge}`,
+                                    opacity: (locked || !!prompt) ? .45 : 1
+                                }}
+                            />
+
+                            <button onMouseDown={keepFocus} onClick={check} aria-label="Tallar bloque"
+                                disabled={needsFix || !input.trim() || locked || !!prompt || judging} className="g-btn"
+                                style={{
+                                    '--c2': t.yellow.e, width: 52, height: 50, flexShrink: 0, borderRadius: 16, border: 'none', cursor: 'pointer',
+                                    background: `linear-gradient(150deg, ${t.yellow.f}, ${t.yellow.e})`, color: '#fff',
+                                    display: 'flex', alignItems: 'center', justifyContent: 'center'
+                                }}>
+                                <Send size={20}/>
+                            </button>
+                        </div>
+                        </div>
+
+                        {/* ═══ LA HOJA ═══ sube desde abajo en lugar de la barra de respuesta.
+                            El teclado ya bajó (locked/prompt deshabilitan el input). */}
+                        {sheetOpen && (
+                            <div key={awaiting ? `ok-${idx}` : prompt} className="sheet-up relative z-40 flex flex-col gap-2.5 rounded-t-[22px] lg:rounded-[22px] lg:m-4"
+                                 style={{
+                                     background: t.card,
+                                     boxShadow: '0 -10px 30px rgba(0,0,0,.22)',
+                                     padding: '8px 14px max(14px, env(safe-area-inset-bottom))'
+                                 }}>
+                                <div style={{ width: 40, height: 4, borderRadius: 99, background: t.cardEdge, margin: '0 auto 2px' }}/>
+
+                                {/* Acierto: la frase se queda a la vista con su 🔊 hasta que el
+                                    alumno decide seguir. */}
+                                {awaiting && (
+                                    <>
+                                        <div style={sheetCard}>
+                                            <p style={{ ...GLBL, fontSize: 9, color: t.green.f, marginBottom: 5 }}>
+                                                {awaiting.tower ? '🏰 Torre completada' : '✅ Bloque colocado'}
+                                            </p>
+                                            <div className="flex items-center justify-between gap-3">
+                                                <p className="min-w-0 break-words"
+                                                   style={{ fontFamily: FRED, fontWeight: 700, fontSize: 18, color: t.ink, lineHeight: 1.3 }}>
+                                                    {(awaiting.item?.en || [])[0]}
+                                                </p>
+                                                {speakBtn(awaiting.item, t.green.f)}
+                                            </div>
+                                            {/* El árbitro aceptó una forma que no estaba en la lista: se le
+                                                confirma la suya y arriba queda la de referencia (la que suena). */}
+                                            {awaiting.also && !awaiting.near && (
+                                                <p className="break-words"
+                                                   style={{ fontFamily: NUN, fontWeight: 700, fontSize: 12.5, color: t.green.f, marginTop: 6 }}>
+                                                    Tu forma también está bien: “{awaiting.also}”
+                                                </p>
+                                            )}
+                                            {/* "near": bien dicho, pero con otra palabra que la que enseñamos.
+                                                Texto de Israel (21-nov-2026): felicitar primero, sin "pero". */}
+                                            {awaiting.near && (
+                                                <p className="break-words"
+                                                   style={{ fontFamily: NUN, fontWeight: 700, fontSize: 13, color: t.ink, lineHeight: 1.45, marginTop: 6 }}>
+                                                    <span style={{ color: t.green.f }}>“{awaiting.also}”</span><br/>
+                                                    ¡Se entiende y está bien dicho! :D{' '}
+                                                    {awaiting.near.es && awaiting.near.en
+                                                        ? <>Recuerda que “{awaiting.near.es}” es <b>{awaiting.near.en}</b> ;) </>
+                                                        : <>Recuerda la palabra de arriba ;) </>}
+                                                    Keep going 💪
+                                                </p>
+                                            )}
+                                            {/* LA NOTA DEL TEACHER: el dato que se lleva de la frase. */}
+                                            {noteText && (
+                                                <p style={{ fontFamily: NUN, fontWeight: 700, fontSize: 13, color: t.ink2, lineHeight: 1.45, marginTop: 8, paddingTop: 8, borderTop: `1px solid ${t.line}`, wordBreak: 'break-word' }}>
+                                                    {noteText}
+                                                </p>
+                                            )}
+                                        </div>
+                                        {/* Reto superado: el siguiente nivel es opcional y necesita
+                                            audio. Se le dice claro que puede irse y volver después. */}
+                                        {awaiting.gate && (
+                                            <div style={{ ...sheetCard, borderLeft: `4px solid ${t.yellow.f}` }}>
+                                                <p style={{ ...GLBL, fontSize: 9, color: t.yellow.e, marginBottom: 4 }}>🏆 Reto superado</p>
+                                                <p style={{ fontFamily: NUN, fontWeight: 700, fontSize: 13, color: t.ink, lineHeight: 1.45 }}>
+                                                    Sigue el {LEVELS[towers[awaiting.tower.id + 1]?.lv]?.label.toLowerCase()}: <b>escuchar y escribir</b>.
+                                                    Si ahorita no tienes tiempo o no puedes oír, vete tranquilo: la próxima vez arrancas ahí.
+                                                </p>
+                                            </div>
+                                        )}
+                                        <Btn3D t={t} tone="green" onClick={goNext} style={{ width: '100%', padding: '14px 16px', fontSize: 16 }}>
+                                            {awaiting.gate ? `Seguir al ${LEVELS[towers[awaiting.tower.id + 1]?.lv]?.label.toLowerCase()}` : 'Siguiente'} →
+                                        </Btn3D>
+                                        {awaiting.gate && (
+                                            <button onClick={leaveAfterReto}
+                                                style={{ width: '100%', minHeight: 40, border: 'none', background: 'transparent', cursor: 'pointer',
+                                                         fontFamily: NUN, fontWeight: 800, fontSize: 13, color: t.ink2 }}>
+                                                Lo hago después
+                                            </button>
+                                        )}
+                                    </>
+                                )}
+
+                                {prompt === 'suggest' && (
+                                    <>
+                                        <div style={sheetCard}>
+                                            <p style={{ ...GLBL, fontSize: 9, color: t.blue.f, marginBottom: 5 }}>Una respuesta válida</p>
+                                            <div className="flex items-center justify-between gap-3">
+                                                <p className="min-w-0 break-words"
+                                                   style={{ fontFamily: FRED, fontWeight: 700, fontSize: 18, color: t.ink, lineHeight: 1.3 }}>{(item.en || [])[0]}</p>
+                                                {speakBtn(item, t.blue.f)}
+                                            </div>
+                                            {/* En "corrige" las otras aceptadas son arreglos que cambian el
+                                                sentido (can't, sin can): se aceptan, pero no se enseñan. */}
+                                            {(item.en || []).length > 1 && item.kind !== 'fix' && (
+                                                <p className="break-words"
+                                                   style={{ fontFamily: NUN, fontWeight: 600, fontSize: 11.5, color: t.ink2, marginTop: 8, paddingTop: 8, borderTop: `1px solid ${t.line}` }}>
+                                                    También se acepta: {(item.en || []).slice(1, 4).join(' · ')}
+                                                </p>
+                                            )}
+                                        </div>
+                                        <Btn3D t={t} tone="green" onClick={retry} style={{ width: '100%', padding: '14px 16px', fontSize: 15 }}>
+                                            <CheckCircle2 size={16}/> Entendido, escribirlo
+                                        </Btn3D>
+                                    </>
+                                )}
+
+                                {/* RESCATE — se ofrece en vez del game over automático. Perder
+                                    24 bloques en el último no enseña nada; el castigo es el
+                                    precio, que sale directo del marcador final. */}
+                                {prompt === 'revive' && (
+                                    <>
+                                        <div style={{ ...sheetCard, borderLeft: `4px solid ${t.flame.f}`, textAlign: 'center' }}>
+                                            <p style={{ ...GLBL, fontSize: 9, color: t.flame.f, marginBottom: 4 }}>Se quedó sin corazones</p>
+                                            <p style={{ fontFamily: NUN, fontWeight: 700, fontSize: 13.5, color: t.ink2, lineHeight: 1.45 }}>
+                                                Puedes mandar refuerzos y seguir justo donde ibas. Lo que llevas construido no se cae.
+                                            </p>
+                                        </div>
+                                        <Btn3D t={t} tone="green" onClick={buyHeart}
+                                               style={{ width: '100%', padding: '14px 16px', fontSize: 15 }}>
+                                            <Heart size={16}/> Seguir por {REVIVE_COST} 🪙
+                                        </Btn3D>
+                                        <button onClick={() => setGameState('defeat')}
+                                            style={{ width: '100%', minHeight: 40, border: 'none', background: 'transparent', cursor: 'pointer',
+                                                     fontFamily: NUN, fontWeight: 800, fontSize: 12.5, color: t.ink2 }}>
+                                            Dejarla caer
+                                        </button>
+                                    </>
+                                )}
+
+                                {prompt === 'broke' && (
+                                    <>
+                                        <p style={{ textAlign: 'center', fontFamily: NUN, fontWeight: 700, fontSize: 13.5, color: t.ink2, lineHeight: 1.45, padding: '4px 0' }}>
+                                            No te alcanzan las monedas para una pista.
+                                        </p>
+                                        <Btn3D t={t} tone="green" onClick={retry} style={{ width: '100%', padding: '14px 16px', fontSize: 15 }}>
+                                            Volver a intentar
+                                        </Btn3D>
+                                    </>
+                                )}
+                            </div>
+                        )}
+                    </div>
+                </div>
+            </div>
+        );
+    }
+
+    createRoot(document.getElementById('root')).render(<FortressApp />);
+</script>
+<script src="periplo-gamebar.js"></script>
+</body>
+</html>

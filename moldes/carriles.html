@@ -1,0 +1,1243 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Carriles</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@700;800&display=swap" rel="stylesheet">
+<style>
+  /* Tokens del encabezado: los mismos de fortress / spell-the-phrase / memoria (tema del portal) */
+  :root { --ink: #2b2d42;
+          --nav-bg: rgba(255,255,255,0.92); --nav-edge: rgba(50,40,30,0.07); --h-ink: #33303B; --h-ink2: #8A8295;
+          --h-card: #FFFFFF; --h-card-edge: #EAD9BE; --p-f: #8B6CF0; --p-e: #6747D2; }
+  :root[data-theme="dark"] { --nav-bg: rgba(36,30,68,0.94); --nav-edge: rgba(255,255,255,0.08); --h-ink: #FBF7FF; --h-ink2: #A79FC9;
+          --h-card: #2A2350; --h-card-edge: #15102E; --p-f: #A98BFF; --p-e: #7553E0; }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #8fd8ff; touch-action: none;
+               font-family: 'Fredoka', system-ui, sans-serif; color: var(--ink); user-select: none; -webkit-user-select: none; }
+  body { display: flex; flex-direction: column; }
+  canvas { display: block; touch-action: none; }
+
+  /* ── Encabezado estándar de renderer: [P] Nombre / subtítulo · marcador · ⏸ ── */
+  header { flex-shrink: 0; display: flex; align-items: center; gap: 8px; z-index: 5;
+           padding: max(12px, calc(env(safe-area-inset-top, 0px) + 20px)) 12px 10px 12px;
+           background: var(--nav-bg); border-bottom: 1px solid var(--nav-edge); backdrop-filter: blur(8px); }
+  .g-tile { transition: transform .08s ease, box-shadow .08s ease; box-shadow: 0 3px 0 var(--c2); }
+  .g-tile:active { transform: translateY(3px); box-shadow: 0 0 0 var(--c2); }
+  .pbadge { --c2: var(--p-e); width: 44px; height: 44px; flex-shrink: 0; border-radius: 14px; border: none;
+            background: linear-gradient(150deg, var(--p-f), var(--p-e)); cursor: pointer; display: flex; align-items: center;
+            justify-content: center; color: #fff; font-family: Fredoka, sans-serif; font-weight: 700; font-size: 19px; }
+  div.pbadge { cursor: default; }
+  .h-title { flex: 1; min-width: 0; }
+  .h-title p:first-child { font-family: Fredoka, sans-serif; font-weight: 700; font-size: 17px; color: var(--h-ink); line-height: 1.1; }
+  .h-title p:last-child { font-family: Nunito, sans-serif; font-weight: 700; font-size: 12px; color: var(--h-ink2); margin-top: 2px;
+                          white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .h-score { flex-shrink: 0; height: 44px; display: flex; align-items: center; gap: 4px; padding: 0 12px; border-radius: 14px;
+             background: var(--h-card); box-shadow: 0 3px 0 var(--h-card-edge); font-family: Fredoka, sans-serif; font-weight: 700; font-size: 18px; color: var(--h-ink); }
+  .h-score small { font-size: 13px; color: var(--h-ink2); font-weight: 600; }
+  .h-score.bump { animation: bump .45s ease-out; }
+  @keyframes bump { 0% { transform: scale(1.35); } 100% { transform: scale(1); } }
+  .roundbtn { --c2: var(--h-card-edge); width: 44px; height: 44px; border-radius: 14px; flex-shrink: 0; background: var(--h-card);
+              border: none; color: var(--h-ink2); cursor: pointer; display: flex; align-items: center; justify-content: center; }
+
+  #stage { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+  #hud { position: absolute; inset: 0; pointer-events: none; display: flex; flex-direction: column; align-items: center; padding: 12px 16px 0; }
+  /* La tarjeta va arriba (solo deja sitio al aviso de 1 renglón): los letreros salen a ~38% de la
+     pantalla y una frase de 3 renglones más abajo los tapaba (Israel 29-nov). Si aun así un letrero
+     pasa por detrás (cel corto), la tarjeta se vuelve casi transparente (.see-through, desde tick). */
+  .card { margin-top: 38px; background: #ffd166; border: 4px solid var(--ink); border-radius: 24px; padding: 6px 18px 10px; text-align: center;
+          box-shadow: 0 6px 0 var(--ink); min-width: 220px; max-width: min(560px, 100%); visibility: hidden; transition: opacity .18s; }
+  .card.see-through { opacity: .3; }
+  .card.tap { pointer-events: auto; cursor: pointer; }
+  .card small { display: block; font-size: 14px; font-weight: 500; opacity: .75; }
+  #word { font-size: 44px; font-weight: 700; line-height: 1.05; }
+  #word.sentence { font-size: 25px; line-height: 1.2; padding-top: 2px; }
+  #word.sentence.long { font-size: 21px; }
+  #word .es { display: block; font-size: .58em; font-weight: 700; opacity: .7; margin-bottom: .25em; }
+  #word .gap { display: inline-block; min-width: 2.6em; border-bottom: 4px solid var(--ink); margin: 0 .12em; }
+  #word .fill { color: #0a7f45; }
+  .pop { animation: pop .35s ease-out; }
+  @keyframes pop { 0% { transform: scale(.6); } 70% { transform: scale(1.12); } 100% { transform: scale(1); } }
+
+  #toast { position: absolute; top: 10px; left: 50%; transform: translate(-50%, -8px); width: max-content; max-width: calc(100% - 32px);
+           font-size: 18px; font-weight: 700; padding: 5px 14px; border-radius: 14px; text-align: center; line-height: 1.2;
+           border: 3px solid var(--ink); box-shadow: 0 3px 0 var(--ink); opacity: 0; transition: opacity .2s, transform .2s; }
+  #toast.show { opacity: 1; transform: translate(-50%, 0); }
+  #toast.good { background: #6ee7a8; }
+  #toast.bad { background: #ff8fa3; }
+  #toast.info { background: #fff; }
+
+  #big { position: absolute; left: 0; right: 0; top: 45%; transform: translateY(-50%); text-align: center; pointer-events: none;
+         font-size: 92px; font-weight: 700; color: #fff; -webkit-text-stroke: 4px var(--ink); paint-order: stroke fill;
+         text-shadow: 0 7px 0 var(--ink); opacity: 0; }
+  #big.show { animation: bigpop .9s ease-out forwards; }
+  @keyframes bigpop { 0% { opacity: 0; transform: translateY(-50%) scale(.4); } 25% { opacity: 1; transform: translateY(-50%) scale(1.15); }
+                      40% { transform: translateY(-50%) scale(1); } 80% { opacity: 1; } 100% { opacity: 0; transform: translateY(-50%) scale(1.05); } }
+
+  #hint { position: absolute; left: 0; right: 0; bottom: max(16px, env(safe-area-inset-bottom)); text-align: center;
+          font-weight: 700; font-size: 15px; color: #fff; text-shadow: 0 2px 0 rgba(0,0,0,.35); pointer-events: none; }
+
+  /* Turbo: acelerador que se mantiene presionado (esquina inferior derecha, zona del pulgar) */
+  #turbo { position: absolute; right: 14px; bottom: max(20px, calc(env(safe-area-inset-bottom) + 8px)); z-index: 3;
+           width: 76px; height: 76px; border-radius: 50%; border: 4px solid var(--ink); background: #ff5d5d; color: #fff;
+           box-shadow: 0 5px 0 var(--ink); font: 700 13px Fredoka, sans-serif; letter-spacing: .04em; line-height: 1;
+           display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+           touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; transition: transform .08s, box-shadow .08s; }
+  #turbo b { font-size: 28px; }
+  #turbo.on { transform: translateY(4px) scale(.96); box-shadow: 0 1px 0 var(--ink); background: #ff9f1c; }
+  #turbo[hidden] { display: none; }
+
+  .overlay { position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; padding: 16px;
+             background: rgba(43,45,66,.5); backdrop-filter: blur(3px); }
+  .overlay.hidden { display: none; }
+  .panel { width: 100%; max-width: 390px; max-height: calc(100dvh - 32px); overflow-y: auto; background: #fff; border: 4px solid var(--ink);
+           border-radius: 28px; box-shadow: 0 8px 0 var(--ink); padding: 22px 20px 20px; text-align: center; }
+  .panel .big { font-size: 54px; line-height: 1; }
+  .panel h1 { font-size: 27px; margin: 8px 0 12px; line-height: 1.1; }
+  .rows { display: flex; flex-direction: column; gap: 8px; text-align: left; margin-bottom: 18px; }
+  .rows div { background: #f1f4ff; border-radius: 14px; padding: 10px 12px; font-weight: 500; font-size: 16px; display: flex; gap: 10px; align-items: center; }
+  .rows span { font-size: 24px; }
+  .rows p { margin: 0; }
+  .btn { pointer-events: auto; width: 100%; border: 4px solid var(--ink); border-radius: 18px; background: #ff4d6d; color: #fff;
+         font-family: inherit; font-weight: 700; font-size: 20px; padding: 14px; box-shadow: 0 6px 0 var(--ink); cursor: pointer; }
+  .btn:active { transform: translateY(4px); box-shadow: 0 2px 0 var(--ink); }
+  .btn:disabled { opacity: .55; cursor: default; }
+  .btn.ghost { background: #fff; color: var(--ink); font-size: 17px; padding: 11px; margin-top: 12px; box-shadow: 0 4px 0 var(--ink); }
+  .lead { background: #e6fbef; border: 2px solid #2ec27e; border-radius: 14px; padding: 10px 12px; font-size: 16px; font-weight: 500; margin-bottom: 12px; }
+  #endMsg { font-size: 19px; font-weight: 700; }
+  #endSub { font-size: 16px; font-weight: 500; opacity: .8; margin: 4px 0 6px; }
+  .stars { font-size: 34px; line-height: 1; letter-spacing: 4px; margin: 6px 0 4px; }
+  .stars span.off { opacity: .2; filter: grayscale(1); }
+  .stars-why { font-size: 15px; font-weight: 600; opacity: .85; margin: 0 0 6px; }
+  .table-title { font-size: 14px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; opacity: .6; margin: 14px 0 6px; }
+  #vocab { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 14px; }
+  #vocab button { pointer-events: auto; font-family: inherit; border: 2px solid var(--ink); border-radius: 12px; background: #f1f4ff;
+                  padding: 6px 8px; cursor: pointer; text-align: left; line-height: 1.15; color: var(--ink); }
+  #vocab button.miss { background: #ffe3e8; }
+  #vocab b { display: block; font-size: 16px; }
+  #vocab small { font-size: 13px; opacity: .7; }
+  #record { font-size: 15px; font-weight: 700; margin-bottom: 14px; }
+  .studentExit { font-size: 13px; font-weight: 700; opacity: .6; margin-top: 12px; }
+</style>
+<script>
+  // Abierto desde el libro (?from=book): todas las salidas (P, Pausa → Salir, "Volver")
+  // regresan al libro, conservando demo y maqueta. Va en un <script> plano porque
+  // periplo-gamebar.js lo lee antes de que corra el módulo del juego.
+  (function () {
+    var q = new URLSearchParams(location.search);
+    if (q.get('from') !== 'book') return;
+    var back = new URLSearchParams();
+    ['demo', 'mock'].forEach(function (k) { if (q.get(k) === '1') back.set(k, '1'); });
+    window.PERIPLO_HOME_URL = 'student_book.html' + (back.toString() ? '?' + back.toString() : '');
+  })();
+</script>
+<!-- Pinta el <html> antes del primer cuadro: sin esto la safe area sale en blanco en iOS -->
+<script id="paint-chrome-boot">(function(){try{
+  var d = localStorage.getItem('periplo-portal-theme') === 'dark';
+  document.documentElement.setAttribute('data-theme', d ? 'dark' : 'light');
+  document.documentElement.style.background = d ? '#120F26' : '#F6DEB4';
+}catch(e){}})();</script>
+</head>
+<body>
+
+<header>
+  <div id="pbadgeSlot"></div>
+  <div class="h-title">
+    <p>Carriles</p>
+    <p id="subtitle">Nivel 1 · Rebasa a todos</p>
+  </div>
+  <div class="h-score" id="place" aria-label="Tu lugar">🏁 <span id="placeN">–</span></div>
+  <button class="roundbtn g-tile" id="pauseBtn" aria-label="Pausa">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5v14M16 5v14"/></svg>
+  </button>
+</header>
+
+<div id="stage">
+  <div id="hud">
+    <div class="card" id="card">
+      <small id="cardLabel">¿Cómo se dice en inglés?</small>
+      <div id="word"></div>
+    </div>
+    <div id="toast"></div>
+  </div>
+  <div id="big"></div>
+  <div id="hint">← → · desliza o toca un lado</div>
+  <button id="turbo" hidden aria-label="Turbo: mantén presionado para acelerar"><b>⚡</b>TURBO</button>
+</div>
+
+<div class="overlay" id="welcome">
+  <div class="panel">
+    <div class="big" id="wIcon">🏎️</div>
+    <h1 id="wTitle">Instrucciones de la dinámica</h1>
+    <p class="lead" id="wLead" hidden></p>
+    <div class="rows" id="wRows"></div>
+    <button class="btn" id="startBtn" disabled>Cargando palabras…</button>
+    <button class="btn ghost" id="fromStartBtn" hidden>Empezar desde el nivel 1</button>
+  </div>
+</div>
+
+<div class="overlay hidden" id="lvlPanel">
+  <div class="panel">
+    <div class="big" id="lpIcon">🏆</div>
+    <h1 id="lpTitle"></h1>
+    <p class="lead" id="lpLead"></p>
+    <div class="rows" id="lpRows"></div>
+    <button class="btn" id="lpBtn">¡Va!</button>
+    <button class="btn ghost" id="lpExit">Volver más tarde</button>
+  </div>
+</div>
+
+<div class="overlay hidden" id="over">
+  <div class="panel">
+    <div class="big" id="endIcon">🏆</div>
+    <h1 id="endTitle">¡Reto superado!</h1>
+    <p id="endMsg"></p>
+    <p id="endSub"></p>
+    <div class="stars" id="endStars" hidden></div>
+    <p class="stars-why" id="endWhy" hidden></p>
+    <p class="table-title">Tus palabras de hoy · toca para oír</p>
+    <div id="vocab"></div>
+    <p id="record"></p>
+    <button class="btn" id="againBtn">Jugar de nuevo</button>
+    <button class="btn ghost" id="exitBtn" hidden>Volver al portal</button>
+    <p class="studentExit" id="studentExit" hidden>Para salir, solo cierra esta pestaña de tu navegador.</p>
+  </div>
+</div>
+
+<script src="periplo-config.js"></script>
+<script src="periplo-cinta.js"></script>
+<script src="periplo-phonics.js"></script>
+<script src="periplo-audio.js"></script>
+<script src="periplo-combustible-store.js"></script>
+<script src="periplo-book-progress.js"></script>
+<script type="importmap">
+{ "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js" } }
+</script>
+<script type="module">
+import * as THREE from 'three';
+
+/* ══════════════════════════════════════════════════════════════════
+   CARRILES — juego 2 en 1 (motor: las palabras vienen de un banco)
+   Nivel 1 · paso 3 de la escalera (reconocer escrito): español arriba,
+     3 letreros en inglés. Arrancas en el último lugar (uno por palabra; máx. PLAY1).
+     Acertar hace aparecer un carro enfrente, en tu carril: si lo esquivas,
+     lo rebasas (+1 lugar). Fallar o chocar = pierdes velocidad y esa palabra
+     se va a la cola. Llegar al 1er lugar = reto superado (lo que registra el
+     libro). Sin vidas: no saber alarga el juego, saber lo termina.
+   Nivel 2 · paso 4 (identificar), por prestigio: frase con hueco, vas en
+     1er lugar, el hueco entre preguntas es más corto; si fallas te rebasan.
+     Juega PLAY2 frases de las que trae el banco (siempre trae más), con
+     opciones al azar: cada partida se siente un poco distinta.
+   Banco = doc WORDPACK (?id=): content.cards [{wordEn, wordEs}] y, para el
+   nivel 2, content.sentences [{ text: 'Can you ___ me the salt?', answer: 'pass',
+   no: ['bring'] }] — `no` = palabras del banco que también cabrían en esa frase
+   y por eso nunca salen como opción. Con content.showEs y `es` en cada frase, el
+   nivel 2 enseña el español arriba. Sin ?id= cae a los verbos de la cinta.
+   ══════════════════════════════════════════════════════════════════ */
+const ES = {
+  swim: 'nadar', drive: 'manejar', cook: 'cocinar', speak: 'hablar', play: 'jugar · tocar', pass: 'pasar',
+  open: 'abrir', understand: 'entender', bring: 'traer', go: 'ir', help: 'ayudar', lend: 'prestar'
+};
+const params = new URLSearchParams(location.search);
+const STUDENT = params.get('student') === 'true';
+const MOD = params.get('mod') || 'A1';
+const WEEK = +(params.get('week') || 1);
+const QUIZ_ID = params.get('id');
+// Instrucciones: A1 (o sin nivel) en español; A2+ en inglés. El banco manda (bank.mod); sin banco, ?mod= del link.
+let EN = !!params.get('mod') && params.get('mod') !== 'A1';
+const QUIZ_UID = params.get('uid') || 'teacher_builder_001';
+// ── Modo pronunciación (?ph=1.1) — paso 5 de la misión (distinguir) ──────────────
+// Un solo nivel, con la mecánica del nivel 3: oyes la palabra (tocar la tarjeta la repite) y te
+// metes al carril de la que es. Los letreros van en INGLÉS: la palabra, su pareja casi igual
+// (hat · hate) y otra parecida. Arrancas en PH_START lugar, cada acierto te sube uno y ganas
+// si llegas en 1°. No usa banco ni puntos de guardado.
+const PH = params.get('ph');
+const SUB = PH && window.PERIPLO_PHONICS ? window.PERIPLO_PHONICS.getSubtopic(PH) : null;
+const PH_START = 4, PH_PLAY = 10;
+const PH_PARTNER = {}, PH_FACE = {};
+function phonicsWords() {
+  const F = SUB.faces;
+  F.forEach((f, i) => f.words.forEach(w => { PH_FACE[w] = i; }));
+  (SUB.pairs || []).forEach(p => { if (p.length >= 2) { PH_PARTNER[p[0]] = p[1]; PH_PARTNER[p[1]] = p[0]; p.forEach((w, k) => { if (PH_FACE[w] == null) PH_FACE[w] = k; }); } });
+  // Casi todas con pareja: este paso es distinguir.
+  const out = shuffle(Object.keys(PH_PARTNER)).slice(0, PH_PLAY - 2);
+  shuffle(F.flatMap(f => f.words)).forEach(w => { if (out.length < PH_PLAY && !out.includes(w)) out.push(w); });
+  return out.map(w => ({ en: w, es: F[PH_FACE[w] ?? 0].label }));
+}
+function phonicsWrong(w) {
+  const F = SUB.faces, fi = PH_FACE[w] ?? 0, out = [];
+  if (PH_PARTNER[w]) out.push(PH_PARTNER[w]);
+  // La otra: de la otra cara y, si se puede, que empiece con la misma letra (map · make).
+  const other = shuffle(F.filter((_, i) => i !== fi).flatMap(f => f.words)).filter(x => x !== w && !out.includes(x));
+  const near = other.find(x => x[0] === w[0]) || other[0];
+  if (near) out.push(near);
+  shuffle(F[fi].words).forEach(x => { if (out.length < 2 && x !== w && !out.includes(x)) out.push(x); });
+  return out.slice(0, 2);
+}
+// ── Modo sonidos (banco con content.sounds, 19-nov-2026) ─────────────────────────
+// Oyes la palabra y te metes al carril de su SONIDO, no de la palabra: p. ej. la -ed de los
+// regulares → /t/ · /d/ · /ɪd/. content.sounds = [{ key: '/t/', ex: 'walked' }, …] (2 o 3; el
+// orden es el de los carriles y NO se baraja: el carril se vuelve parte de lo aprendido) y
+// cada carta trae su sonido: { wordEn, wordEs, sound: '/t/' }. Mecánica del modo pronunciación
+// (arrancas en PH_START, cada acierto sube uno); se juegan SND_PLAY al azar. Sin guardado.
+let SND = null;
+const SND_PLAY = 12;
+const ONE = () => !!(SUB || SND);         // modos de un solo nivel (pronunciación, sonidos)
+const sndBoard = k => { const x = SND.find(s => s.key === k); return x ? (x.ex ? `${x.key}\n${x.ex}` : x.key) : k; };
+const PLAY2 = 10;                       // frases que se juegan en el nivel 2
+// Nivel 1: el banco puede traer muchas palabras (35 sustantivos); cada partida sortea PLAY1.
+// Arrancas en el lugar PLAY1 + 1: sin tope, 35 palabras eran 35 rebases.
+const PLAY1 = 12;
+const l1Count = () => Math.min(PLAY1, WORDS.length);
+
+let WORDS = [];                         // [{ en, es }]
+let SENTENCES = [];                     // [{ text, answer, no, es }]
+let SHOW_ES = false;                    // content.showEs: el nivel 2 enseña el español de la frase arriba (A1-5-0-3)
+function loadFallback() {
+  let v = [];
+  try { v = window.PERIPLO_CINTA.getVocab(MOD, WEEK).verbs || []; } catch (e) {}
+  if (v.length < 3) v = Object.keys(ES);
+  WORDS = v.map(en => ({ en, es: ES[en] || en }));
+}
+async function loadDeck() {
+  if (SUB) { WORDS = phonicsWords(); SENTENCES = []; return; }
+  loadFallback();
+  if (!QUIZ_ID) return;
+  try {
+    const FB = 'https://www.gstatic.com/firebasejs/10.7.1/';
+    const [appMod, fs] = await Promise.all([import(FB + 'firebase-app.js'), import(FB + 'firebase-firestore.js')]);
+    const app = appMod.getApps().length ? appMod.getApp() : appMod.initializeApp(window.PERIPLO_FIREBASE_CONFIG);
+    const snap = await fs.getDoc(fs.doc(fs.getFirestore(app), `artifacts/periplo-app-v1/users/${QUIZ_UID}/quizzes`, QUIZ_ID));
+    if (!snap.exists()) return;
+    const content = snap.data().content || {};
+    const bm = snap.data().bank?.mod; EN = !!bm && bm !== 'A1';
+    const seen = new Set(), words = [];
+    const snd = Array.isArray(content.sounds) && content.sounds.length >= 2 ? content.sounds : null;
+    (content.cards || []).forEach(c => {
+      const en = (c.wordEn || '').trim(); if (!en || seen.has(en)) return;
+      if (snd && !snd.some(x => x.key === c.sound)) return;            // modo sonidos: solo cartas con sonido válido
+      seen.add(en); words.push({ en, es: (c.wordEs || '').trim() || en, ...(snd ? { sound: c.sound } : {}) });
+    });
+    if (snd && words.length >= 3) SND = snd.slice(0, 3);
+    if (words.length < 3) { console.warn('carriles: el banco trae menos de 3 palabras; uso la cinta'); return; }
+    WORDS = words;
+    SENTENCES = (content.sentences || []).filter(s => s.text && s.text.includes('___') && seen.has(s.answer));
+    SHOW_ES = !!content.showEs;
+  } catch (e) { console.warn('carriles: no pude leer el banco, uso la cinta', e); }
+}
+
+const store = { get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } },
+                set(k, v) { try { localStorage.setItem(k, String(v)); } catch (e) {} } };
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+const $ = id => document.getElementById(id);
+const AUD = window.PERIPLO_AUDIO;
+const say = (w, lang = 'en-US') => { try { AUD && AUD.speak(w, lang); } catch (e) {} };
+const ord = n => `${n}°`;
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+/* ================= Encabezado y tema ================= */
+// La P: salida rápida. En modo alumno es un <div> — no hay forma de llegar al hub.
+(function badge() {
+  const el = document.createElement(STUDENT ? 'div' : 'button');
+  el.className = 'pbadge' + (STUDENT ? '' : ' g-tile'); el.textContent = 'P';
+  if (!STUDENT) { el.setAttribute('aria-label', 'Volver al portal'); el.onclick = () => { location.href = window.PERIPLO_HOME_URL || 'hub.html'; }; }
+  $('pbadgeSlot').replaceWith(el);
+})();
+function applyTheme(k) {
+  const dark = k === 'dark';
+  document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+  document.documentElement.style.background = dark ? '#120F26' : '#F6DEB4';
+}
+applyTheme(store.get('periplo-portal-theme', 'light'));
+addEventListener('periplo:theme', e => applyTheme(e.detail));
+$('pauseBtn').onclick = () => window.PeriploGamebar && window.PeriploGamebar.open();
+let paused = false;
+addEventListener('periplo:pause', () => { paused = true; try { AUD && AUD.stop(); } catch (e) {} });
+addEventListener('periplo:resume', () => { paused = false; clock.getDelta(); });
+const homeUrl = () => window.PERIPLO_HOME_URL || (STUDENT ? 'student_portal.html' : 'hub.html');
+
+/* ================= Sonido (WebAudio) ================= */
+// Efectos = canal de AMBIENTE de periplo-sound.js (el interruptor de la hoja de Pausa).
+let AC = null;
+const fxMuted = () => !!(window.PERIPLO_SOUND && window.PERIPLO_SOUND.isMuted());
+const sfx = {
+  init() { if (!AC) try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} if (AC && AC.state === 'suspended') AC.resume(); },
+  tone(freq, dur, { type = 'sine', vol = 0.18, slide = 0, delay = 0 } = {}) {
+    if (!AC || fxMuted()) return; const t = AC.currentTime + delay;
+    const o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.setValueAtTime(freq, t);
+    if (slide) o.frequency.exponentialRampToValueAtTime(slide, t + dur);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.01); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.connect(g).connect(AC.destination); o.start(t); o.stop(t + dur + 0.02);
+  },
+  noise(dur, { freq = 1200, q = 0.8, vol = 0.25, delay = 0 } = {}) {
+    if (!AC || fxMuted()) return; const t = AC.currentTime + delay;
+    const buf = AC.createBuffer(1, AC.sampleRate * dur, AC.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const s = AC.createBufferSource(); s.buffer = buf;
+    const f = AC.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = q;
+    const g = AC.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.03); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    s.connect(f).connect(g).connect(AC.destination); s.start(t);
+  },
+  beep(hi) { this.tone(hi ? 1320 : 880, hi ? 0.35 : 0.18, { type: 'square', vol: 0.09 }); },
+  good() { [659, 880, 1175].forEach((f, i) => this.tone(f, 0.16, { type: 'triangle', vol: 0.13, delay: i * 0.06 })); },
+  bad() { this.tone(200, 0.45, { type: 'sawtooth', vol: 0.1, slide: 90 }); },
+  pass() { this.noise(0.6, { freq: 900, q: 0.6, vol: 0.22 }); this.tone(500, 0.3, { type: 'triangle', vol: 0.06, slide: 1100, delay: 0.1 }); },
+  crash() { this.noise(0.5, { freq: 300, q: 0.4, vol: 0.35 }); this.tone(120, 0.4, { type: 'square', vol: 0.08, slide: 50 }); },
+  win() { [523, 659, 784, 1047, 1319].forEach((f, i) => this.tone(f, 0.25, { type: 'triangle', vol: 0.14, delay: i * 0.09 })); this.noise(1.4, { freq: 1400, vol: 0.14, delay: 0.2 }); }
+};
+
+/* ================= Escena ================= */
+const LANES = [-2.6, 0, 2.6];
+const boardTop = new THREE.Vector3();   // orilla de arriba de los letreros, para ver si la tarjeta los tapa
+const BOARD_COLORS = ['#ff9f1c', '#9b5de5', '#00bbf9', '#f15bb5', '#00c49a'];
+const stageEl = $('stage');
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+stageEl.prepend(renderer.domElement);
+
+const SKY = 0x8fd8ff;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(SKY);
+scene.fog = new THREE.Fog(SKY, 45, 120);
+
+const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 250);
+const camBase = { y: 4.2, z: 7.5 };
+let baseFov = 60, boost = 0;
+function fitCamera() {
+  const w = stageEl.clientWidth, h = stageEl.clientHeight, a = w / h;
+  camera.aspect = a;
+  if (a < 0.8) { camera.fov = 78; camBase.y = 5; camBase.z = 9; }
+  else { camera.fov = 60; camBase.y = 4.2; camBase.z = 7.5; }
+  baseFov = camera.fov;
+  camera.updateProjectionMatrix();
+  renderer.setSize(w, h);
+}
+fitCamera();
+addEventListener('resize', fitCamera);
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0x7bc96f, 1.4));
+const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+sun.position.set(6, 14, 6); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
+Object.assign(sun.shadow.camera, { left: -12, right: 12, top: 12, bottom: -40, near: 1, far: 60 });
+scene.add(sun); scene.add(sun.target);
+
+/* ---------- Materiales caricatura ---------- */
+const grad = new THREE.DataTexture(new Uint8Array([110,110,110,255, 190,190,190,255, 255,255,255,255]), 3, 1);
+grad.minFilter = grad.magFilter = THREE.NearestFilter; grad.needsUpdate = true;
+const toon = c => new THREE.MeshToonMaterial({ color: c, gradientMap: grad });
+const OUTLINE = new THREE.MeshBasicMaterial({ color: 0x2b2d42, side: THREE.BackSide });
+function mesh(geo, color, { outline = 1.07, shadow = true } = {}) {
+  const m = new THREE.Mesh(geo, toon(color));
+  m.castShadow = shadow; m.receiveShadow = true;
+  if (outline) { const o = new THREE.Mesh(geo, OUTLINE); o.scale.setScalar(outline); m.add(o); }
+  return m;
+}
+
+/* ---------- Mundo ---------- */
+const grass = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), toon(0x7bd66b));
+grass.rotation.x = -Math.PI / 2; grass.position.y = -0.02; grass.receiveShadow = true; scene.add(grass);
+const road = new THREE.Mesh(new THREE.PlaneGeometry(8.4, 400), toon(0x55597a));
+road.rotation.x = -Math.PI / 2; road.position.set(0, 0, -100); road.receiveShadow = true; scene.add(road);
+function stripeTexture() {
+  const c = document.createElement('canvas'); c.width = 8; c.height = 64; const g = c.getContext('2d');
+  g.fillStyle = '#ff4d6d'; g.fillRect(0, 0, 8, 32); g.fillStyle = '#ffffff'; g.fillRect(0, 32, 8, 32);
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1, 100); t.magFilter = THREE.NearestFilter;
+  t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+const curbTex = stripeTexture();
+for (const sx of [-4.45, 4.45]) {
+  const curb = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.15, 400), new THREE.MeshToonMaterial({ map: curbTex, gradientMap: grad }));
+  curb.position.set(sx, 0.07, -100); curb.receiveShadow = true; scene.add(curb);
+}
+const dashes = [];
+const dashGeo = new THREE.BoxGeometry(0.18, 0.02, 2.2), dashMat = toon(0xffffff);
+for (const x of [-1.3, 1.3]) for (let z = -150; z < 15; z += 6) {
+  const d = new THREE.Mesh(dashGeo, dashMat); d.position.set(x, 0.02, z); d.receiveShadow = true; scene.add(d); dashes.push(d);
+}
+const props = [];
+const LEAF = [0x3fbf5f, 0x52d273, 0x2fa84f, 0xa3e635];
+function makeTree() {
+  const g = new THREE.Group();
+  const trunk = mesh(new THREE.CylinderGeometry(0.22, 0.3, 1.4, 8), 0x9c6644); trunk.position.y = 0.7; g.add(trunk);
+  const leafColor = pick(LEAF);
+  if (Math.random() < 0.5) { const top = mesh(new THREE.SphereGeometry(1.1, 10, 8), leafColor); top.position.y = 2.2; g.add(top); }
+  else {
+    const a = mesh(new THREE.ConeGeometry(1.2, 1.8, 9), leafColor); a.position.y = 2.0; g.add(a);
+    const b = mesh(new THREE.ConeGeometry(0.9, 1.4, 9), leafColor); b.position.y = 2.9; g.add(b);
+  }
+  g.scale.setScalar(0.8 + Math.random() * 0.6); return g;
+}
+function makeBush() {
+  const g = new THREE.Group(); const c = pick(LEAF);
+  for (let i = 0; i < 3; i++) { const s = mesh(new THREE.SphereGeometry(0.5 + Math.random() * 0.25, 8, 6), c); s.position.set((i - 1) * 0.55, 0.4, (Math.random() - .5) * 0.3); g.add(s); }
+  const flower = mesh(new THREE.SphereGeometry(0.14, 6, 5), pick([0xff4d6d, 0xffd166, 0xf15bb5, 0xffffff]), { outline: 1.15 });
+  flower.position.set(0.2, 0.95, 0.2); g.add(flower); return g;
+}
+const PROP_SPAN = 170;
+for (let i = 0; i < 70; i++) {
+  const p = Math.random() < 0.6 ? makeTree() : makeBush();
+  p.position.set((Math.random() < 0.5 ? -1 : 1) * (6 + Math.random() * 18), 0, 15 - Math.random() * PROP_SPAN);
+  p.rotation.y = Math.random() * Math.PI; scene.add(p); props.push(p);
+}
+for (let i = 0; i < 9; i++) {
+  const h = new THREE.Mesh(new THREE.SphereGeometry(14 + Math.random() * 10, 16, 10), toon([0x5cc96b, 0x6fdc7c, 0x4fb85e][i % 3]));
+  h.position.set((i - 4) * 26 + (Math.random() - .5) * 8, -6, -130 - Math.random() * 20); scene.add(h);
+}
+const clouds = [];
+for (let i = 0; i < 10; i++) {
+  const c = new THREE.Group();
+  for (let j = 0; j < 4; j++) { const s = new THREE.Mesh(new THREE.SphereGeometry(1.4 + Math.random(), 10, 8), toon(0xffffff)); s.position.set(j * 1.6 - 2.4, Math.random() * 0.8, Math.random() * 0.8); c.add(s); }
+  c.position.set((Math.random() - .5) * 90, 16 + Math.random() * 8, -40 - Math.random() * 70); scene.add(c); clouds.push(c);
+}
+
+/* ---------- Carros (el tuyo y los rivales) ---------- */
+function makeCar(color, number) {
+  const car = new THREE.Group();
+  const body = mesh(new THREE.BoxGeometry(1.6, 0.6, 2.6), color); body.position.y = 0.6; car.add(body);
+  const cabin = mesh(new THREE.BoxGeometry(1.3, 0.6, 1.3), 0x9be7ff); cabin.position.set(0, 1.18, 0.25); car.add(cabin);
+  const roof = mesh(new THREE.BoxGeometry(1.42, 0.12, 1.42), color); roof.position.set(0, 1.52, 0.25); car.add(roof);
+  const stripe = mesh(new THREE.BoxGeometry(0.4, 0.62, 2.62), 0xffffff, { outline: 0 }); stripe.position.y = 0.6; car.add(stripe);
+  for (const sx of [-0.5, 0.5]) {
+    const hl = mesh(new THREE.BoxGeometry(0.34, 0.2, 0.08), 0xfff3b0, { outline: 1.2 }); hl.position.set(sx, 0.68, -1.32); car.add(hl);
+    const tl = mesh(new THREE.BoxGeometry(0.34, 0.16, 0.08), 0xc9184a, { outline: 1.2 }); tl.position.set(sx, 0.7, 1.32); car.add(tl);
+  }
+  const spoiler = mesh(new THREE.BoxGeometry(1.5, 0.1, 0.35), 0x2b2d42, { outline: 0 }); spoiler.position.set(0, 1.08, 1.2); car.add(spoiler);
+  const wheels = [];
+  for (const [x, z] of [[-0.85, -0.85], [0.85, -0.85], [-0.85, 0.85], [0.85, 0.85]]) {
+    const w = mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.34, 16), 0x2b2d42, { outline: 1.05 });
+    w.rotation.z = Math.PI / 2; w.position.set(x, 0.38, z);
+    w.add(new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.36, 10), toon(0xffd166)));
+    car.add(w); wheels.push(w);
+  }
+  if (number) {   // número en el techo de los rivales: el lugar que te toca quitarle
+    const c = document.createElement('canvas'); c.width = 128; c.height = 128; const g = c.getContext('2d');
+    g.fillStyle = '#fff'; g.beginPath(); g.arc(64, 64, 60, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#2b2d42'; g.font = '700 74px Fredoka'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(number), 64, 70);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+    const disc = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.95), new THREE.MeshBasicMaterial({ map: t, transparent: true }));
+    disc.rotation.x = -Math.PI / 2; disc.position.set(0, 1.59, 0.25); car.add(disc);
+  }
+  car.userData.wheels = wheels;
+  return car;
+}
+const car = makeCar(0xff4d6d);
+scene.add(car);
+
+const RIVAL_COLORS = [0x4cc9f0, 0x06d6a0, 0xffd166, 0x9b5de5, 0xff9f1c, 0x3a86ff, 0xf15bb5, 0x8ac926];
+// kind 'block' = el que acabas de ganarte: viene en tu carril, hay que esquivarlo.
+// kind 'away'  = fallaste: un carro enfrente que se te va.
+// kind 'by'     = niveles 2 y 3, fallaste: un carro te rebasa por un lado.
+// kind 'lag'    = nivel 3: un rezagado lento en tu carril mientras escuchas (distractor, hay que esquivarlo).
+// kind 'behind' = nivel 3, acertaste: el carro de al lado se queda atrás (subes un lugar).
+const rivals = [];
+function spawnRival(kind, laneIdx, number) {
+  const r = makeCar(kind === 'lag' ? pick([0x9aa0a6, 0xb8a68a, 0x8d99ae]) : pick(RIVAL_COLORS), number);
+  r.position.set(LANES[laneIdx], 0, { block: -32, away: -9, by: 12, lag: -26, behind: -5 }[kind]);
+  r.userData.kind = kind; r.userData.lane = laneIdx; r.userData.done = false;
+  scene.add(r); rivals.push(r); return r;
+}
+function disposeObj(o) {
+  scene.remove(o);
+  o.traverse(x => {
+    if (x.geometry) x.geometry.dispose();
+    const mats = Array.isArray(x.material) ? x.material : (x.material ? [x.material] : []);
+    mats.forEach(m => { if (m !== OUTLINE) { if (m.map && m.map !== curbTex) m.map.dispose(); m.dispose(); } });
+  });
+}
+
+/* ---------- Letreros ---------- */
+function boardTexture(word, bg) {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 256; const g = c.getContext('2d');
+  const r = 46;
+  const rr = (x, y, w, h) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
+  g.fillStyle = '#2b2d42'; rr(0, 0, 512, 256); g.fill();
+  g.fillStyle = bg; rr(14, 14, 484, 228); g.fill();
+  g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = 8; rr(30, 30, 452, 196); g.stroke();
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+  if (word.includes('\n')) {            // modo sonidos: el sonido grande y una palabra de ejemplo abajo
+    const [big, small] = word.split('\n');
+    [[big, 112, 108], [small, 50, 190]].forEach(([t, sz, y]) => {
+      g.font = `700 ${sz}px Fredoka`; while (g.measureText(t).width > 410 && sz > 30) { sz -= 4; g.font = `700 ${sz}px Fredoka`; }
+      g.lineWidth = Math.max(8, sz * 0.14); g.strokeStyle = '#2b2d42'; g.strokeText(t, 256, y + 4);
+      g.fillStyle = '#fff'; g.fillText(t, 256, y);
+    });
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+  }
+  // Frases largas ("understand the math problem"): en dos renglones antes que chiquitas
+  let size = 120, lines = [word];
+  const fit = ls => { size = ls.length > 1 ? 92 : 120; g.font = `700 ${size}px Fredoka`;
+    while (Math.max(...ls.map(l => g.measureText(l).width)) > 410 && size > 34) { size -= 4; g.font = `700 ${size}px Fredoka`; } return size; };
+  fit(lines);
+  const sp = [...word.matchAll(/ /g)].map(m => m.index);
+  if (size < 78 && sp.length) {
+    const cut = sp.reduce((b, i) => Math.abs(word.length / 2 - i) < Math.abs(word.length / 2 - b) ? i : b, sp[0]);
+    const two = [word.slice(0, cut), word.slice(cut + 1)]; const one = size;
+    if (fit(two) > one) lines = two; else fit(lines);
+  }
+  const lh = size * 1.0;
+  lines.forEach((l, i) => {
+    const y = 132 + (i - (lines.length - 1) / 2) * lh;
+    g.lineWidth = Math.max(10, size * 0.14); g.strokeStyle = '#2b2d42'; g.strokeText(l, 256, y + 4);
+    g.fillStyle = '#fff'; g.fillText(l, 256, y);
+  });
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+}
+const BEAM_COLOR = 0xffd166;
+// clear = nivel 2: los letreros no llevan niebla (se leen en cuanto el tamaño lo permite) y entran con un fundido.
+function makeGate(words, clear) {
+  const g = new THREE.Group();
+  for (const sx of [-4.7, 4.7]) { const post = mesh(new THREE.CylinderGeometry(0.2, 0.2, 4.1, 10), BEAM_COLOR); post.position.set(sx, 2.05, 0); g.add(post); }
+  const beam = mesh(new THREE.BoxGeometry(9.8, 0.32, 0.32), BEAM_COLOR); beam.position.y = 3.95; g.add(beam);
+  const colors = shuffle(BOARD_COLORS);
+  g.userData.boards = words.map((w, i) => {
+    const side = toon(0x2b2d42);
+    const front = new THREE.MeshBasicMaterial({ map: boardTexture(w, colors[i]) });
+    if (clear) { front.fog = false; front.transparent = true; front.opacity = 0; }
+    const b = new THREE.Mesh(new THREE.BoxGeometry(2.3, 1.15, 0.14), [side, side, side, side, front, side]);
+    b.position.set(LANES[i], 3.0, 0); b.castShadow = true;
+    for (const hx of [-0.8, 0.8]) { const h = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.25, 6), toon(0x2b2d42)); h.position.set(hx, 0.7, 0); b.add(h); }
+    g.add(b); return b;
+  });
+  g.userData.fade = clear ? 0 : 1;
+  return g;
+}
+
+/* ---------- Líneas de viento (sensación de velocidad) ---------- */
+const windLines = [];
+for (let i = 0; i < 26; i++) {
+  const l = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 3 + Math.random() * 3), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0 }));
+  l.position.set((Math.random() < 0.5 ? -1 : 1) * (3 + Math.random() * 5), 0.4 + Math.random() * 4, -40 + Math.random() * 48);
+  l.userData.v = Math.random() * 25; scene.add(l); windLines.push(l);
+}
+
+/* ---------- Confeti ---------- */
+const confetti = [];
+const confGeo = new THREE.BoxGeometry(0.16, 0.16, 0.05);
+function burst(pos, n = 50) {
+  for (let i = 0; i < n; i++) {
+    const m = new THREE.Mesh(confGeo, new THREE.MeshBasicMaterial({ color: BOARD_COLORS[i % BOARD_COLORS.length] }));
+    m.position.copy(pos);
+    m.userData = { v: new THREE.Vector3((Math.random() - .5) * 9, 4 + Math.random() * 6, (Math.random() - .5) * 6 - 2),
+                   r: new THREE.Vector3(Math.random() * 10, Math.random() * 10, 0), life: 1.4 };
+    scene.add(m); confetti.push(m);
+  }
+}
+
+/* ================= Estado del juego ================= */
+// Nivel 1: la velocidad sube con cada acierto (así le gusta a Israel; no tocar hasta probarlo con alumnos).
+// Niveles 2 y 3: la velocidad REAL es fija y más lenta, porque ahí hay que leer (o escuchar) e
+// interiorizar más. La sensación de prisa es solo visual (lente más abierta, líneas de viento).
+const SPAWN_Z = -100;
+// Nivel 2: hay más que leer (frase + 3 letreros + razonar cuál queda). Los letreros salen más lejos
+// y sin niebla para verlos antes y tener tiempo de maniobrar (Israel 29-nov). Velocidad igual.
+const SPAWN_Z_L2 = -135;
+const SPEED_L1 = 17.5, SPEED_L23 = 14.5, SPEED_L23_MAX = 19;   // +10% global (17-nov, Israel: se sentía lento)
+let state = 'welcome';                   // welcome · countdown · playing · between · over
+let level = 1;
+let speed = 0, lane = 1;
+let queue = [];                          // nivel 1: palabras que faltan (la del frente es la siguiente)
+let place = 0;
+let pendingWord = null;                  // nivel 1: acertada, esperando a ver si esquivas al carro
+let gate = null, gateData = null;
+// Al resolver una puerta, la tarjeta se queda un momento con la respuesta (mientras la voz la repite)
+// y luego sale la siguiente. Antes la siguiente salía al instante y la voz decía una palabra
+// mientras en pantalla ya estaba otra (Israel 25-nov: confuso). Tiempo de juego: se congela en pausa.
+let revealT = 0, revealNext = null;
+const REVEAL_WORD = 1.3, REVEAL_SENTENCE = 2.2;
+function revealThen(html, sentence, next, ok) {
+  setCard(html, ok ? '¡Así es!' : 'Era esta', sentence);
+  revealT = sentence ? REVEAL_SENTENCE : REVEAL_WORD; revealNext = next;
+}
+const passed = [];
+let shakeT = 0, toastTimer = 0;
+let misses = new Map();                  // en → veces que falló o chocó
+let list = [], li = 0;                   // niveles 2 y 3: lo que toca jugar y en cuál vas
+let l3start = 1;                         // nivel 3: arrancas en el lugar con que terminaste el 2
+let lagLeft = 0;                         // nivel 3: rezagados que faltan por esquivar en este tramo
+let lead = 0;                            // niveles 2 y 3, yendo en 1°: aciertos de ventaja. Un error te quita uno; sin ventaja, te rebasan
+let chaser = null;                       // el carro que te persigue cuando vas en 1° (se acerca conforme pierdes ventaja)
+let spoke2 = false;                      // nivel 3: ya repitió la palabra antes de que se lean los letreros
+const BANK_KEY = QUIZ_ID || MOD + WEEK;
+const l2best = () => +store.get(`periplo-carriles-l2-${BANK_KEY}`, 0);
+
+// Punto de guardado: si ya ganaste el nivel 1 (o terminaste el 2), al volver arrancas ahí.
+// Al ganar el nivel 3 (game over) se borra y la próxima vez empiezas desde el nivel 1.
+const CKPT = `periplo-carriles-ckpt-${BANK_KEY}`;
+// Desde el libro vive en la cuenta del alumno (students.retos[casilla].ckpt), así no se pierde si
+// cambia de cel; fuera del libro (hub, ▶ Probar), en este navegador.
+const BP = window.PERIPLO_BOOK_PROGRESS;
+const FROM_BOOK = !!(BP && BP.ACTIVE);
+let ckptCache = null;
+// Estrellas: errores del intento (del nivel 1 hasta ganar el 3 o volver a empezar), guardados con el
+// ckpt. Nivel 1 = el reto (tope ⭐⭐); ganar el 3 = todo (⭐⭐⭐ sin errores). Ver book-progress.
+// Pronunciación y sonidos (un solo nivel) van por lugar de llegada: 1° ⭐⭐⭐ · 2° ⭐⭐ · más atrás ⭐.
+const ATT = BP ? BP.attempt() : null;
+const placeStars = p => p === 1 ? 3 : p === 2 ? 2 : 1;
+const starsHtml = n => [0, 1, 2].map(i => `<span${i < n ? '' : ' class="off"'}>⭐</span>`).join('');
+const getCkpt = () => { if (ONE()) return null; if (FROM_BOOK) return ckptCache; try { return JSON.parse(store.get(CKPT, 'null')); } catch (e) { return null; } };
+const setCkpt = v => {
+  if (ONE()) return;                                 // pronunciación y sonidos: sin puntos de guardado
+  if (FROM_BOOK) { ckptCache = v || null; BP.save({ ckpt: ckptCache }); return; }
+  if (v) store.set(CKPT, JSON.stringify(v)); else { try { localStorage.removeItem(CKPT); } catch (e) {} }
+};
+
+const LEVEL_NAME = { 1: 'Nivel 1 · Rebasa a todos', 2: 'Nivel 2 · Mantén la delantera', 3: 'Nivel 3 · Escucha y rebasa' };
+function setPlace(n, bump = true) {
+  place = n;
+  $('placeN').innerHTML = level === 1 ? `${ord(n)} <small>/ ${l1Count() + 1}</small>` : ord(n) + (n === 1 && lead > 0 ? ` <small>+${lead}</small>` : '');
+  if (bump) { const el = $('place'); el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
+}
+function showToast(text, kind) { const t = $('toast'); t.innerHTML = text; t.className = 'show ' + kind; toastTimer = 1.4; }
+function bigText(s) { const b = $('big'); b.textContent = s; b.classList.remove('show'); void b.offsetWidth; b.classList.add('show'); }
+function miss(en) { misses.set(en, (misses.get(en) || 0) + 1); if (ATT && !ONE()) ATT.add('e'); }
+const rowsHtml = rows => rows.map(([e, t]) => `<div><span>${e}</span><p>${t}</p></div>`).join('');
+
+function setCard(html, label, sentence, tap) {
+  $('cardLabel').textContent = label;
+  const w = $('word'); w.innerHTML = html; w.classList.toggle('sentence', !!sentence);
+  const esEl = w.querySelector('.es');
+  w.classList.toggle('long', !!sentence && (w.textContent.length - (esEl ? esEl.textContent.length : 0)) > 34);   // frase larga: letra menor, menos renglones
+  w.classList.remove('pop'); void w.offsetWidth; w.classList.add('pop');
+  $('card').classList.toggle('tap', !!tap);
+  $('card').style.visibility = 'visible';
+}
+const hideCard = () => { $('card').style.visibility = 'hidden'; $('card').classList.remove('tap'); };
+
+function spawnGate() {
+  let order, data;
+  if (level === 1) {
+    const wd = queue[0];
+    order = shuffle([wd.en, ...shuffle(WORDS.filter(w => w.en !== wd.en)).slice(0, 2).map(w => w.en)]);
+    data = { word: wd, answer: wd.en };
+    setCard(esc(wd.es), '¿Cómo se dice en inglés?', false);
+  } else if (level === 2) {
+    const s = list[li];
+    const pool = WORDS.filter(w => w.en !== s.answer && !(s.no || []).includes(w.en));
+    order = shuffle([s.answer, ...shuffle(pool).slice(0, 2).map(w => w.en)]);
+    data = { sentence: s, answer: s.answer, word: WORDS.find(w => w.en === s.answer) };
+    // showEs (2-dic, Israel): con letreros sujeto + to be (I am · you are · he is) la frase
+    // en inglés no decide sola; el español de arriba (Estás esperando…) deja una sola respuesta.
+    const esLine = SHOW_ES && s.es ? `<span class="es">${esc(s.es)}</span>` : '';
+    setCard(esLine + esc(s.text).replace('___', '<span class="gap"></span>'), `Completa la frase · ${li + 1} de ${list.length}`, true);
+  } else {
+    // Nivel 3: oyes el inglés, los letreros vienen en español
+    const wd = list[li];
+    if (SND) {   // sonidos: los letreros son los sonidos, siempre en el mismo carril
+      order = SND.map(x => sndBoard(x.key));
+      data = { word: wd, answer: sndBoard(wd.sound) };
+    } else if (SUB) {   // pronunciación: letreros en inglés, con la pareja casi igual
+      order = shuffle([wd.en, ...phonicsWrong(wd.en)]);
+      data = { word: wd, answer: wd.en };
+    } else {
+      order = shuffle([wd.es, ...shuffle(WORDS.filter(w => w.en !== wd.en && w.es !== wd.es)).slice(0, 2).map(w => w.es)]);
+      data = { word: wd, answer: wd.es };
+    }
+    setCard('🔊', `Escucha · ${li + 1} de ${list.length} · toca para repetir`, false, true);
+    say(wd.en); spoke2 = false;
+    // Dos rezagados mientras escuchas (en el primer tramo no: que no aparezca un carro de golpe al arrancar)
+    if (li > 0) { lagLeft = 2; spawnRival('lag', lane); } else lagLeft = 0;
+  }
+  gate = makeGate(order, level === 2);
+  gate.position.z = level === 2 ? SPAWN_Z_L2 : SPAWN_Z;
+  scene.add(gate);
+  gateData = { ...data, correct: order.indexOf(data.answer), resolved: false };
+}
+$('card').addEventListener('pointerdown', e => e.stopPropagation());
+$('card').addEventListener('pointerup', e => { e.stopPropagation(); if (level === 3 && gateData && !gateData.resolved) say(gateData.word.en); });
+const carLane = () => LANES.reduce((best, x, i) => Math.abs(car.position.x - x) < Math.abs(car.position.x - LANES[best]) ? i : best, 0);
+const otherLane = cl => pick([0, 1, 2].filter(i => i !== cl));
+
+function resolveGate() {
+  gateData.resolved = true;
+  const cl = carLane(), ok = cl === gateData.correct, boards = gate.userData.boards;
+  boards.forEach((b, i) => { if (i !== gateData.correct) b.material[4].color.set(0x777777); });
+  boards[gateData.correct].userData.win = true;
+  passed.push(gate); gate = null;
+  const gd = gateData;
+  if (level === 1) {
+    queue.shift();
+    if (ok) {
+      sfx.good(); say(gd.word.en);
+      burst(new THREE.Vector3(car.position.x, 1.5, -0.5), 30);
+      speed = Math.min(37, speed + 0.8);
+      showToast(`✓ ${esc(gd.word.es)} = <b>${esc(gd.word.en)}</b> · ¡esquiva!`, 'good');
+      pendingWord = gd.word;
+      spawnRival('block', cl, place - 1);
+    } else {
+      sfx.bad(); shakeT = 0.35; miss(gd.word.en);
+      speed = Math.max(13, speed - 3);
+      showToast(`✗ ${esc(gd.word.es)} = <b>${esc(gd.word.en)}</b>`, 'bad');
+      queue.push(gd.word);                                   // a la cola: vuelve a salir
+      spawnRival('away', otherLane(cl), place - 1);
+    }
+    // La siguiente pregunta sale tras enseñar la respuesta, salvo que la que espera esquivar sea la última
+    if (queue.length) revealThen(`${esc(gd.word.es)} = <span class="fill">${esc(gd.word.en)}</span>`, false, spawnGate, ok);
+    else hideCard();
+    return;
+  }
+  // Niveles 2 y 3
+  const shown = level === 2 ? gd.sentence.text.replace('___', `<b>${esc(gd.answer)}</b>`) : SND ? `<b>${esc(gd.word.en)}</b> suena <b>${esc(gd.word.sound)}</b>` : `<b>${esc(gd.word.en)}</b> = ${esc(gd.word.es)}`;
+  if (ok) {
+    sfx.good(); say(level === 2 ? gd.sentence.text.replace('___', gd.answer) : gd.word.en);
+    burst(new THREE.Vector3(car.position.x, 1.5, -0.5), 30);
+    speed = Math.min(SPEED_L23_MAX, speed + 0.25);          // un poquito más rápido con cada acierto
+    if (place > 1) {                                         // nivel 3: acertar te sube un lugar
+      lead = 0; setPlace(place - 1); spawnRival('behind', otherLane(cl)); setTimeout(() => sfx.pass(), 200);
+      showToast(`✓ ${shown} · ¡vas en ${ord(place)}!`, 'good');
+    } else {
+      lead++; setPlace(1);
+      showToast(`✓ ${shown} · ventaja +${lead}`, 'good');
+    }
+  } else {
+    sfx.bad(); shakeT = 0.35; miss(gd.word.en);
+    loseGround(`✗ ${shown}`);
+  }
+  li++;
+  if (li < list.length) revealThen(level === 2
+      ? esc(gd.sentence.text).replace('___', `<span class="fill">${esc(gd.answer)}</span>`)
+      : SND ? `<span class="fill">${esc(gd.word.en)}</span>` : `<span class="fill">${esc(gd.word.en)}</span> = ${esc(gd.word.es)}`,
+    level === 2, spawnGate, ok);
+  else { hideCard(); level === 2 ? finishLevel2() : finishLevel3(); }
+}
+
+// Niveles 2 y 3: un error (o chocar con un rezagado). Yendo en 1° con ventaja, te alcanzan un poco;
+// sin ventaja, te rebasan. Así un error después de una racha no te tumba de golpe.
+function loseGround(msg) {
+  if (place === 1 && lead > 0) {
+    lead--; setPlace(1);
+    showToast(`${msg} · te alcanzan${lead ? ` (ventaja +${lead})` : ': ¡ya los traes pegados!'}`, 'bad');
+    return;
+  }
+  lead = 0; setPlace(place + 1);
+  if (chaser) { chaser.userData.kind = 'by'; chaser.userData.done = true; rivals.push(chaser); chaser = null; }   // el que te perseguía es el que te rebasa
+  else spawnRival('by', otherLane(carLane()));
+  setTimeout(() => sfx.pass(), 250);
+  showToast(`${msg} · te rebasaron: vas en ${ord(place)}`, 'bad');
+}
+
+// Nivel 1: el carro que te ganaste llegó a tu altura. ¿Lo esquivaste?
+function resolveBlock(r, crashed) {
+  r.userData.done = true;
+  const w = pendingWord; pendingWord = null;
+  if (crashed) {
+    sfx.crash(); shakeT = 0.6; miss(w.en);
+    speed = Math.max(13, speed - 4);
+    r.userData.kind = 'away';                                // te gana y se va
+    showToast(`💥 ¡Lo chocaste! <b>${esc(w.en)}</b> vuelve a salir`, 'bad');
+    queue.push(w);
+    if (!gate && !revealNext) spawnGate();
+  } else {
+    sfx.pass();
+    setPlace(place - 1);
+    showToast(`💨 ¡Rebasaste! Vas en ${ord(place)}`, 'info');
+    if (place <= 1) winLevel1();
+    else if (!gate && !revealNext && queue.length) spawnGate();
+  }
+}
+// Nivel 3: un rezagado llegó a tu altura. Si lo chocas, cuenta como un error (pierdes un lugar).
+function resolveLag(r, crashed) {
+  r.userData.done = true;
+  if (crashed) {
+    sfx.crash(); shakeT = 0.6; r.userData.kind = 'away';
+    loseGround('💥 ¡Lo chocaste!');
+  } else sfx.pass();
+  lagLeft--;
+  if (lagLeft > 0 && gate && gate.position.z < -45) spawnRival('lag', lane);   // el segundo sale en tu carril
+}
+
+function startCountdown(sp) {
+  state = 'countdown';
+  ['3', '2', '1', 'GO!'].forEach((s, i) => setTimeout(() => {
+    bigText(s); sfx.beep(i === 3);
+    if (i === 3) { state = 'playing'; speed = sp; spawnGate(); }
+  }, 250 + i * 750));
+}
+function clearRoad() {
+  passed.forEach(disposeObj); passed.length = 0;
+  if (gate) { disposeObj(gate); gate = null; }
+  rivals.forEach(disposeObj); rivals.length = 0;
+}
+function prep(lv) {
+  clearRoad();
+  if (chaser) { disposeObj(chaser); chaser = null; }
+  level = lv; lane = 1; speed = 6; pendingWord = null; gateData = null; lead = 0; revealT = 0; revealNext = null;
+  $('subtitle').textContent = SND ? 'Escucha el sonido' : SUB ? `Pronunciación · ${SUB.id} ${SUB.title}` : LEVEL_NAME[lv];
+  ['welcome', 'over', 'lvlPanel'].forEach(id => $(id).classList.add('hidden'));
+  hideCard();
+}
+function newGame() {
+  if (ONE()) { misses = new Map(); return startLevel3(PH_START); }
+  setCkpt(null); misses = new Map();
+  if (ATT) ATT.fresh();                                    // desde el nivel 1 = intento nuevo
+  prep(1);
+  queue = shuffle(WORDS).slice(0, l1Count());
+  setPlace(queue.length + 1, false);
+  startCountdown(SPEED_L1);
+}
+function startLevel2() {
+  prep(2);
+  const n = Math.min(PLAY2, Math.max(3, SENTENCES.length - 2));   // siempre se producen más de las que se juegan
+  list = shuffle(SENTENCES).slice(0, n); li = 0;
+  lead = 1;                                                // premio por ganar el nivel 1: un error de colchón
+  setPlace(1, false);
+  startCountdown(SPEED_L23);
+}
+function startLevel3(startPlace) {
+  prep(3);
+  l3start = startPlace || 1;
+  // Alcanzan las palabras para subir hasta el 1° aunque arranques hasta atrás (+1 de margen)
+  const n = SND ? Math.min(WORDS.length, SND_PLAY) : Math.min(WORDS.length, Math.max(PLAY2, l3start + 1));
+  list = shuffle(WORDS).slice(0, n); li = 0;
+  setPlace(l3start, false);
+  startCountdown(SPEED_L23);
+}
+function startFromCkpt() {
+  const c = getCkpt();
+  if (!c) return newGame();
+  if (c.lvl === 2 && SENTENCES.length >= 3) return startLevel2();
+  return startLevel3(c.place || 1);
+}
+
+/* ---------- Pantallas entre niveles ---------- */
+function showPanel({ icon, title, lead, rows, btn, onGo }) {
+  $('lpIcon').textContent = icon; $('lpTitle').textContent = title; $('lpLead').innerHTML = lead;
+  $('lpRows').innerHTML = rowsHtml(rows); $('lpBtn').textContent = btn;
+  $('lpBtn').onclick = () => { sfx.init(); onGo(); };
+  state = 'between'; $('lvlPanel').classList.remove('hidden');
+  if (AUTO) setTimeout(() => $('lpBtn').click(), 600);
+}
+const ordEn = n => n + (n % 10 === 1 && n % 100 !== 11 ? 'st' : n % 10 === 2 && n % 100 !== 12 ? 'nd' : n % 10 === 3 && n % 100 !== 13 ? 'rd' : 'th');
+const L2_ROWS = () => EN
+  ? [['📝', 'A <b>sentence with a gap</b> appears: take the lane with the missing word.'],
+     ['🥇', 'You start 1st with a <b>+1 lead</b>; each right answer adds one.'],
+     ['💨', 'A mistake costs you your lead; <b>with no lead, they pass you</b>.']]
+  : [['📝', 'Sale una <b>frase con hueco</b>: métete al carril de la palabra que falta.'],
+     ['🥇', 'Arrancas en 1° con <b>+1 de ventaja</b>; cada acierto suma.'],
+     ['💨', 'Un error te quita ventaja; <b>sin ventaja, te rebasan</b>.']];
+const L3_ROWS = p => EN
+  ? [['🎧', 'You hear an <b>English</b> word; the signs are in <b>Spanish</b>. Tap the card to hear it again.'],
+     ['🚙', 'Dodge the two cars in your lane; crash and you drop a place.'],
+     ['🏁', `You start in <b>${ordEn(p)}</b> place; each right answer moves you up. <b>Finish 1st</b> to win.`]]
+  : [['🎧', 'Oyes una palabra en <b>inglés</b>; los letreros vienen en <b>español</b>. Toca la tarjeta para oírla otra vez.'],
+     ['🚙', 'Esquiva a los dos carros de tu carril; si chocas, bajas un lugar.'],
+     ['🏁', `Arrancas en <b>${ord(p)}</b> lugar; cada acierto te sube uno. <b>Llega en 1°</b> para ganar.`]];
+function winLevel1() {
+  state = 'between'; hideCard();
+  sfx.win(); burst(new THREE.Vector3(car.position.x, 2, -2), 90); bigText('¡1°!');
+  const hasL2 = SENTENCES.length >= 3;
+  const n1 = ATT ? ATT.stars(false) : null, why1 = ATT ? ATT.why(false, 'ganar el nivel 3') : '';
+  if (FROM_BOOK) BP.markReto('carriles', n1);
+  const starsLead = n1 ? `<div class="stars">${starsHtml(n1)}</div><span class="stars-why">${esc(why1)}</span><br>` : '';
+  setCkpt(hasL2 ? { lvl: 2 } : { lvl: 3, place: 1 });
+  setTimeout(() => showPanel(hasL2
+    ? { icon: '🏆', title: '¡1er lugar! Reto superado', btn: 'Seguir al nivel 2', onGo: startLevel2, rows: L2_ROWS(),
+        lead: starsLead + 'Ya cumpliste con esta actividad. Si tienes tiempo, juega el nivel 2 para subir tu prestigio; si no, vuelve más tarde: aquí te espera.' }
+    : { icon: '🏆', title: '¡1er lugar! Reto superado', btn: 'Jugar el nivel 3', onGo: () => startLevel3(1), rows: L3_ROWS(1),
+        lead: starsLead + 'Ya cumpliste con esta actividad. El siguiente nivel requiere que escuches: si tienes tiempo y puedes oír, dale a jugar; si no, vuelve más tarde a este mismo nivel.' }), 1700);
+}
+function finishLevel2() {
+  state = 'between';
+  const b = l2best(); if (!b || place < b) store.set(`periplo-carriles-l2-${BANK_KEY}`, place);
+  setCkpt({ lvl: 3, place });
+  if (place === 1) { sfx.win(); burst(new THREE.Vector3(car.position.x, 2, -2), 60); }
+  setTimeout(() => showPanel({
+    icon: place === 1 ? '🥇' : place === 2 ? '🥈' : place === 3 ? '🥉' : '🏁',
+    title: '¡Ya superaste el nivel 2!', btn: 'Jugar el nivel 3', onGo: () => startLevel3(place), rows: L3_ROWS(place),
+    lead: `Llegaste en <b>${ord(place)}</b> lugar. ¡Estás en racha! El siguiente nivel requiere que escuches: si tienes tiempo y puedes oír, dale a jugar; si no, vuelve más tarde a este mismo nivel.`
+  }), 1300);
+}
+function finishLevel3() {
+  const won = place === 1;
+  // Pronunciación y sonidos: terminar la carrera ya es el reto; el lugar da las estrellas.
+  // Cinta: ganar el nivel 3 = todo el juego (con lo opcional).
+  const stars = ONE() ? placeStars(place) : won && ATT ? ATT.stars(true) : null;
+  const why = ONE() ? (won ? '¡Llegaste en 1°!' : 'Llega en 1° para ⭐⭐⭐.') : stars ? ATT.why(true) : '';
+  if (stars && FROM_BOOK) BP.markReto('carriles', stars);
+  if (won) { setCkpt(null); sfx.win(); burst(new THREE.Vector3(car.position.x, 2, -2), 120); bigText('¡1°!'); }
+  else setCkpt({ lvl: 3, place: l3start });                 // reintenta desde el mismo lugar
+  state = 'over';
+  setTimeout(() => {
+    $('endIcon').textContent = won ? '🏆' : '🏁';
+    $('endTitle').textContent = won ? '¡Ganaste el juego!' : `Llegaste en ${ord(place)} lugar`;
+    $('endMsg').textContent = SND ? (won ? 'Distinguiste los sonidos y llegaste en 1er lugar.' : 'Terminaste la carrera: ya cuenta.')
+      : SUB ? (won ? 'Distinguiste las palabras y llegaste en 1er lugar.' : 'Terminaste la carrera: ya cuenta.')
+      : won ? 'Pasaste los tres niveles y llegaste en 1er lugar.' : 'Para ganar el juego tienes que llegar en 1° en el nivel 3.';
+    $('endSub').textContent = ONE() ? (won ? '' : `Si quieres más estrellas, arrancas otra vez en ${ord(PH_START)}.`)
+      : won ? 'La próxima vez que entres, la carrera empieza desde el nivel 1.' : `Puedes reintentarlo ahora o volver más tarde: arrancas otra vez en ${ord(l3start)}.`;
+    $('endStars').hidden = $('endWhy').hidden = !stars;
+    if (stars) { $('endStars').innerHTML = starsHtml(stars); $('endWhy').textContent = why; }
+    const vb = $('vocab'); vb.innerHTML = '';
+    (SND ? list : WORDS).forEach(w => {     // sonidos: solo las que salieron (el banco trae 90)
+      const b = document.createElement('button'); if (misses.get(w.en)) b.className = 'miss';
+      b.innerHTML = `<b>${esc(w.en)}</b><small>${esc(SND ? w.sound : w.es)}</small>`;
+      b.onclick = () => say(w.en); vb.appendChild(b);
+    });
+    const b = l2best();
+    $('record').textContent = misses.size ? `En rosa: las que te costaron (${misses.size}).` : '¡Sin un solo error!';
+    if (b) $('record').textContent += ` · Mejor llegada en nivel 2: ${ord(b)}`;
+    $('againBtn').textContent = won || ONE() ? 'Jugar de nuevo' : 'Reintentar el nivel 3';
+    $('againBtn').onclick = () => { sfx.init(); won || ONE() ? newGame() : startLevel3(l3start); };
+    $('exitBtn').hidden = STUDENT && !window.PERIPLO_HOME_URL;
+    $('studentExit').hidden = !STUDENT || !!window.PERIPLO_HOME_URL;
+    $('over').classList.remove('hidden');
+  }, 1300);
+}
+
+/* ---------- Bienvenida: según dónde te quedaste ---------- */
+const L1_ROWS = () => EN
+  ? [['🇲🇽', 'A Spanish word appears at the top; three English signs come down the lanes.'],
+     ['👉', 'Move to the lane with the translation: arrows, swipe or tap a side.'],
+     ['🚙', 'Get it right and a car appears: <b>dodge it to pass it</b>.'],
+     ['🏆', '<b>Reach 1st place</b> to beat the challenge.']]
+  : [['🇲🇽', 'Arriba sale una palabra en español; abajo, tres letreros en inglés.'],
+     ['👉', 'Cámbiate al carril de la traducción: flechas, deslizando o tocando un lado.'],
+     ['🚙', 'Si aciertas, sale un carro: <b>esquívalo y lo rebasas</b>.'],
+     ['🏆', '<b>Llega al 1er lugar</b> para superar el reto.']];
+function renderWelcome() {
+  if (SND) {
+    $('wIcon').textContent = '🎧'; $('wTitle').textContent = 'Instrucciones de la dinámica';
+    $('wLead').hidden = false; $('wLead').innerHTML = `Los sonidos: <b>${SND.map(x => esc(x.key) + (x.ex ? ' (' + esc(x.ex) + ')' : '')).join(' · ')}</b>`;
+    $('wRows').innerHTML = rowsHtml([
+      ['🎧', 'Oyes una palabra en inglés. Toca la tarjeta para oírla otra vez.'],
+      ['👉', 'Los letreros son <b>sonidos</b>: métete al del sonido que oíste (siempre en el mismo carril).'],
+      ['🏁', `Arrancas en ${ord(PH_START)} lugar; cada acierto te sube uno. <b>Llega en 1°</b> para ⭐⭐⭐.`]]);
+    $('startBtn').textContent = 'Entendido, ¡A jugar!'; $('fromStartBtn').hidden = true;
+    return;
+  }
+  if (SUB) {
+    $('wIcon').textContent = '🎧'; $('wTitle').textContent = 'Instrucciones de la dinámica';
+    $('wLead').hidden = false; $('wLead').innerHTML = `Pronunciación · <b>${esc(SUB.id)} ${esc(SUB.title)}</b>`;
+    $('wRows').innerHTML = rowsHtml([
+      ['🎧', 'Oyes una palabra en inglés. Toca la tarjeta para oírla otra vez.'],
+      ['👉', 'Los tres letreros se escriben casi igual (<b>hat · hate</b>): métete al de la que oíste.'],
+      ['🏁', `Arrancas en ${ord(PH_START)} lugar; cada acierto te sube uno. <b>Llega en 1°</b> para ⭐⭐⭐.`]]);
+    $('startBtn').textContent = 'Entendido, ¡A jugar!'; $('fromStartBtn').hidden = true;
+    return;
+  }
+  const c = getCkpt(), lv = c ? (c.lvl === 2 && SENTENCES.length < 3 ? 3 : c.lvl) : 1;
+  if (lv === 1) {
+    $('wIcon').textContent = '🏎️'; $('wTitle').textContent = EN ? 'How to play' : 'Instrucciones de la dinámica';
+    $('wLead').hidden = true; $('wRows').innerHTML = rowsHtml(L1_ROWS());
+    $('startBtn').textContent = EN ? "Let's race!" : 'Entendido, ¡A jugar!'; $('fromStartBtn').hidden = true;
+  } else {
+    $('wIcon').textContent = lv === 2 ? '📝' : '🎧'; $('wTitle').textContent = `Sigues en el nivel ${lv}`;
+    $('wLead').hidden = false;
+    $('wLead').innerHTML = lv === 2 ? 'El reto ya lo superaste. Aquí sigues, por el orgullo.'
+      : `El reto ya lo superaste y terminaste el nivel 2. Este nivel requiere que escuches: si ahorita no puedes oír, vuelve más tarde.`;
+    $('wRows').innerHTML = rowsHtml(lv === 2 ? L2_ROWS() : L3_ROWS(c.place || 1));
+    $('startBtn').textContent = `Seguir en el nivel ${lv}`; $('fromStartBtn').hidden = false;
+  }
+}
+
+$('startBtn').onclick = async () => { sfx.init(); try { await document.fonts.load('700 80px Fredoka'); } catch (e) {} startFromCkpt(); };
+$('fromStartBtn').onclick = () => { sfx.init(); newGame(); };
+$('lpExit').onclick = $('exitBtn').onclick = () => { location.href = homeUrl(); };
+// Reiniciar (hoja de Pausa): repite el nivel en el que vas
+const restart = () => { sfx.init(); ONE() ? newGame() : level === 1 ? newGame() : level === 2 ? startLevel2() : startLevel3(l3start); };
+if (window.PeriploGamebar) window.PeriploGamebar.onRestart(restart);
+else addEventListener('load', () => window.PeriploGamebar && window.PeriploGamebar.onRestart(restart));
+
+(function boot() {
+  const sb = $('startBtn');
+  const ck = FROM_BOOK ? BP.entry().then(e => { ckptCache = (e && e.ckpt) || null; return ONE() ? null : ATT.resume(); }) : Promise.resolve();
+  Promise.all([loadDeck(), ck]).then(() => { sb.disabled = false;
+    if (params.get('auto') && params.get('lvl')) setCkpt({ lvl: +params.get('lvl'), place: +(params.get('place') || 1) });   // solo pruebas
+    renderWelcome(); setPlace(l1Count() + 1, false); });
+})();
+
+/* ================= Controles ================= */
+function move(dir) { if (state === 'playing' || state === 'countdown') lane = Math.max(0, Math.min(2, lane + dir)); }
+addEventListener('keydown', e => {
+  if (paused) return;
+  if (['ArrowLeft', 'a', 'A'].includes(e.key)) { move(-1); e.preventDefault(); }
+  if (['ArrowRight', 'd', 'D'].includes(e.key)) { move(1); e.preventDefault(); }
+});
+// Turbo (29-nov, Israel): si ya sabes la respuesta y vas en su carril, mantén presionado para llegar más
+// rápido. Todo el mundo avanza al doble (letreros y carros); si chocas o te equivocas, es cosa tuya.
+// Teclado: ↑ / W / espacio. No cambia de carril: el toque no llega a la carretera.
+let turboHeld = false, turboMul = 1;
+const TURBO_X = 2.2;
+const turboBtn = $('turbo');
+const turboSet = on => { turboHeld = on; turboBtn.classList.toggle('on', on); };
+turboBtn.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); try { turboBtn.setPointerCapture(e.pointerId); } catch (_) {} turboSet(true); });
+['pointerup', 'pointercancel', 'lostpointercapture'].forEach(ev => turboBtn.addEventListener(ev, e => { e.stopPropagation(); turboSet(false); }));
+turboBtn.addEventListener('contextmenu', e => e.preventDefault());
+addEventListener('keydown', e => { if (state === 'playing' && ['ArrowUp', 'w', 'W', ' '].includes(e.key)) { turboSet(true); e.preventDefault(); } });
+addEventListener('keyup', e => { if (['ArrowUp', 'w', 'W', ' '].includes(e.key)) turboSet(false); });
+addEventListener('blur', () => turboSet(false));
+addEventListener('periplo:pause', () => turboSet(false));
+// Deslizar o tocar un lado de la pantalla (solo sobre la carretera, no sobre los paneles)
+let touch = null;
+stageEl.addEventListener('pointerdown', e => { touch = { x: e.clientX, y: e.clientY, moved: false }; });
+stageEl.addEventListener('pointermove', e => {
+  if (!touch || touch.moved || paused) return;
+  const dx = e.clientX - touch.x;
+  if (Math.abs(dx) > 30 && Math.abs(dx) > Math.abs(e.clientY - touch.y)) { move(dx > 0 ? 1 : -1); touch.moved = true; }
+});
+stageEl.addEventListener('pointerup', e => {
+  if (touch && !touch.moved && !paused) { const r = stageEl.getBoundingClientRect(); move(e.clientX - r.left < r.width / 2 ? -1 : 1); }
+  touch = null;
+});
+stageEl.addEventListener('pointercancel', () => { touch = null; });
+
+/* ================= Piloto automático (solo pruebas: ?auto=1, ?auto=mal falla 1 de 4 y choca 1 de 4) ================= */
+const AUTO = params.get('auto');
+let autoPlan = null;
+function autopilot() {
+  if (!AUTO || state !== 'playing') return;
+  const block = rivals.find(r => (r.userData.kind === 'block' || r.userData.kind === 'lag') && !r.userData.done);
+  if (block) {
+    if (block.userData.auto === undefined) block.userData.auto = AUTO === 'mal' && Math.random() < 0.25 ? 'crash' : 'dodge';
+    if (block.userData.auto === 'dodge' && Math.abs(LANES[lane] - block.position.x) < 1) lane = lane === 1 ? 0 : 1;
+    if (block.userData.auto === 'crash') lane = block.userData.lane;
+    return;
+  }
+  if (gate && gate.position.z > -40) {
+    if (autoPlan !== gate) { autoPlan = gate; gate.userData.auto = AUTO === 'mal' && Math.random() < 0.25 ? (gateData.correct + 1) % 3 : gateData.correct; }
+    lane = gate.userData.auto;
+  }
+}
+if (AUTO) addEventListener('load', () => setTimeout(() => document.getElementById('startBtn').click(), +(params.get('wait') || 1.5) * 1000));
+window.__carriles = () => ({ state, level, place, queue: queue.length, speed: +speed.toFixed(1), li, rivals: rivals.length, lead, chaserZ: chaser ? +chaser.position.z.toFixed(1) : null, ckpt: getCkpt(),
+  overlap: chaser ? rivals.filter(r => r !== chaser && Math.abs(r.position.x - chaser.position.x) < 1.3 && Math.abs(r.position.z - chaser.position.z) < 2.6).length : 0 });
+
+/* ================= Loop ================= */
+const clock = new THREE.Clock();
+let t = 0;
+function tick() {
+  let dt = Math.min(clock.getDelta(), 0.05) * (+params.get('fast') || 1);
+  if (paused) dt = 0;
+  t += dt;
+  if (state === 'over' || state === 'between') speed = Math.max(state === 'over' ? 0 : 6, speed - 14 * dt);
+  if (state === 'countdown') speed = Math.min(6, speed + dt * 4);
+  const turboOn = turboHeld && state === 'playing';
+  turboMul += ((turboOn ? TURBO_X : 1) - turboMul) * Math.min(1, dt * 6);
+  if (turboBtn.hidden !== (state !== 'playing')) { turboBtn.hidden = state !== 'playing'; if (turboBtn.hidden) turboSet(false); }
+  const dz = speed * turboMul * dt;
+  autopilot();
+
+  curbTex.offset.y -= dz / 4;
+  for (const d of dashes) { d.position.z += dz; if (d.position.z > 15) d.position.z -= 168; }
+  for (const p of props) { p.position.z += dz; if (p.position.z > 15) p.position.z -= PROP_SPAN; }
+  for (const c of clouds) { c.position.x += dt * 0.6; if (c.position.x > 50) c.position.x = -50; }
+
+  // Tu carro
+  const tx = LANES[lane], diff = tx - car.position.x;
+  car.position.x += diff * Math.min(1, dt * 10);
+  car.rotation.y = -diff * 0.18; car.rotation.z = -diff * 0.06;
+  car.position.y = Math.abs(Math.sin(t * 14)) * 0.05 * Math.min(1, speed / 10);
+  for (const w of car.userData.wheels) w.rotation.x -= dz / 0.38;
+
+  // Rivales: se mueven respecto a ti
+  for (let i = rivals.length - 1; i >= 0; i--) {
+    const r = rivals[i], k = r.userData.kind;
+    if (k === 'block') r.position.z += dz * 0.6;           // tú vas más rápido: se te acerca
+    else if (k === 'lag' || k === 'behind') r.position.z += dz * 0.95 + dt * 2; // casi parados: se te vienen encima
+    else if (k === 'away') r.position.z -= dz * 0.5 + dt * 4; // te gana: se va
+    else r.position.z -= dz * 0.8 + dt * 6;                // te rebasa por un lado
+    for (const w of r.userData.wheels) w.rotation.x -= (k === 'block' ? dz * 0.4 : k === 'lag' || k === 'behind' ? dz * 0.1 : dz * 1.5) / 0.38;
+    if (k === 'block' && !r.userData.done && state === 'playing') {
+      if (r.position.z > -2.7 && Math.abs(r.position.x - car.position.x) < 1.45) {
+        r.position.z = -2.75; resolveBlock(r, true);       // choque
+      } else if (r.position.z > 2.7) resolveBlock(r, false); // ya quedó atrás: rebasado
+    }
+    if (k === 'lag' && !r.userData.done && state === 'playing') {
+      if (r.position.z > -2.7 && r.position.z < 2.7 && Math.abs(r.position.x - car.position.x) < 1.45) { r.position.z = -2.75; resolveLag(r, true); }
+      else if (r.position.z > 2.7) resolveLag(r, false);
+    }
+    if (r.position.z > 25 || r.position.z < -90) { disposeObj(r); rivals.splice(i, 1); }
+  }
+
+  // Perseguidor: con ventaja 0 lo traes pegado; con 1, cerca; con 2 se asoma; con 3+ ya no se ve
+  const wantChaser = level >= 2 && place === 1 && (state === 'playing' || state === 'countdown');
+  if (wantChaser && !chaser) { chaser = makeCar(pick(RIVAL_COLORS)); chaser.position.set(LANES[lane === 0 ? 1 : 0], 0, 16); chaser.userData.kind = 'chaser'; scene.add(chaser); }
+  if (chaser && !wantChaser && state !== 'playing') { disposeObj(chaser); chaser = null; }
+  if (chaser) {
+    const tz = [1.8, 3.9, 6.8][lead] ?? 16;
+    chaser.position.z += (tz - chaser.position.z) * Math.min(1, dt * 1.5);
+    const myLane = lane, cx = chaser.position.x, cz = chaser.position.z;
+    const cLane = LANES.reduce((b, x, i) => Math.abs(cx - x) < Math.abs(cx - LANES[b]) ? i : b, 0);
+    // También esquiva a los demás carros (rezagados, los que rebasa): nada de atravesarlos como fantasma.
+    // Un carril está tapado si hay un carro en él poquito adelante o a su altura.
+    const blocker = i => rivals.find(r => r !== chaser && Math.abs(r.position.x - LANES[i]) < 1.5 && r.position.z > cz - 7 && r.position.z < cz + 2.6);
+    let goal = chaser.userData.goal ?? cLane;
+    if (goal === myLane || blocker(goal)) {
+      const free = [0, 1, 2].filter(i => i !== myLane && !blocker(i)).sort((a, b) => Math.abs(a - cLane) - Math.abs(b - cLane));
+      if (free.length) goal = free[0];
+      else if (goal === myLane) goal = cLane === myLane ? (myLane === 1 ? 0 : 1) : cLane;
+    }
+    chaser.userData.goal = goal;
+    chaser.position.x += (LANES[goal] - cx) * Math.min(1, dt * 3);
+    // Sin carril libre: frena detrás del que le estorba (en el carril donde va y en el que está entrando).
+    [cLane, goal].forEach(i => { const b = blocker(i); if (b && b.position.z < cz + 0.5 && Math.abs(b.position.x - chaser.position.x) < 1.6) chaser.position.z = Math.max(cz, b.position.z + 3.2); });
+    for (const w of chaser.userData.wheels) w.rotation.x -= dz / 0.38;
+  }
+
+  // Letreros
+  if (gate) {
+    gate.position.z += dz;
+    if (gate.userData.fade < 1) {   // nivel 2: fundido de entrada de los letreros
+      gate.userData.fade = Math.min(1, gate.userData.fade + dt * 2.5);
+      gate.userData.boards.forEach(b => { b.material[4].opacity = gate.userData.fade; });
+    }
+    // Nivel 3: la repite una vez antes de que los letreros se alcancen a leer
+    if (level === 3 && state === 'playing' && !spoke2 && gate.position.z > -58) { spoke2 = true; say(gateData.word.en); }
+    if (state === 'playing' && !gateData.resolved && gate.position.z >= 0) resolveGate();
+  }
+  for (let i = passed.length - 1; i >= 0; i--) {
+    const g = passed[i];
+    g.position.z += dz;
+    g.userData.boards.forEach(b => { if (b.userData.win) b.scale.setScalar(1 + Math.sin(t * 18) * 0.06); });
+    if (g.position.z > 25) { disposeObj(g); passed.splice(i, 1); }
+  }
+
+  for (let i = confetti.length - 1; i >= 0; i--) {
+    const c = confetti[i], u = c.userData;
+    u.v.y -= 14 * dt; c.position.addScaledVector(u.v, dt);
+    c.rotation.x += u.r.x * dt; c.rotation.y += u.r.y * dt; u.life -= dt;
+    if (u.life <= 0) { scene.remove(c); c.material.dispose(); confetti.splice(i, 1); }
+  }
+  if (toastTimer > 0) { toastTimer -= dt; if (toastTimer <= 0) $('toast').className = ''; }
+  if (revealNext && state === 'playing') { revealT -= dt; if (revealT <= 0) { const f = revealNext; revealNext = null; f(); } }
+
+  // Prisa de mentiritas (niveles 2 y 3): lente más abierta y líneas de viento; la velocidad real no cambia
+  const wantBoost = (level >= 2 && state === 'playing' ? 1 : 0) + (turboOn ? 0.6 : 0);   // el turbo abre más la lente
+  boost += (wantBoost - boost) * Math.min(1, dt * 2);
+  if (Math.abs(camera.fov - (baseFov + 11 * boost)) > 0.01) { camera.fov = baseFov + 11 * boost; camera.updateProjectionMatrix(); }
+  for (const l of windLines) {
+    l.position.z += dt * (55 + l.userData.v) * boost + dt * 2;
+    if (l.position.z > 9) { l.position.z = -40 - Math.random() * 20; l.position.x = (Math.random() < 0.5 ? -1 : 1) * (3 + Math.random() * 5); l.position.y = 0.4 + Math.random() * 4; }
+    l.material.opacity = 0.55 * boost;
+  }
+
+  shakeT = Math.max(0, shakeT - dt);
+  const shake = shakeT * 0.9 + boost * 0.05;
+  camera.position.set(car.position.x * 0.35 + (Math.random() - .5) * shake, camBase.y + (Math.random() - .5) * shake, camBase.z);
+  camera.lookAt(car.position.x * 0.35, 1, -8);
+  sun.position.set(car.position.x + 6, 14, 6);
+  sun.target.position.set(car.position.x, 0, -8);
+
+  // Si el letrero que viene pasa por detrás de la tarjeta, la tarjeta se aclara para dejarlo leer.
+  const cardEl = $('card');
+  let behind = false;
+  if (gate && cardEl.style.visibility === 'visible') {
+    boardTop.set(0, 3.65, gate.position.z).project(camera);
+    const py = (1 - boardTop.y) / 2 * stageEl.clientHeight;
+    behind = boardTop.z < 1 && py < cardEl.offsetTop + cardEl.offsetHeight + 4;
+  }
+  if (behind !== cardEl.classList.contains('see-through')) cardEl.classList.toggle('see-through', behind);
+
+  renderer.render(scene, camera);
+  requestAnimationFrame(tick);
+}
+tick();
+</script>
+<script src="periplo-sound.js"></script>
+<script src="periplo-gamebar.js"></script>
+</body>
+</html>

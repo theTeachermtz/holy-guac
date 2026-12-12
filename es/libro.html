@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Holy Guac</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🥑</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../periplo.css">
+<script>(function(){try{
+  var d = localStorage.getItem('periplo-portal-theme') === 'dark';
+  document.documentElement.setAttribute('data-theme', d ? 'dark' : 'light');
+  document.documentElement.style.background = d ? '#120F26' : '#F6DEB4';
+}catch(e){}})();</script>
+<style>
+  /* Holy Guac (es/): portal ligero. Paradas en orden; cada juego se abre al terminar el anterior.
+     El avance vive en el navegador (localStorage hg-progress, lo marcan los juegos); el nombre en hg-name.
+     Notebook: una tabla desplegable (<details>) por cada Israel explica terminado; la más nueva abierta.
+     La primera vez, Israel (intro de es/periplo-israel.js, con su voz) pide el nombre y explica el libro; hg-intro = ya la vio. */
+  :root { --bg: radial-gradient(120% 80% at 50% -10%, #FFF4DD 0%, #FCEAC9 55%, #F6DEB4 100%);
+    --ink: #33303B; --ink2: #8A8295; --card: #FFFFFF; --edge: #E9D3AE; --green: #22B26A; --green2: #178A4F;
+    --lock: #E8DCC6; --lockInk: #A99D88; }
+  :root[data-theme="dark"] { --bg: radial-gradient(120% 80% at 50% -10%, #2A2350 0%, #1E1840 55%, #120F26 100%);
+    --ink: #FBF7FF; --ink2: #A79FC9; --card: #2A2350; --edge: #15102E; --green: #2ED27E; --green2: #19914F;
+    --lock: #241E45; --lockInk: #6E6799; }
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+  /* periplo.css le pone overflow:hidden al body (los juegos no scrollean); el portal sí baja. */
+  body{font-family:Nunito,sans-serif;min-height:100dvh;background:var(--bg);color:var(--ink);overflow-y:auto;}
+  .wrap{max-width:480px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 18px) 18px calc(env(safe-area-inset-bottom) + 28px);}
+  header{display:flex;align-items:center;gap:12px;margin-bottom:6px;}
+  .badge{width:46px;height:46px;border-radius:14px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:24px;
+    background:linear-gradient(150deg,var(--green),var(--green2));}
+  h1{font-family:Fredoka,sans-serif;font-weight:700;font-size:22px;line-height:1.1;}
+  .sub{color:var(--ink2);font-weight:700;font-size:14px;}
+  .hello{font-family:Fredoka,sans-serif;font-weight:600;font-size:19px;margin:18px 2px 4px;}
+  .hint{color:var(--ink2);font-weight:700;font-size:14px;margin:0 2px 18px;}
+  .path{position:relative;display:flex;flex-direction:column;gap:14px;}
+  .path:before{content:"";position:absolute;left:36px;top:30px;bottom:30px;width:4px;border-radius:4px;background:var(--edge);}
+  .stop{position:relative;display:flex;align-items:center;gap:14px;padding:12px 14px 12px 12px;border-radius:20px;
+    background:var(--card);border:2px solid var(--edge);text-decoration:none;color:inherit;box-shadow:0 4px 0 var(--edge);}
+  .num{width:50px;height:50px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;
+    font-family:Fredoka,sans-serif;font-weight:700;font-size:22px;color:#fff;background:linear-gradient(150deg,var(--green),var(--green2));z-index:1;}
+  .txt{flex:1;min-width:0;}
+  .name{font-family:Fredoka,sans-serif;font-weight:600;font-size:18px;}
+  .what{color:var(--ink2);font-weight:700;font-size:13.5px;}
+  .tag{font-weight:900;font-size:12px;padding:5px 10px;border-radius:99px;white-space:nowrap;}
+  .stop.next{border-color:var(--green);box-shadow:0 4px 0 var(--green2);animation:pulse 1.6s ease-in-out infinite;}
+  .stop.next .tag{background:var(--green);color:#fff;}
+  .stop.done .tag{background:transparent;color:var(--green);}
+  .stop.locked{background:var(--lock);box-shadow:none;cursor:default;}
+  .stop.locked .num{background:var(--lockInk);}
+  .stop.locked .name,.stop.locked .what{color:var(--lockInk);}
+  .stop.locked .tag{color:var(--lockInk);}
+  .stop.soon{border-style:dashed;}
+  @keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.025)}}
+  .ask{background:var(--card);border:2px solid var(--edge);border-radius:20px;padding:18px;margin-top:20px;}
+  .ask p{font-family:Fredoka,sans-serif;font-weight:600;font-size:18px;margin-bottom:12px;}
+  .ask input{width:100%;font:800 18px Nunito,sans-serif;padding:12px 14px;border-radius:14px;border:2px solid var(--edge);
+    background:transparent;color:var(--ink);outline:none;}
+  .ask input:focus{border-color:var(--green);}
+  .ask button{margin-top:12px;width:100%;font:700 18px Fredoka,sans-serif;color:#fff;border:0;border-radius:16px;padding:13px;
+    background:linear-gradient(150deg,var(--green),var(--green2));box-shadow:0 4px 0 var(--green2);}
+  .ask button:disabled{opacity:.45;}
+  /* Intro: Israel habla, una burbuja por toque */
+  .intro{min-height:calc(100dvh - 150px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:10px 0;}
+  .intro.tap{cursor:pointer;}
+  .bubble{width:100%;background:var(--card);border:2px solid var(--edge);border-radius:20px;padding:16px 18px;box-shadow:0 4px 0 var(--edge);
+    font-weight:700;font-size:17.5px;line-height:1.4;animation:fu .3s ease-out;}
+  .bubble i{color:var(--green2);}
+  .face{display:flex;flex-direction:column;align-items:center;gap:2px;}
+  .face span{font-size:72px;line-height:1;}
+  .face small{font-weight:900;font-size:11px;color:var(--ink2);letter-spacing:1px;text-transform:uppercase;}
+  .intro .ask{width:100%;margin:0;}
+  .more{color:var(--ink2);font-weight:800;font-size:12px;}
+  .replay{display:block;margin:22px auto 0;background:none;border:0;color:var(--ink2);font:800 13px Nunito,sans-serif;text-decoration:underline;cursor:pointer;}
+  /* Barra de abajo (como el libro de inglés): Path (camino) · Notebook (tablas guardadas) · In class (juegos de la clase presencial) */
+  .bnav{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;justify-content:center;
+    background:var(--card);border-top:2px solid var(--edge);padding:6px 10px calc(env(safe-area-inset-bottom) + 6px);}
+  .bnav .in{display:flex;gap:4px;width:100%;max-width:480px;}
+  .bnav button{flex:1;border:0;border-radius:14px;padding:6px 4px;background:transparent;color:var(--ink2);cursor:pointer;
+    display:flex;flex-direction:column;align-items:center;gap:1px;font:700 13px Fredoka,sans-serif;}
+  .bnav button .ic{font-size:24px;line-height:1.1;}
+  .bnav button[aria-selected="true"]{color:var(--green2);background:var(--lock);}
+  .wrap.has-nav{padding-bottom:calc(env(safe-area-inset-bottom) + 96px);}
+  .tcard{background:var(--card);border:2px solid var(--edge);border-radius:20px;padding:4px 6px;margin-bottom:12px;box-shadow:0 4px 0 var(--edge);}
+  .tcard[open]{padding-bottom:6px;}
+  .ttitle{display:flex;align-items:center;gap:12px;font-family:Fredoka,sans-serif;font-weight:700;font-size:18px;padding:10px;cursor:pointer;list-style:none;}
+  .ttitle::-webkit-details-marker{display:none;}
+  .ttitle .tnum{width:34px;height:34px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;
+    font-size:15px;color:#fff;background:linear-gradient(150deg,var(--green),var(--green2));}
+  .ttitle .tname{flex:1;min-width:0;}
+  .ttitle .tname span{display:block;font-family:Nunito,sans-serif;font-size:13px;color:var(--ink2);}
+  .ttitle .chev{color:var(--ink2);font-size:14px;transition:transform .2s;}
+  .tcard[open] .chev{transform:rotate(90deg);}
+  .tbody{animation:fu .25s ease-out;}
+  .tcard table{width:100%;border-collapse:collapse;}
+  .tcard th{text-align:left;font-weight:900;font-size:11.5px;letter-spacing:1px;text-transform:uppercase;color:var(--ink2);padding:8px 10px;}
+  .tcard td{font-weight:800;font-size:15.5px;padding:10px;border-top:1px solid var(--edge);}
+  .tcard td+td{color:var(--green2);}
+  .tnote{font-weight:700;font-size:14px;line-height:1.4;color:var(--ink2);padding:10px;border-top:1px solid var(--edge);}
+  .tempty{text-align:center;color:var(--ink2);font-weight:800;font-size:15px;padding:40px 20px;}
+  .tempty div{font-size:46px;margin-bottom:8px;}
+  @keyframes fu{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="badge" aria-hidden="true">🥑</div>
+    <div><h1>Holy Guac</h1><div class="sub">Spanish · -ar verbs (1)</div></div>
+  </header>
+  <div id="app"></div>
+</div>
+<script src="../periplo-sound.js"></script>
+<script src="../periplo-audio.js"></script>
+<script src="periplo-israel.js"></script>
+<script src="hg-voz.js"></script>
+<script>
+  // Las paradas de hoy, en orden. "done" = la llave que el juego escribe en hg-progress.
+  // soon: true = sombra (aún no está hecho): se ve, pero no se abre.
+  const STOPS = [
+    { href: 'israel.html?id=ar-1',       done: 'ar-1',         name: 'Israel explains', what: 'The ending tells you who', icon: '🧑🏽‍🏫' },
+    { href: 'memoria.html?id=ar-1-memoria', done: 'ar-1-memoria', name: 'Memory',          what: 'Listen and remember the verbs', icon: '🧠' },
+    { href: 'ninja.html?id=ar-1-ninja',  done: 'ar-1-ninja',   name: 'Ninja',           what: 'Rescue the kittens: watch the ending', icon: '🥷' },
+    { href: 'holycow.html?id=ar-1-holycow', done: 'ar-1-holycow', name: 'Holy Cow!',     what: 'Build the phrase, watch the ending', icon: '🐄' },
+    { href: 'memoria.html?id=ar-1-memoria-comp', done: 'ar-1-memoria-comp', name: 'Memory', what: 'Listen and remember: café, en casa, a las 7…', icon: '🧠' },
+    { href: 'ninja.html?id=ar-1-ninja-comp', done: 'ar-1-ninja-comp', name: 'Ninja', what: 'Rescue the kittens: café, en casa, a las 7…', icon: '🥷' },
+    { href: 'spell.html?id=ar-1-spell',  done: 'ar-1-spell',   name: 'Spell the Phrase', what: 'Type short phrases in Spanish', icon: '✏️' },
+    { href: 'darts.html?id=ar-1-darts', done: 'ar-1-darts', name: 'Grammar Darts', what: 'Change the person: watch the ending', icon: '🎯' },
+    { href: 'israel.html?id=er-1',       done: 'er-1',         name: 'Israel explains', what: 'The «a» becomes «e»', icon: '🧑🏽‍🏫' },
+    { href: 'wordcascade.html?id=er-1-wordcascade', done: 'er-1-wordcascade', name: 'Word Cascade', what: 'Drag each verb to who does it', icon: '🌊' },
+    { href: 'carriles.html?id=er-1-carriles', done: 'er-1-carriles', name: 'Lanes', what: 'Race: 10 new -er verbs', icon: '🏎️' },
+    { href: 'telasabes.html?id=er-1-telasabes', done: 'er-1-telasabes', name: '¿Te la sabes?', what: 'Game show: everything you know so far', icon: '🎤' },
+    { href: 'chat.html?id=er-1-chat', done: 'er-1-chat', name: 'Chat', what: 'Israel invites you to lunch: answer in Spanish', icon: '💬' },
+    { href: 'lectura.html?id=er-1-lectura', done: 'er-1-lectura', name: 'Reading', what: "Read Israel's story about Saturday dinner", icon: '📖' }
+  ];
+
+  const get = (k, d) => { try { return localStorage.getItem(k) || d; } catch (e) { return d; } };
+  const app = document.getElementById('app');
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+  // ── Intro: Israel pide el nombre y explica qué es el libro (solo la primera vez) ──
+  const INTRO = window.PERIPLO_ISRAEL.INTRO;
+  const rich = (text, name) => esc(String(text).replace(/\{nombre\}/g, name || ''))
+    .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/«(.+?)»/g, '<i>$1</i>');
+  // La voz: cada línea partida por idioma (inglés / «español»), con los mp3 de es/israel-voz.json.
+  let speakTurn = 0;
+  const speak = (line) => {
+    const au = window.PERIPLO_AUDIO; if (!au) return;
+    const turn = ++speakTurn; quiet();   // un toque corta la burbuja anterior
+    HG_VOZ.ready.then(() => {
+      if (turn !== speakTurn) return;
+      const items = window.PERIPLO_ISRAEL.lineSegments(line)
+        .map(g => ({ text: g.text, lang: g.lang === 'es' ? 'es-MX' : 'en-US', audioUrl: HG_VOZ.url(g.lang, g.text) }))
+        .filter(i => i.audioUrl);
+      if (items.length) au.speakSeq(items, { gap: 120 });
+    });
+  };
+  const quiet = () => { const au = window.PERIPLO_AUDIO; if (au && au.stop) au.stop(); };
+  const face = `<div class="face"><span aria-hidden="true">${INTRO.ask[0]}</span><small>Israel</small></div>`;
+
+  function askName() {
+    app.innerHTML = `<div class="intro"><div class="bubble">${rich(INTRO.ask[1])}</div>
+      <div class="ask"><input id="nm" class="nm" maxlength="24" autocomplete="given-name" placeholder="Your name">
+      <button id="go" disabled>Let's go</button></div>${face}</div>`;
+    speak(INTRO.ask);   // si el navegador no deja sonar sin un toque, el texto ya está a la vista
+    const nm = document.getElementById('nm'), go = document.getElementById('go');
+    nm.addEventListener('input', () => { go.disabled = !nm.value.trim(); });
+    const save = () => { if (!nm.value.trim()) return; try { localStorage.setItem('hg-name', nm.value.trim()); } catch (e) {} talk(0); };
+    go.addEventListener('click', save);
+    nm.addEventListener('keydown', e => { if (e.key === 'Enter') save(); });
+    nm.focus();
+  }
+
+  function talk(i) {
+    const lines = INTRO.lines, name = get('hg-name', '');
+    if (i >= lines.length) { quiet(); try { localStorage.setItem('hg-intro', '1'); } catch (e) {} return render(); }
+    app.innerHTML = `<div class="intro tap" role="button" aria-label="Continue"><div class="bubble">${rich(lines[i][1], name)}</div>
+      ${face}<div class="more">Tap to continue</div></div>`;
+    speak(lines[i]);
+    app.firstChild.addEventListener('click', () => talk(i + 1));
+  }
+
+  function render() {
+    const name = get('hg-name', '');
+    if (!name) return askName();
+    if (!get('hg-intro', '')) return talk(0);
+    let progress = {};
+    try { progress = JSON.parse(get('hg-progress', '{}')); } catch (e) {}
+
+    let open = true, nextFound = false, html = '';
+    STOPS.forEach((s, i) => {
+      const done = !s.soon && !!progress[s.done];
+      let cls, tag;
+      if (s.soon)      { cls = 'locked soon'; tag = 'Soon'; }
+      else if (done)   { cls = 'done'; tag = '✓ Done'; }
+      else if (open)   { cls = 'next'; tag = 'Play ▶'; nextFound = true; }
+      else             { cls = 'locked'; tag = '🔒'; }
+      const inner = `<div class="num">${done ? '✓' : i + 1}</div>
+        <div class="txt"><div class="name">${s.icon} ${esc(s.name)}</div><div class="what">${esc(s.what)}</div></div>
+        <span class="tag">${tag}</span>`;
+      html += (cls === 'done' || cls === 'next')
+        ? `<a class="stop ${cls}" href="${s.href}">${inner}</a>`
+        : `<div class="stop ${cls}">${inner}</div>`;
+      if (!done) open = false;   // lo que sigue a uno sin terminar queda cerrado
+    });
+
+    const hint = nextFound ? 'Play them in order: each one opens the next.'
+                           : 'All done for today! More games are coming soon.';
+    const navBtn = (id, ic, label) => `<button role="tab" data-tab="${id}" aria-selected="${tab === id}"><span class="ic">${ic}</span>${label}</button>`;
+    const tabs = `<nav class="bnav" role="tablist"><div class="in">${navBtn('path', '🗺️', 'Path')}${navBtn('notebook', '📒', 'Notebook')}${navBtn('class', '🎉', 'In class')}</div></nav>`;
+    const body = tab === 'notebook' ? notebook(progress) : tab === 'class' ? inClass()
+      : `<div class="hint">${hint}</div><div class="path">${html}</div>
+         <button class="replay" id="replay">👨🏽 Hear Israel again</button>`;
+    app.closest('.wrap').classList.add('has-nav');
+    app.innerHTML = `<div class="hello">¡Hola, ${esc(name)}! 👋</div>${body}${tabs}`;
+    app.querySelectorAll('a[data-party]').forEach(a => a.addEventListener('click', () => {
+      try { localStorage.setItem('periplo_student_name', name.slice(0, 14)); } catch (e) {}   // la pantalla de entrada ya trae su nombre
+    }));
+    app.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => { tab = b.dataset.tab; render(); scrollTo(0, 0); }));
+    const rp = document.getElementById('replay');
+    if (rp) rp.addEventListener('click', () => talk(1));
+  }
+
+  // ── Pestaña In class: lo de la clase presencial del sábado, en el orden de la clase ──
+  // href = se abre desde el cel · sin href = lo pone Israel en la pantalla grande. party: true = sala con código.
+  const IN_CLASS = [
+    { name: '¿Te la sabes?', what: 'Israel plays it on the big screen. Answer out loud, in Spanish!', icon: '🎤' },
+    { href: 'https://proyecto-periplo.vercel.app/periplo-party-3d.html?student=true&hg=1', party: true, name: 'Party: ¡a hablar!', what: 'Tap here, then type the code Israel shows you.', icon: '💬' },
+    { href: 'holycow.html?id=estar-1-holycow', name: 'Holy Cow! · estar + -ando / -iendo', what: 'Build the phrase: Estoy cocinando…', icon: '🐄' },
+    { href: 'spell.html?id=hg-clase-spell', name: 'Spell · cocino or estoy cocinando?', what: 'Type it in Spanish: now, or every day?', icon: '✍️' }
+  ];
+  function inClass() {
+    const rows = IN_CLASS.map((g, i) => {
+      const inner = `<div class="num">${i + 1}</div><div class="txt"><div class="name">${g.icon} ${esc(g.name)}</div><div class="what">${esc(g.what)}</div></div>`;
+      return g.href
+        ? `<a class="stop next" href="${g.href}"${g.party ? ' data-party="1"' : ''} style="animation:none">${inner}<span class="tag">${g.party ? 'Join ▶' : 'Play ▶'}</span></a>`
+        : `<div class="stop">${inner}<span class="tag" style="color:var(--ink2)">📺 Big screen</span></div>`;
+    }).join('');
+    return `<div class="hint">Games for our class together. Israel tells you when.</div><div class="path">${rows}</div>`;
+  }
+
+  // ── Pestaña Notebook: las tablas de cada "Israel explains" ya terminado ──
+  let tab = 'path';
+  function notebook(progress) {
+    const cards = Object.values(window.PERIPLO_ISRAEL.LESSONS)
+      .filter(L => L.table && progress[L.id])
+      .map((L, i, all) => `<details class="tcard"${i === all.length - 1 ? ' open' : ''}><summary class="ttitle"><span class="tnum">${i + 1}</span>
+        <span class="tname">${esc(L.title)}<span>${esc(L.sub || '')}</span></span><span class="chev">▶</span></summary>
+        <div class="tbody"><table><thead><tr>${L.table.columns.map(c => `<th>${esc(c)}</th>`).join('')}</tr></thead>
+        <tbody>${L.table.rows.map(r => `<tr>${r.map(c => `<td>${rich(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>
+        ${(L.table.notes || []).map(n => `<p class="tnote">${rich(n)}</p>`).join('')}</div></details>`);
+    return cards.length ? `<div class="hint">Your tables from Israel. Tap one to open it (the newest is open).</div>${cards.join('')}`
+      : `<div class="tempty"><div>📒</div>Your tables show up here after each <b>Israel explains</b>.</div>`;
+  }
+
+  render();
+  // Al volver de un juego (botón atrás del navegador) se repinta con el avance nuevo.
+  addEventListener('pageshow', e => { if (e.persisted) render(); });
+</script>
+</body>
+</html>

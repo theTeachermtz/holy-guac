@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Mini review · Periplo</title>
+<link rel="icon" href="icons/icon-512.png">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@500;700;800&display=swap" rel="stylesheet">
+<!--
+  Mini review de la semana (clase en vivo, cinta 📡 Al aire). Ficha: motores/mini-review.md
+  - mini-review.html?id=A1-3           → el show (lo que compartes en pantalla)
+  - mini-review.html?id=A1-3&guion=1   → la ventana del guion: lo que lees, el reloj y Siguiente (no se comparte)
+  Las dos ventanas se mueven juntas (BroadcastChannel + localStorage). → / Espacio = siguiente · ← = atrás.
+-->
+<style>
+:root{--cream:#f6ecda;--orange:#ff9f2e;--post:#ffd23f;--red:#ff5b4f;--green:#36d39a;--mute:#93a3c4;--navy:#10224a}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#081430;overflow:hidden}
+
+/* ---------- el escenario (1920×1080, se escala a la ventana) ---------- */
+.stage{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0;overflow:hidden;font-family:Anton,sans-serif;color:var(--cream);
+  background:radial-gradient(ellipse 1500px 1000px at 50% 40%,#21417f 0%,#112552 55%,#081430 100%)}
+.stage .dots{position:absolute;inset:0;background-image:radial-gradient(rgba(255,255,255,.07) 2px,transparent 2.5px);background-size:44px 44px}
+.hdr{position:absolute;top:44px;left:110px;right:110px;display:flex;justify-content:space-between;align-items:center}
+.hdr .brand{display:flex;align-items:center;gap:14px;font-size:34px;letter-spacing:2px}
+.hdr img{width:52px;height:52px;border-radius:13px}
+.hdr .tag{font:700 24px 'JetBrains Mono';letter-spacing:4px;color:var(--mute);text-transform:uppercase;display:inline-block;transform-origin:right center;border-radius:10px;padding:6px 12px;margin-right:-12px}
+/* cambio de tema: la esquina destella una vez (el bullet del teacher para saber qué sigue) */
+.hdr .tag.flash{animation:tagflash 1.8s ease-out 1}
+@keyframes tagflash{0%{color:var(--mute);background:transparent}
+  18%{color:var(--navy);background:var(--post);box-shadow:0 0 34px rgba(255,210,63,.7);transform:scale(1.08)}
+  45%{color:var(--navy);background:var(--post);transform:scale(1)}
+  100%{color:var(--mute);background:transparent;box-shadow:none}}
+.prog{position:absolute;left:110px;right:110px;bottom:40px;display:flex;gap:10px}
+.prog i{flex:1;height:6px;border-radius:3px;background:rgba(255,255,255,.12)}
+.prog i.done{background:rgba(255,159,46,.55)} .prog i.now{background:var(--orange)}
+.slide{position:absolute;left:110px;right:110px;top:150px;bottom:90px;display:none}
+.slide.act{display:block}
+
+h1{font-weight:400;font-size:120px;line-height:1.04;text-transform:uppercase}
+.or{color:var(--orange)} .gr{color:var(--green)} .rd{color:var(--red)}
+.col{display:flex;flex-direction:column;gap:30px;height:100%;justify-content:center}
+.col.center{align-items:center;text-align:center}
+.slide > .col:not(.center),.slide > .table{width:fit-content;margin:0 auto}
+.col.gap{gap:34px}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:70px;height:100%;align-items:center}
+.line{display:flex;align-items:center;flex-wrap:wrap;gap:18px 20px}
+.wrap{display:flex;flex-wrap:wrap;gap:18px 20px;justify-content:center}
+.col.gap .wrap{justify-content:flex-start}
+.pairs{display:grid;grid-template-columns:auto auto auto;gap:26px 24px;align-items:center;justify-content:start}
+.table{display:flex;flex-direction:column;gap:30px;height:100%;justify-content:center}
+.tr{display:grid;grid-template-columns:260px auto auto;gap:24px;align-items:center;justify-content:start}
+
+.chip{display:inline-block;position:relative;font-size:66px;line-height:1;padding:12px 28px 16px;border:4px solid rgba(246,236,218,.45);border-radius:16px;background:rgba(255,255,255,.05);white-space:nowrap}
+.chip.o{border-color:var(--orange);color:var(--cream);background:rgba(255,159,46,.10)}
+.chip.g{border-color:var(--green);background:#0d3a3a;color:#eafff6}
+.chip.r{border-color:var(--red);color:var(--red);background:rgba(255,91,79,.12)}
+.chip.sm{font-size:50px;padding:10px 22px 13px;border-radius:13px}
+.chip.hot{background:var(--orange);color:var(--navy)}
+.chip u{text-decoration:none;color:#fff;border-bottom:5px solid var(--green)}
+.s{font-weight:400;color:var(--orange);display:inline-block;transition:color .3s,transform .3s,text-shadow .3s,opacity .4s}
+.chip.hot .s{color:#fff}
+.s.glow{animation:glow 1.4s ease-in-out 2;color:#ffd23f}
+.s.out{color:var(--red);opacity:.35;text-decoration:line-through;text-decoration-thickness:6px}
+@keyframes glow{0%,100%{transform:scale(1);text-shadow:none}50%{transform:scale(1.35);text-shadow:0 0 30px rgba(255,210,63,.9)}}
+.mono{font:500 30px 'JetBrains Mono';letter-spacing:3px;color:var(--mute);text-transform:uppercase}
+.col.gap .mono, .line .mono{margin:0}
+.col.gap > div > .mono{margin-bottom:12px}
+.note{font-size:64px;line-height:1.12;text-transform:uppercase;color:#e6dcc8}
+.arrow{font-family:'JetBrains Mono';font-size:62px;color:var(--mute);line-height:1}
+.emo{font-size:84px;line-height:1}
+.post{display:inline-block;position:relative;background:var(--post);color:var(--navy);font-size:120px;line-height:1.04;text-transform:uppercase;padding:14px 50px 24px;border-radius:6px;box-shadow:0 18px 40px rgba(0,0,0,.45);transform:rotate(-2deg)}
+.post:before{content:'';position:absolute;left:50%;top:-22px;width:170px;height:44px;margin-left:-85px;background:rgba(246,236,218,.55);transform:rotate(3deg)}
+.btn{display:inline-flex;align-items:center;gap:22px;font-size:110px;line-height:1;padding:30px 80px 38px;border-radius:999px;background:var(--orange);color:var(--navy);box-shadow:0 20px 50px rgba(255,159,46,.35)}
+/* los verbos de la semana */
+.vgrid{display:grid;grid-template-columns:repeat(5,auto);gap:34px 40px;justify-content:center;margin-top:20px}
+.vcell{display:flex;flex-direction:column;align-items:center;gap:12px}
+.vmean{font:700 32px 'Plus Jakarta Sans',sans-serif;color:var(--green)}
+/* las cosas de la semana (verbo + complementos) */
+.clist{display:flex;flex-direction:column;gap:20px;height:100%;justify-content:center;width:fit-content;margin:0 auto}
+.crow{display:grid;grid-template-columns:200px 1fr;gap:28px;align-items:baseline}
+.crow .cv{font-size:50px;color:var(--orange);text-transform:uppercase;line-height:1}
+.crow .cc{font-size:40px;color:var(--cream);line-height:1.1}
+.strike{position:absolute;left:-10px;right:-10px;top:50%;height:8px;margin-top:-4px;background:var(--red);border-radius:4px;transform-origin:left center;transform:scaleX(0);transition:transform .35s cubic-bezier(.2,.9,.3,1)}
+
+/* aparecer en el clic n: data-b + data-fx */
+[data-b]{opacity:0;transition:opacity .4s ease,transform .5s cubic-bezier(.2,1.4,.4,1)}
+[data-b].on{opacity:1;transform:none}
+[data-fx=pop]{transform:scale(.4)}
+[data-fx=up]{transform:translateY(50px)}
+[data-fx=drop]{transform:translateY(-60px)}
+[data-fx=slam]{transform:scale(2.2)}
+[data-fx=fade]{transform:none}
+.strike[data-b]{opacity:1;transform:scaleX(0)}
+.strike.on,[data-b].on .strike:not([data-b]){transform:scaleX(1)}
+
+/* ---------- ventana del show ---------- */
+body.show{cursor:default}
+body.show.idle{cursor:none}
+.float{position:fixed;right:18px;top:18px;display:flex;gap:8px;transition:opacity .4s;z-index:5}
+body.show.idle .float{opacity:0;pointer-events:none}
+.float button{font:700 15px 'Plus Jakarta Sans',sans-serif;border:0;border-radius:999px;padding:10px 16px;background:rgba(255,255,255,.14);color:#fff;cursor:pointer;backdrop-filter:blur(6px)}
+.float button:hover{background:rgba(255,255,255,.26)}
+
+/* ---------- ventana del guion ---------- */
+body.guion{background:#0d1530;color:#eef2ff;font-family:'Plus Jakarta Sans',system-ui,sans-serif;overflow:auto}
+.g-wrap{max-width:1100px;margin:0 auto;padding:18px 20px 28px;display:flex;flex-direction:column;gap:14px;min-height:100%}
+.g-top{display:flex;gap:14px;align-items:stretch}
+.clock{flex:1;border-radius:22px;padding:14px 20px;background:#16224a;transition:background .4s}
+.clock .lbl{font-size:12px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;opacity:.7}
+.clock .big{font:700 54px 'JetBrains Mono',monospace;line-height:1.1}
+.clock .bar{height:8px;border-radius:4px;background:rgba(255,255,255,.12);margin-top:8px;overflow:hidden}
+.clock .bar i{display:block;height:100%;width:0;background:#36d39a;transition:width .3s,background .3s}
+.clock.warn{background:#6b3d00} .clock.warn .bar i{background:#ff9f2e}
+.clock.over{background:#7a1414;animation:blink 1s steps(2) infinite} .clock.over .bar i{background:#ff5b4f}
+@keyframes blink{50%{background:#a41d1d}}
+.shh{border-radius:18px;padding:12px 18px;font-weight:800;font-size:22px;text-align:center;background:#ff5b4f;color:#fff;display:none}
+.shh.on{display:block}
+.g-main{display:grid;grid-template-columns:1fr 340px;gap:14px;flex:1}
+.read{background:#fff8ec;color:#1b1b1b;border-radius:24px;padding:22px 26px;display:flex;flex-direction:column;gap:14px}
+.read .where{font-size:13px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#8a6a3a}
+.read .now{font-size:34px;line-height:1.3;font-weight:700}
+.read .next{font-size:19px;line-height:1.35;color:#6f6a62;border-top:2px dashed #e6dccb;padding-top:12px}
+.read .next b{color:#a0703a}
+.side{display:flex;flex-direction:column;gap:12px}
+.mini{position:relative;width:340px;height:191px;border-radius:14px;overflow:hidden;background:#081430;box-shadow:0 0 0 2px rgba(255,255,255,.12)}
+.mini .stage{transform:scale(.1771)}
+.list{background:#16224a;border-radius:18px;padding:8px;display:flex;flex-direction:column;gap:2px;overflow:auto}
+.list button{all:unset;cursor:pointer;display:flex;gap:10px;align-items:center;padding:7px 10px;border-radius:10px;font-size:14px;font-weight:600}
+.list button:hover{background:rgba(255,255,255,.08)}
+.list button.now{background:#ff9f2e;color:#10224a}
+.list .t{margin-left:auto;font:600 12px 'JetBrains Mono',monospace;opacity:.75}
+.list .n{width:18px;opacity:.6;font-size:12px}
+.g-btns{display:flex;gap:12px}
+.g-btns button{font:800 22px 'Plus Jakarta Sans',sans-serif;border:0;border-radius:18px;padding:18px;cursor:pointer}
+.g-btns .back{background:#24315e;color:#fff;width:140px}
+.g-btns .go{flex:1;background:#ff9f2e;color:#10224a}
+.g-btns .reset{background:transparent;color:#93a3c4;border:2px solid #24315e;font-size:15px;width:140px}
+.keys{font-size:12px;color:#93a3c4;text-align:center}
+.err{color:#fff;font:600 20px 'Plus Jakarta Sans',sans-serif;padding:40px;text-align:center}
+@media (max-width:820px){.g-main{grid-template-columns:1fr}.mini{display:none}}
+</style>
+<script src="mini-review-guiones.js"></script>
+</head>
+<body>
+<script>
+(function () {
+  const qs = new URLSearchParams(location.search);
+  const ID = qs.get('id') || 'A1-3';
+  const GUION = qs.get('guion') === '1';
+  const R = (window.MINI_REVIEW || {})[ID];
+  document.body.className = GUION ? 'guion' : 'show';
+  if (!R) { document.body.innerHTML = `<p class="err">No hay mini review para “${ID}”. Los guiones viven en mini-review-guiones.js.</p>`; return; }
+  document.title = (GUION ? '📜 Guion · ' : '🎬 ') + R.title + ' · Mini review';
+
+  const SL = R.slides;
+  const TOTAL = SL.reduce((n, s) => n + (s.secs || 60), 0);
+  const KEY = 'mini-review:' + ID;
+  const chan = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel(KEY) : null;
+  const fresh = () => ({ s: 0, b: 0, t0: 0, st0: 0, at: Date.now() });
+  let st;
+  try { st = JSON.parse(localStorage.getItem(KEY)) || null; } catch (e) { st = null; }
+  // El show arranca de cero; el guion se une a donde va el show.
+  if (!GUION || !st) st = fresh();
+
+  // ---------- escenario (se usa en las dos ventanas: grande en el show, miniatura en el guion)
+  function buildStage(host) {
+    const el = document.createElement('div');
+    el.className = 'stage';
+    el.innerHTML = `<div class="dots"></div>
+      <div class="hdr"><div class="brand"><img src="icons/icon-512.png" alt="">PERIPLO</div><div class="tag"></div></div>
+      ${SL.map((s, i) => `<section class="slide" data-i="${i}">${s.html}</section>`).join('')}
+      <div class="prog">${SL.map(() => '<i></i>').join('')}</div>`;
+    host.appendChild(el);
+    return el;
+  }
+  function paint(stage) {
+    const slide = SL[st.s];
+    const tag = stage.querySelector('.hdr .tag');
+    if (tag.textContent !== (slide.tag || '')) {             // tema nuevo → la esquina destella una vez
+      tag.textContent = slide.tag || '';
+      tag.classList.remove('flash'); void tag.offsetWidth; tag.classList.add('flash');
+    }
+    stage.querySelectorAll('.slide').forEach((sec, i) => {
+      const act = i === st.s;
+      sec.classList.toggle('act', act);
+      const b = act ? st.b : (i < st.s ? 99 : -1);
+      sec.querySelectorAll('[data-b]').forEach(n => n.classList.toggle('on', +n.dataset.b <= b));
+      sec.querySelectorAll('[data-glow]').forEach(n => n.classList.toggle('glow', act && +n.dataset.glow === st.b));
+      sec.querySelectorAll('[data-out]').forEach(n => n.classList.toggle('out', +n.dataset.out <= b));
+    });
+    stage.querySelectorAll('.prog i').forEach((n, i) => { n.className = i < st.s ? 'done' : i === st.s ? 'now' : ''; });
+  }
+
+  // ---------- moverse (cualquiera de las dos ventanas)
+  function commit() {
+    st.at = Date.now();
+    try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {}
+    if (chan) chan.postMessage(st);
+    render();
+  }
+  function next() {
+    const now = Date.now();
+    if (!st.t0) { st.t0 = now; st.st0 = now; }            // el reloj arranca con el primer clic
+    if (st.b < SL[st.s].say.length - 1) st.b++;
+    else if (st.s < SL.length - 1) { st.s++; st.b = 0; st.st0 = now; }
+    commit();
+  }
+  function back() {
+    if (st.b > 0) st.b--;
+    else if (st.s > 0) { st.s--; st.b = SL[st.s].say.length - 1; }
+    commit();
+  }
+  function go(i) { st.s = i; st.b = 0; st.st0 = Date.now(); if (!st.t0) st.t0 = st.st0; commit(); }
+  function reset() { st = fresh(); commit(); }
+  if (chan) chan.onmessage = e => { st = e.data; render(); };
+  window.addEventListener('storage', e => { if (e.key === KEY && e.newValue) { try { st = JSON.parse(e.newValue); render(); } catch (x) {} } });
+  window.addEventListener('keydown', e => {
+    if (['ArrowRight', ' ', 'PageDown', 'Enter'].includes(e.key)) { e.preventDefault(); next(); }
+    else if (['ArrowLeft', 'PageUp', 'Backspace'].includes(e.key)) { e.preventDefault(); back(); }
+  });
+
+  let render;
+  if (!GUION) {
+    // ================= SHOW =================
+    const stage = buildStage(document.body);
+    const fit = () => { const k = Math.min(innerWidth / 1920, innerHeight / 1080); stage.style.transform = `scale(${k})`;
+      stage.style.left = (innerWidth - 1920 * k) / 2 + 'px'; stage.style.top = (innerHeight - 1080 * k) / 2 + 'px'; };
+    addEventListener('resize', fit); fit();
+    const fl = document.createElement('div');
+    fl.className = 'float';
+    fl.innerHTML = `<button data-a="guion">📜 Abrir guion</button><button data-a="full">⛶ Pantalla completa</button>`;
+    document.body.appendChild(fl);
+    fl.addEventListener('click', e => {
+      const a = e.target.dataset.a;
+      if (a === 'guion') window.open(`mini-review.html?id=${encodeURIComponent(ID)}&guion=1`, 'mini-review-guion', 'width=1000,height=760');
+      if (a === 'full') { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); }
+      e.stopPropagation();
+    });
+    stage.addEventListener('click', next);
+    let idle;
+    const wake = () => { document.body.classList.remove('idle'); clearTimeout(idle); idle = setTimeout(() => document.body.classList.add('idle'), 2000); };
+    addEventListener('mousemove', wake); wake();
+    render = () => paint(stage);
+    commit();                                             // avisa al guion que el show empezó de cero
+  } else {
+    // ================= GUION =================
+    document.body.innerHTML = `<div class="g-wrap">
+      <div class="g-top">
+        <div class="clock" id="cS"><div class="lbl">Esta lámina</div><div class="big" id="tS">0:00</div><div class="bar"><i id="bS"></i></div></div>
+        <div class="clock" id="cT"><div class="lbl">Todo el review · ${fmt(TOTAL)}</div><div class="big" id="tT">0:00</div><div class="bar"><i id="bT"></i></div></div>
+      </div>
+      <div class="shh" id="shh"></div>
+      <div class="g-main">
+        <div class="read"><div class="where" id="where"></div><div class="now" id="now"></div><div class="next" id="nxt"></div></div>
+        <div class="side"><div class="mini" id="mini"></div><div class="list" id="list"></div></div>
+      </div>
+      <div class="g-btns"><button class="reset" id="rst">⟲ Reiniciar</button><button class="back" id="bk">◀</button><button class="go" id="gn">Siguiente ▶</button></div>
+      <p class="keys">→ o Espacio: siguiente · ←: atrás · el reloj arranca con el primer “Siguiente”. Comparte solo la otra ventana.</p>
+    </div>`;
+    const $ = id => document.getElementById(id);
+    const stage = buildStage($('mini'));
+    $('gn').onclick = next; $('bk').onclick = back;
+    $('rst').onclick = () => { if (confirm('¿Reiniciar el review desde la portada?')) reset(); };
+    $('list').innerHTML = SL.map((s, i) => `<button data-i="${i}"><span class="n">${i}</span><span>${s.name || s.tag || ''}</span><span class="t">${fmt(s.secs || 60)}</span></button>`).join('');
+    $('list').addEventListener('click', e => { const b = e.target.closest('button'); if (b) go(+b.dataset.i); });
+    function tick() {
+      const now = Date.now(), slide = SL[st.s], budget = slide.secs || 60;
+      const ts = st.t0 ? (now - st.st0) / 1000 : 0, tt = st.t0 ? (now - st.t0) / 1000 : 0;
+      // presupuesto acumulado hasta esta lámina: si vas atrasado, lo dice aunque esta lámina vaya bien
+      const until = SL.slice(0, st.s + 1).reduce((n, s) => n + (s.secs || 60), 0);
+      $('tS').textContent = `${fmt(ts)} / ${fmt(budget)}`;
+      $('tT').textContent = `${fmt(tt)} / ${fmt(TOTAL)}`;
+      $('bS').style.width = Math.min(100, ts / budget * 100) + '%';
+      $('bT').style.width = Math.min(100, tt / TOTAL * 100) + '%';
+      const lvl = (t, max) => t > max ? 'over' : t > max * 0.8 ? 'warn' : '';
+      $('cS').className = 'clock ' + lvl(ts, budget);
+      $('cT').className = 'clock ' + lvl(tt, TOTAL);
+      const shh = $('shh'); let msg = '';
+      if (tt > TOTAL) msg = '⏰ Se acabó el review. ¡A jugar!';
+      else if (ts > budget) msg = '🤐 Ya. Lee la que sigue y pásale.';
+      else if (st.t0 && tt > until + 10) msg = `🐢 Vas ${fmt(tt - until)} atrasado: pura lectura, sin pláticas.`;
+      shh.textContent = msg; shh.classList.toggle('on', !!msg);
+    }
+    render = () => {
+      const slide = SL[st.s];
+      $('where').textContent = `Lámina ${st.s + 1} de ${SL.length} · clic ${st.b + 1} de ${slide.say.length} · ${slide.tag || ''}`;
+      $('now').textContent = slide.say[st.b] || '';
+      const nx = st.b < slide.say.length - 1 ? slide.say[st.b + 1] : (SL[st.s + 1] ? '➡️ Lámina nueva: ' + SL[st.s + 1].say[0] : '🏁 Fin del review.');
+      $('nxt').innerHTML = `<b>Luego:</b> ${nx.replace(/</g, '&lt;')}`;
+      $('list').querySelectorAll('button').forEach((b, i) => b.classList.toggle('now', i === st.s));
+      paint(stage);
+      tick();
+    };
+    setInterval(tick, 250);
+    render();
+  }
+  function fmt(sec) { sec = Math.max(0, Math.floor(sec)); return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0'); }
+})();
+</script>
+</body>
+</html>

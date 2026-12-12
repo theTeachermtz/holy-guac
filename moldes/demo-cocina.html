@@ -1,0 +1,847 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Cocina · Demo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  :root { --ink: #2b2d42; --mint: #6ee7a8; --red: #ff6b8b; --sun: #ffd166; }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #ffe8cc; touch-action: none;
+               font-family: 'Fredoka', system-ui, sans-serif; color: var(--ink); user-select: none; -webkit-user-select: none; }
+  canvas { display: block; }
+  input { user-select: text; -webkit-user-select: text; }
+
+  #hud { position: fixed; top: 0; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 8px;
+         padding: max(12px, calc(env(safe-area-inset-top, 0px) + 20px)) 16px 0; pointer-events: none; }
+  #hud.hidden { display: none; }
+  .row { width: 100%; max-width: 560px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .pill { background: #fff; border: 3px solid var(--ink); border-radius: 999px; padding: 5px 14px; font-weight: 700; font-size: 18px;
+          box-shadow: 0 4px 0 var(--ink); display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+  #timer.low { background: var(--red); color: #fff; animation: beat .5s infinite alternate; }
+  @keyframes beat { to { transform: scale(1.08); } }
+  #penalty { position: absolute; font-weight: 700; color: #d00036; font-size: 20px; opacity: 0; transition: opacity .2s, transform .6s; }
+  #penalty.show { opacity: 1; transform: translateY(18px); }
+  .task { width: 100%; max-width: 560px; background: var(--sun); border: 4px solid var(--ink); border-radius: 22px; box-shadow: 0 6px 0 var(--ink);
+          padding: 8px 12px 10px; display: flex; gap: 10px; align-items: center; pointer-events: auto; }
+  .task .t { flex: 1; }
+  .task small { font-size: 13px; font-weight: 500; opacity: .7; display: block; }
+  #taskText { font-size: 21px; font-weight: 700; line-height: 1.15; }
+  .pop { animation: pop .35s ease-out; }
+  @keyframes pop { 0% { transform: scale(.85); } 70% { transform: scale(1.04); } 100% { transform: scale(1); } }
+  .say { background: #9b5de5; border: 3px solid var(--ink); color: #fff; border-radius: 14px; width: 44px; height: 44px; font-size: 20px; cursor: pointer; flex-shrink: 0; }
+  #toast { font-size: 17px; font-weight: 700; padding: 6px 14px; border-radius: 14px; border: 3px solid var(--ink); background: #fff;
+           opacity: 0; transition: opacity .2s; max-width: 92%; text-align: center; }
+  #toast.show { opacity: 1; }
+  #toast.bad { background: #ffd1db; } #toast.good { background: #c9f7dc; } #toast.warn { background: #fff1c1; }
+
+  #hands { position: fixed; left: 16px; bottom: max(16px, env(safe-area-inset-bottom)); pointer-events: none; }
+  #hands.hidden { display: none; }
+
+  .labels { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+  .lbl { position: absolute; transform: translate(-50%, -100%); background: #fff; border: 2.5px solid var(--ink); border-radius: 10px;
+         padding: 1px 8px; font-weight: 700; font-size: 14px; white-space: nowrap; box-shadow: 0 3px 0 var(--ink); }
+  .lbl .tm { display: block; text-align: center; font-size: 13px; }
+  .lbl.hot { background: var(--sun); }
+
+  .sheet { position: fixed; left: 0; right: 0; bottom: 0; display: flex; justify-content: center; padding: 0 12px max(12px, env(safe-area-inset-bottom)); }
+  .sheet.hidden { display: none; }
+  .sheet .box { width: 100%; max-width: 480px; background: #fff; border: 4px solid var(--ink); border-radius: 24px; box-shadow: 0 6px 0 var(--ink);
+                padding: 12px 14px 14px; }
+  .sheet-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .sheet-head b { flex: 1; font-size: 22px; }
+  .x { background: #eee; border: 3px solid var(--ink); border-radius: 12px; width: 40px; height: 40px; font-size: 18px; font-weight: 700; cursor: pointer; font-family: inherit; }
+  .search { width: 100%; font-family: inherit; font-size: 18px; font-weight: 500; padding: 12px 14px; border: 3px solid var(--ink); border-radius: 14px; outline: none; }
+  .search:focus { box-shadow: 0 0 0 4px #ffd16699; }
+  .chips { touch-action: pan-x; }
+  .panel { touch-action: pan-y; }
+  .chips { display: flex; gap: 8px; overflow-x: auto; margin-top: 10px; min-height: 44px; }
+  .chip { flex-shrink: 0; background: #f1f4ff; border: 3px solid var(--ink); border-radius: 12px; padding: 7px 12px; font-family: inherit; font-weight: 700; font-size: 16px; cursor: pointer; }
+  .chip.sel { background: var(--sun); }
+  .hint { font-size: 14px; opacity: .6; padding: 10px 2px; }
+  .qty { display: flex; align-items: center; gap: 10px; margin-top: 10px; font-weight: 700; font-size: 17px; }
+  .qty button { width: 44px; height: 44px; border-radius: 12px; border: 3px solid var(--ink); background: #fff; font-size: 22px; font-weight: 700; cursor: pointer; font-family: inherit; }
+  .qty span.n { font-size: 26px; min-width: 30px; text-align: center; }
+  .btn { width: 100%; border: 3px solid var(--ink); border-radius: 16px; font-family: inherit; font-weight: 700; font-size: 18px; padding: 13px;
+         cursor: pointer; box-shadow: 0 5px 0 var(--ink); background: var(--mint); margin-top: 12px; }
+  .btn:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 2px 0 var(--ink); }
+  .btn:disabled { background: #e5e5e5; color: #999; box-shadow: 0 5px 0 #bbb; border-color: #bbb; cursor: default; }
+  .verbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+  .verb { border: 3px solid var(--ink); border-radius: 14px; background: #f1f4ff; font-family: inherit; font-weight: 700; font-size: 18px; padding: 12px 6px;
+          cursor: pointer; box-shadow: 0 4px 0 var(--ink); }
+  .verb:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
+  .bar { height: 18px; border: 3px solid var(--ink); border-radius: 999px; overflow: hidden; margin-top: 12px; background: #eee; }
+  .bar i { display: block; height: 100%; width: 0; background: var(--mint); }
+
+  .overlay { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(43,45,66,.4); backdrop-filter: blur(3px); }
+  .overlay.hidden { display: none; }
+  .panel { width: 100%; max-width: 420px; max-height: 100%; overflow: auto; background: #fff; border: 4px solid var(--ink); border-radius: 28px;
+           box-shadow: 0 8px 0 var(--ink); padding: 20px 18px 18px; text-align: center; }
+  .panel .big { font-size: 50px; line-height: 1; }
+  .panel h1 { font-size: 26px; margin: 8px 0 14px; }
+  .rows { display: flex; flex-direction: column; gap: 8px; text-align: left; margin-bottom: 14px; }
+  .rows > div { background: #f1f4ff; border-radius: 14px; padding: 10px 12px; font-weight: 500; font-size: 15px; display: flex; gap: 10px; align-items: center; }
+  .rows .e { font-size: 22px; }
+  .dish { width: 100%; text-align: left; background: #fff7e6; border: 3px solid var(--ink); border-radius: 18px; padding: 12px; margin-bottom: 10px;
+          cursor: pointer; font-family: inherit; color: var(--ink); box-shadow: 0 4px 0 var(--ink); display: flex; gap: 12px; align-items: center; }
+  .dish:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
+  .dish .em { font-size: 40px; }
+  .dish b { font-size: 19px; display: block; }
+  .dish small { font-size: 13px; opacity: .75; display: block; margin-top: 2px; }
+  .ings { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-bottom: 14px; }
+  .ings span { background: #f1f4ff; border-radius: 10px; padding: 4px 10px; font-weight: 500; font-size: 15px; }
+  .stars { font-size: 38px; margin-bottom: 8px; }
+</style>
+</head>
+<body>
+
+<div class="labels" id="labels"></div>
+
+<div id="hud" class="hidden">
+  <div class="row">
+    <div class="pill" id="dishPill">🍝</div>
+    <div style="position:relative"><div class="pill" id="timer">⏱️ 0:00</div><div id="penalty">-3s</div></div>
+  </div>
+  <div class="task" id="task">
+    <div class="t"><small id="stepLabel">Paso 1</small><div id="taskText"></div></div>
+    <button class="say" id="sayBtn">🔊</button>
+  </div>
+  <div id="toast"></div>
+</div>
+
+<div id="hands" class="pill hidden">🤲 <span id="handsList">—</span></div>
+
+<div class="sheet hidden" id="sheet">
+  <div class="box">
+    <div class="sheet-head"><span id="sheetIcon" style="font-size:24px"></span><b id="sheetTitle"></b><button class="x" id="sheetClose">✕</button></div>
+    <div id="sheetBody"></div>
+  </div>
+</div>
+
+<div class="overlay" id="welcome">
+  <div class="panel">
+    <div class="big">👨‍🍳</div>
+    <h1>Instrucciones de la dinámica</h1>
+    <div class="rows">
+      <div><span class="e">📖</span>Escoge un platillo del recetario. Tienes todos los ingredientes, pero ¡hay que encontrarlos!</div>
+      <div><span class="e">👆</span>Toca el piso para caminar, o toca un mueble de la cocina para ir y abrirlo.</div>
+      <div><span class="e">🔎</span>Para sacar algo, escribe su nombre en inglés. Con 3 letras te salen sugerencias.</div>
+      <div><span class="e">⏱️</span>Sigue los pasos antes de que se acabe el tiempo. Equivocarte te quita segundos.</div>
+    </div>
+    <button class="btn" id="startBtn">Entendido, ¡A jugar!</button>
+  </div>
+</div>
+
+<div class="overlay hidden" id="book">
+  <div class="panel">
+    <div class="big">📖</div>
+    <h1>Recetario</h1>
+    <div id="dishList"></div>
+  </div>
+</div>
+
+<div class="overlay hidden" id="preview">
+  <div class="panel">
+    <div class="big" id="pvEmoji"></div>
+    <h1 id="pvTitle"></h1>
+    <p style="font-weight:700;margin-bottom:8px">Ingredients</p>
+    <div class="ings" id="pvIngs"></div>
+    <p id="pvTime" style="margin-bottom:6px;font-weight:500"></p>
+    <button class="btn" id="cookBtn">¡A cocinar!</button>
+    <button class="btn" id="backBtn" style="background:#fff">Otro platillo</button>
+  </div>
+</div>
+
+<div class="overlay hidden" id="result">
+  <div class="panel">
+    <div class="big" id="resEmoji"></div>
+    <h1 id="resTitle"></h1>
+    <div class="stars" id="resStars"></div>
+    <p id="resText" style="font-weight:500;margin-bottom:6px"></p>
+    <button class="btn" id="againBtn">Cocinar otro platillo</button>
+  </div>
+</div>
+
+<script type="importmap">
+{ "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js" } }
+</script>
+<script type="module">
+import * as THREE from 'three';
+
+/* =====================================================================
+   DATOS
+   ===================================================================== */
+
+// Áreas de la cocina. `spot` = donde se para el monito para usarla.
+const AREAS = {
+  fridge:   { en: 'Fridge',   icon: '🧊', kind: 'storage', spot: [-6.0, -3.1] },
+  pantry:   { en: 'Pantry',   icon: '🥫', kind: 'storage', spot: [-5.4, -0.3] },
+  drawer:   { en: 'Drawer',   icon: '🗄️', kind: 'storage', spot: [-3.7, -3.2] },
+  cupboard: { en: 'Cupboard', icon: '🚪', kind: 'storage', spot: [-1.9, -3.2] },
+  sink:     { en: 'Sink',     icon: '🚰', kind: 'station', spot: [0, -3.2],   verbs: ['wash', 'fill', 'drain', 'peel'] },
+  counter:  { en: 'Counter',  icon: '🔪', kind: 'station', spot: [2.3, -3.2], verbs: ['chop', 'slice', 'crack', 'beat', 'mix', 'grate'] },
+  stove:    { en: 'Stove',    icon: '🔥', kind: 'station', spot: [4.8, -3.2], verbs: ['boil', 'fry', 'heat', 'add', 'stir'] },
+  table:    { en: 'Table',    icon: '🍽️', kind: 'station', spot: [0, -0.1],   verbs: ['serve', 'set'] },
+};
+
+// Ingredientes y utensilios repartidos por área. count = se cuenta (pide cantidad).
+const ITEMS = {
+  // fridge
+  tomato:   { one: 'tomato',  many: 'tomatoes', area: 'fridge', count: true,  e: '🍅' },
+  egg:      { one: 'egg',     many: 'eggs',     area: 'fridge', count: true,  e: '🥚' },
+  lemon:    { one: 'lemon',   many: 'lemons',   area: 'fridge', count: true,  e: '🍋' },
+  carrot:   { one: 'carrot',  many: 'carrots',  area: 'fridge', count: true,  e: '🥕' },
+  cheese:   { one: 'cheese',  area: 'fridge', e: '🧀' },
+  milk:     { one: 'milk',    area: 'fridge', e: '🥛' },
+  butter:   { one: 'butter',  area: 'fridge', e: '🧈' },
+  lettuce:  { one: 'lettuce', area: 'fridge', e: '🥬' },
+  ham:      { one: 'ham',     area: 'fridge', e: '🍖' },
+  yogurt:   { one: 'yogurt',  area: 'fridge', e: '🥣' },
+  // pantry
+  onion:    { one: 'onion',   many: 'onions',   area: 'pantry', count: true, e: '🧅' },
+  potato:   { one: 'potato',  many: 'potatoes', area: 'pantry', count: true, e: '🥔' },
+  pasta:    { one: 'pasta',   area: 'pantry', e: '🍝' },
+  rice:     { one: 'rice',    area: 'pantry', e: '🍚' },
+  salt:     { one: 'salt',    area: 'pantry', e: '🧂' },
+  pepper:   { one: 'pepper',  area: 'pantry', e: '🌶️' },
+  oil:      { one: 'olive oil', area: 'pantry', e: '🫒' },
+  sugar:    { one: 'sugar',   area: 'pantry', e: '🍬' },
+  flour:    { one: 'flour',   area: 'pantry', e: '🌾' },
+  bread:    { one: 'bread',   area: 'pantry', e: '🍞' },
+  // cupboard
+  pot:      { one: 'pot',     many: 'pots',   area: 'cupboard', count: true, e: '🍲' },
+  pan:      { one: 'pan',     many: 'pans',   area: 'cupboard', count: true, e: '🍳' },
+  bowl:     { one: 'bowl',    many: 'bowls',  area: 'cupboard', count: true, e: '🥣' },
+  plate:    { one: 'plate',   many: 'plates', area: 'cupboard', count: true, e: '🍽️' },
+  glass:    { one: 'glass',   many: 'glasses',area: 'cupboard', count: true, e: '🥛' },
+  // drawer
+  knife:    { one: 'knife',   many: 'knives', area: 'drawer', count: true, e: '🔪' },
+  fork:     { one: 'fork',    many: 'forks',  area: 'drawer', count: true, e: '🍴' },
+  spoon:    { one: 'spoon',   many: 'spoons', area: 'drawer', count: true, e: '🥄' },
+  grater:   { one: 'grater',  many: 'graters',area: 'drawer', count: true, e: '🧀' },
+  peeler:   { one: 'peeler',  many: 'peelers',area: 'drawer', count: true, e: '🥔' },
+};
+
+// Tiempo que toma cada verbo (segundos, el monito se queda ahí)
+const HOLD = { wash: 2.5, fill: 2, drain: 2, peel: 2.5, chop: 3, slice: 2.5, crack: 2, beat: 2.5, mix: 2.5, grate: 2.5,
+               boil: 1, fry: 1, heat: 2, add: 1, stir: 1.5, serve: 1.5, set: 1.5 };
+
+// Pasos: take = sacar de un área · do = verbo en una estación.
+// bg = deja algo cocinándose (timer en la estación) · needs = espera a que ese timer termine.
+const RECIPES = [
+  {
+    id: 'salad', name: 'Tomato salad', e: '🥗', time: 140,
+    steps: [
+      { type: 'take', item: 'tomato', qty: 2, text: 'Take out a couple of tomatoes from the fridge.' },
+      { type: 'do', at: 'sink', verb: 'wash', text: 'Take them to the sink and wash them.' },
+      { type: 'take', item: 'knife', qty: 1, text: 'Take out a knife from the drawer.' },
+      { type: 'do', at: 'counter', verb: 'chop', text: 'Chop the tomatoes on the counter.' },
+      { type: 'take', item: 'lettuce', text: 'Take out the lettuce from the fridge.' },
+      { type: 'do', at: 'sink', verb: 'wash', text: 'Wash the lettuce in the sink.' },
+      { type: 'take', item: 'bowl', qty: 1, text: 'Take out a bowl from the cupboard.' },
+      { type: 'take', item: 'oil', text: 'Get the olive oil from the pantry.' },
+      { type: 'do', at: 'counter', verb: 'mix', text: 'Put everything in the bowl and mix it on the counter.' },
+      { type: 'do', at: 'table', verb: 'serve', text: 'Serve the salad on the table.' },
+    ],
+  },
+  {
+    id: 'pasta', name: 'Pasta with cheese', e: '🍝', time: 180,
+    steps: [
+      { type: 'take', item: 'pot', qty: 1, text: 'Take out a pot from the cupboard.' },
+      { type: 'do', at: 'sink', verb: 'fill', text: 'Fill the pot with water at the sink.' },
+      { type: 'do', at: 'stove', verb: 'boil', bg: { id: 'water', secs: 12, label: 'boiling' }, text: 'Put the pot on the stove and boil the water.' },
+      { type: 'take', item: 'pasta', text: 'While it boils, get the pasta from the pantry.' },
+      { type: 'take', item: 'cheese', text: 'Take out the cheese from the fridge.' },
+      { type: 'take', item: 'grater', qty: 1, text: 'Take out a grater from the drawer.' },
+      { type: 'do', at: 'counter', verb: 'grate', text: 'Grate the cheese on the counter.' },
+      { type: 'do', at: 'stove', verb: 'add', needs: 'water', bg: { id: 'pasta', secs: 10, label: 'cooking' }, text: 'When the water is boiling, add the pasta.' },
+      { type: 'take', item: 'plate', qty: 1, text: 'Take out a plate from the cupboard.' },
+      { type: 'do', at: 'sink', verb: 'drain', needs: 'pasta', text: 'When the pasta is ready, drain it in the sink.' },
+      { type: 'do', at: 'table', verb: 'serve', text: 'Serve the pasta with the cheese on the table.' },
+    ],
+  },
+  {
+    id: 'eggs', name: 'Scrambled eggs', e: '🍳', time: 170,
+    steps: [
+      { type: 'take', item: 'egg', qty: 3, text: 'Take out three eggs from the fridge.' },
+      { type: 'take', item: 'bowl', qty: 1, text: 'Take out a bowl from the cupboard.' },
+      { type: 'do', at: 'counter', verb: 'crack', text: 'Crack the eggs into the bowl on the counter.' },
+      { type: 'take', item: 'fork', qty: 1, text: 'Take out a fork from the drawer.' },
+      { type: 'do', at: 'counter', verb: 'beat', text: 'Beat the eggs with the fork.' },
+      { type: 'take', item: 'pan', qty: 1, text: 'Take out a pan from the cupboard.' },
+      { type: 'take', item: 'butter', text: 'Take out the butter from the fridge.' },
+      { type: 'do', at: 'stove', verb: 'heat', text: 'Heat the pan with the butter on the stove.' },
+      { type: 'do', at: 'stove', verb: 'fry', bg: { id: 'eggs', secs: 9, label: 'frying' }, text: 'Fry the eggs.' },
+      { type: 'take', item: 'salt', text: 'Get the salt from the pantry.' },
+      { type: 'do', at: 'stove', verb: 'add', needs: 'eggs', text: 'When the eggs are ready, add a pinch of salt.' },
+      { type: 'do', at: 'table', verb: 'serve', text: 'Serve the eggs on the table.' },
+    ],
+  },
+];
+
+/* =====================================================================
+   ESCENA
+   ===================================================================== */
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+document.body.prepend(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xffe8cc);
+
+const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.1, 200);
+const CAM = { y: 13, z: 10, follow: 0 };
+function fitCamera() {
+  const a = innerWidth / innerHeight;
+  camera.aspect = a;
+  if (a < 0.8) { camera.fov = 62; CAM.y = 17; CAM.z = 12; CAM.follow = 0.75; }
+  else { camera.fov = 45; CAM.y = 13; CAM.z = 10; CAM.follow = 0; }
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+}
+fitCamera();
+addEventListener('resize', fitCamera);
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0xffd6a5, 1.3));
+const sun = new THREE.DirectionalLight(0xffffff, 1.5);
+sun.position.set(-4, 14, 8); sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -10, right: 10, top: 10, bottom: -10, near: 1, far: 40 });
+scene.add(sun);
+
+const grad = new THREE.DataTexture(new Uint8Array([140,140,140,255, 205,205,205,255, 255,255,255,255]), 3, 1);
+grad.minFilter = grad.magFilter = THREE.NearestFilter; grad.needsUpdate = true;
+const toon = (c, extra = {}) => new THREE.MeshToonMaterial({ color: c, gradientMap: grad, ...extra });
+const OUTLINE = new THREE.MeshBasicMaterial({ color: 0x2b2d42, side: THREE.BackSide });
+function mesh(geo, mat, { outline = 0, shadow = true } = {}) {
+  const m = new THREE.Mesh(geo, typeof mat === 'number' ? toon(mat) : mat);
+  m.castShadow = shadow; m.receiveShadow = true;
+  if (outline) { const o = new THREE.Mesh(geo, OUTLINE); o.scale.setScalar(outline); m.add(o); }
+  return m;
+}
+const box = (w, h, d, mat, x, y, z, outline = 1.02) => { const m = mesh(new THREE.BoxGeometry(w, h, d), mat, { outline }); m.position.set(x, y, z); return m; };
+const cyl = (rt, rb, h, mat, x, y, z, seg = 20, outline = 1.03) => { const m = mesh(new THREE.CylinderGeometry(rt, rb, h, seg), mat, { outline }); m.position.set(x, y, z); return m; };
+
+/* ---------- Cocina ---------- */
+const floorTex = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
+  g.fillStyle = '#fff6e9'; g.fillRect(0, 0, 64, 64); g.fillStyle = '#b8f0d4'; g.fillRect(0, 0, 32, 32); g.fillRect(32, 32, 32, 32);
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(7, 5); t.magFilter = THREE.NearestFilter; t.colorSpace = THREE.SRGBColorSpace; return t;
+})();
+const floor = mesh(new THREE.BoxGeometry(14.4, 0.2, 10.4), toon(0xffffff, { map: floorTex })); floor.position.set(0, -0.1, -0.2); scene.add(floor);
+scene.add(box(14.4, 3.2, 0.3, 0xffb4a2, 0, 1.6, -5.4, 0));     // pared fondo
+scene.add(box(0.3, 3.2, 10.4, 0xffcdb2, -7.2, 1.6, -0.2, 0));  // pared izquierda
+scene.add(box(14.4, 0.4, 0.32, 0xe5989b, 0, 0.2, -5.38, 0));   // zoclo
+// ventana
+scene.add(box(2.6, 1.4, 0.1, 0x9be7ff, 0, 2.4, -5.22, 1.03));
+scene.add(box(0.1, 1.4, 0.12, 0xffffff, 0, 2.4, -5.18, 0));
+
+const stations = {};   // área -> group
+const pickables = [];
+function station(area, group) {
+  group.userData.area = area;
+  group.traverse(o => { if (o.isMesh) { o.userData.area = area; pickables.push(o); } });
+  stations[area] = group; scene.add(group);
+}
+
+// Fridge
+{ const g = new THREE.Group();
+  g.add(box(1.6, 3.1, 1.3, 0xd8f3ff, -6.2, 1.55, -4.6));
+  g.add(box(1.62, 0.06, 1.32, 0x8ecae6, -6.2, 2.2, -4.6, 0));
+  g.add(box(0.1, 0.7, 0.12, 0x8d99ae, -5.6, 2.6, -3.9, 0));
+  g.add(box(0.1, 0.9, 0.12, 0x8d99ae, -5.6, 1.5, -3.9, 0));
+  station('fridge', g); }
+// Pantry (pared izquierda)
+{ const g = new THREE.Group();
+  g.add(box(1.1, 3.0, 2.2, 0xf4a261, -6.55, 1.5, -0.3));
+  g.add(box(0.06, 2.7, 0.04, 0x9c6644, -5.98, 1.45, -0.3, 0));
+  for (const z of [-0.5, -0.1]) g.add(cyl(0.07, 0.07, 0.1, 0xffd166, -5.95, 1.5, z, 10, 0).rotateZ(Math.PI / 2));
+  station('pantry', g); }
+// Counter run: drawer · cupboard · sink · counter
+const TOP = 0xfaf3dd, BASE = 0x80ced7;
+{ const g = new THREE.Group();   // drawer
+  g.add(box(1.8, 1.1, 1.3, BASE, -3.7, 0.55, -4.6)); g.add(box(1.84, 0.1, 1.36, TOP, -3.7, 1.15, -4.6));
+  for (const y of [0.25, 0.6, 0.92]) { g.add(box(1.6, 0.28, 0.06, 0xa8e6cf, -3.7, y, -3.93, 1.03)); g.add(box(0.4, 0.06, 0.06, 0x2b2d42, -3.7, y, -3.88, 0)); }
+  station('drawer', g); }
+{ const g = new THREE.Group();   // cupboard (abajo y arriba)
+  g.add(box(1.8, 1.1, 1.3, BASE, -1.9, 0.55, -4.6)); g.add(box(1.84, 0.1, 1.36, TOP, -1.9, 1.15, -4.6));
+  for (const x of [-2.35, -1.45]) { g.add(box(0.84, 0.9, 0.06, 0xa8e6cf, x, 0.55, -3.93, 1.03)); }
+  g.add(box(1.8, 1.0, 0.8, BASE, -1.9, 2.55, -4.95));
+  for (const x of [-2.35, -1.45]) g.add(box(0.84, 0.86, 0.06, 0xa8e6cf, x, 2.55, -4.53, 1.03));
+  station('cupboard', g); }
+{ const g = new THREE.Group();   // sink
+  g.add(box(2.0, 1.1, 1.3, BASE, 0, 0.55, -4.6)); g.add(box(2.04, 0.1, 1.36, TOP, 0, 1.15, -4.6));
+  g.add(box(1.2, 0.04, 0.8, 0x5c677d, 0, 1.21, -4.55, 0));
+  g.add(cyl(0.06, 0.06, 0.6, 0xc0c0c0, 0, 1.5, -5.05, 10, 0));
+  g.add(box(0.1, 0.08, 0.45, 0xc0c0c0, 0, 1.78, -4.85, 0));
+  station('sink', g); }
+{ const g = new THREE.Group();   // counter (tabla de picar)
+  g.add(box(2.6, 1.1, 1.3, BASE, 2.3, 0.55, -4.6)); g.add(box(2.64, 0.1, 1.36, TOP, 2.3, 1.15, -4.6));
+  g.add(box(1.3, 0.08, 0.8, 0xdda15e, 2.1, 1.24, -4.5));
+  g.add(box(0.5, 0.03, 0.08, 0xd9d9d9, 2.2, 1.3, -4.5, 0));
+  station('counter', g); }
+{ const g = new THREE.Group();   // stove
+  g.add(box(1.6, 1.1, 1.3, 0xe63946, 4.8, 0.55, -4.6)); g.add(box(1.64, 0.1, 1.36, 0x2b2d42, 4.8, 1.15, -4.6, 0));
+  for (const [dx, dz] of [[-0.38, -0.3], [0.38, -0.3], [-0.38, 0.3], [0.38, 0.3]]) g.add(cyl(0.24, 0.24, 0.04, 0x8d99ae, 4.8 + dx, 1.22, -4.6 + dz, 16, 0));
+  g.add(box(1.2, 0.6, 0.06, 0x2b2d42, 4.8, 0.5, -3.93, 0));
+  g.add(box(0.9, 0.35, 0.07, 0xffb703, 4.8, 0.5, -3.91, 0));
+  station('stove', g); }
+// Table + sillas
+{ const g = new THREE.Group();
+  g.add(cyl(1.25, 1.25, 0.14, 0xffd166, 0, 1.0, 1.5, 28));
+  g.add(cyl(0.15, 0.25, 0.95, 0x9c6644, 0, 0.47, 1.5, 12));
+  g.add(cyl(0.6, 0.6, 0.06, 0x9c6644, 0, 0.03, 1.5, 20, 0));
+  station('table', g);
+  for (const [x, z] of [[-1.9, 1.5], [1.9, 1.5], [0, 3.3]]) {
+    scene.add(box(0.8, 0.12, 0.8, 0xf28482, x, 0.6, z));
+    for (const [lx, lz] of [[-0.3, -0.3], [0.3, -0.3], [-0.3, 0.3], [0.3, 0.3]]) scene.add(box(0.08, 0.6, 0.08, 0x9c6644, x + lx, 0.3, z + lz, 0));
+  }
+}
+// planta
+scene.add(cyl(0.35, 0.28, 0.6, 0xe76f51, 6.4, 0.3, 3.9));
+const plantTop = mesh(new THREE.SphereGeometry(0.6, 12, 10), toon(0x52b788), { outline: 1.04 }); plantTop.position.set(6.4, 1.0, 3.9); scene.add(plantTop);
+
+/* ---------- Monito chef ---------- */
+function makeChef() {
+  const g = new THREE.Group();
+  const body = mesh(new THREE.CylinderGeometry(0.4, 0.5, 0.9, 14), 0xffffff, { outline: 1.06 }); body.position.y = 0.9; g.add(body);
+  const apron = mesh(new THREE.BoxGeometry(0.5, 0.6, 0.06), 0xff6b8b, { shadow: false }); apron.position.set(0, 0.85, -0.47); g.add(apron);
+  const head = mesh(new THREE.SphereGeometry(0.44, 18, 14), 0xffd6a5, { outline: 1.05 }); head.position.y = 1.72; g.add(head);
+  const hat = mesh(new THREE.CylinderGeometry(0.42, 0.34, 0.45, 16), 0xffffff, { outline: 1.05 }); hat.position.y = 2.2; g.add(hat);
+  const puff = mesh(new THREE.SphereGeometry(0.46, 14, 10), 0xffffff, { outline: 1.04 }); puff.position.y = 2.5; g.add(puff);
+  for (const sx of [-0.16, 0.16]) { const eye = mesh(new THREE.SphereGeometry(0.07, 8, 6), 0x2b2d42, { shadow: false }); eye.position.set(sx, 1.76, -0.41); g.add(eye); }
+  const legs = [-0.18, 0.18].map(sx => {
+    const p = new THREE.Group(); p.position.set(sx, 0.48, 0);
+    const l = mesh(new THREE.BoxGeometry(0.2, 0.48, 0.24), 0x3d405b, { outline: 1.08 }); l.position.y = -0.24; p.add(l); g.add(p); return p;
+  });
+  return { g, legs, body };
+}
+const chef = makeChef();
+chef.g.position.set(0, 0, 2.6); chef.g.rotation.y = Math.PI;
+scene.add(chef.g);
+
+// Marcador del click
+const marker = new THREE.Mesh(new THREE.RingGeometry(0.25, 0.4, 24), new THREE.MeshBasicMaterial({ color: 0xff6b8b, transparent: true }));
+marker.rotation.x = -Math.PI / 2; marker.position.y = 0.02; marker.visible = false; scene.add(marker);
+
+// Olla/sartén y vapor en la estufa
+const stovePot = new THREE.Group();
+stovePot.add(cyl(0.35, 0.3, 0.4, 0x8d99ae, 0, 0.2, 0, 16));
+stovePot.position.set(4.42, 1.24, -4.3); stovePot.visible = false; scene.add(stovePot);
+const steam = [];
+for (let i = 0; i < 6; i++) {
+  const s = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8 }));
+  s.userData.t = i / 6; s.visible = false; scene.add(s); steam.push(s);
+}
+// Plato final (sprite con emoji)
+function emojiSprite(e) {
+  const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
+  g.font = '100px serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(e, 64, 72);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t })); s.scale.setScalar(1.4); return s;
+}
+let dishSprite = null;
+
+/* ---------- Etiquetas HTML proyectadas ---------- */
+const LABEL_Y = { fridge: 3.4, pantry: 3.3, drawer: 1.6, cupboard: 3.3, sink: 2.1, counter: 1.7, stove: 1.8, table: 1.5 };
+const LABEL_POS = {};
+const labelEls = {};
+for (const [k, a] of Object.entries(AREAS)) {
+  const [sx, sz] = a.spot;
+  const b = new THREE.Box3().setFromObject(stations[k]); const c = b.getCenter(new THREE.Vector3());
+  LABEL_POS[k] = new THREE.Vector3(c.x, LABEL_Y[k], c.z);
+  const el = document.createElement('div'); el.className = 'lbl'; el.innerHTML = `${a.icon} ${a.en}<span class="tm"></span>`;
+  document.getElementById('labels').appendChild(el); labelEls[k] = el;
+}
+
+/* =====================================================================
+   ESTADO DEL JUEGO
+   ===================================================================== */
+const $ = id => document.getElementById(id);
+let state = 'menu';        // menu | play | busy | over
+let recipe = null, stepIdx = 0, timeLeft = 0, hands = [];
+let path = null, goingTo = null, openArea = null;
+const timers = {};          // id -> { area, left, total, label }
+
+const cur = () => recipe.steps[stepIdx];
+const fmt = s => `${Math.floor(s / 60)}:${String(Math.max(0, Math.floor(s % 60))).padStart(2, '0')}`;
+
+let toastT = 0;
+function toast(text, kind = 'good') { const t = $('toast'); t.textContent = text; t.className = 'show ' + kind; toastT = 2.4; }
+function penalty(s) {
+  timeLeft -= s;
+  const p = $('penalty'); p.textContent = `-${s}s`; p.classList.remove('show'); void p.offsetWidth; p.classList.add('show');
+  setTimeout(() => p.classList.remove('show'), 700);
+}
+let voice = null;
+function loadVoice() { const vs = speechSynthesis.getVoices(); voice = vs.find(v => /en[-_]US/i.test(v.lang)) || vs.find(v => /^en/i.test(v.lang)) || null; }
+if ('speechSynthesis' in window) { loadVoice(); speechSynthesis.onvoiceschanged = loadVoice; }
+function speak(text) {
+  if (!('speechSynthesis' in window)) return;
+  speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = 'en-US'; u.rate = 0.9; if (voice) u.voice = voice; speechSynthesis.speak(u);
+}
+
+function renderTask() {
+  $('stepLabel').textContent = `Paso ${stepIdx + 1} de ${recipe.steps.length}`;
+  const t = $('taskText'); t.textContent = cur().text;
+  const box = $('task'); box.classList.remove('pop'); void box.offsetWidth; box.classList.add('pop');
+}
+function renderHands() {
+  $('handsList').textContent = hands.length ? hands.map(h => ITEMS[h.item].e.repeat(Math.min(h.qty || 1, 4))).join(' ') : '—';
+}
+function itemName(id, qty) { const it = ITEMS[id]; return it.count && qty !== 1 ? it.many : it.one; }
+
+function advance() {
+  stepIdx++;
+  if (stepIdx >= recipe.steps.length) return win();
+  renderTask();
+}
+
+/* ---------- Recetario ---------- */
+function showBook() {
+  state = 'menu';
+  $('result').classList.add('hidden'); $('preview').classList.add('hidden'); $('welcome').classList.add('hidden');
+  $('dishList').innerHTML = RECIPES.map(r => `<button class="dish" data-id="${r.id}"><span class="em">${r.e}</span>
+     <span><b>${r.name}</b><small>⏱️ ${fmt(r.time)} · ${r.steps.length} steps</small></span></button>`).join('');
+  $('dishList').querySelectorAll('.dish').forEach(b => b.onclick = () => showPreview(RECIPES.find(r => r.id === b.dataset.id)));
+  $('book').classList.remove('hidden');
+}
+function showPreview(r) {
+  recipe = r;
+  $('book').classList.add('hidden');
+  $('pvEmoji').textContent = r.e; $('pvTitle').textContent = r.name;
+  const ings = [...new Set(r.steps.filter(s => s.type === 'take').map(s => s.item))];
+  $('pvIngs').innerHTML = ings.map(id => { const s = r.steps.find(x => x.item === id); return `<span>${ITEMS[id].e} ${s.qty ? s.qty + ' ' : ''}${itemName(id, s.qty || 1)}</span>`; }).join('');
+  $('pvTime').textContent = `Tienes ${fmt(r.time)} para cocinarlo.`;
+  $('preview').classList.remove('hidden');
+}
+function startCooking() {
+  $('preview').classList.add('hidden');
+  stepIdx = 0; timeLeft = recipe.time; hands = [];
+  for (const k in timers) delete timers[k];
+  stovePot.visible = false;
+  if (dishSprite) { scene.remove(dishSprite); dishSprite = null; }
+  chef.g.position.set(0, 0, 2.6); chef.g.rotation.y = Math.PI; path = null;
+  $('dishPill').textContent = `${recipe.e} ${recipe.name}`;
+  $('hud').classList.remove('hidden'); $('hands').classList.remove('hidden');
+  renderTask(); renderHands();
+  state = 'play';
+}
+
+/* ---------- Fin ---------- */
+function win() {
+  state = 'over'; closeSheet();
+  dishSprite = emojiSprite(recipe.e); dishSprite.position.set(0, 1.9, 1.5); scene.add(dishSprite);
+  hands = []; renderHands();
+  burst(new THREE.Vector3(0, 2, 1.5));
+  const ratio = timeLeft / recipe.time;
+  const stars = ratio > 0.4 ? 3 : ratio > 0.15 ? 2 : 1;
+  setTimeout(() => {
+    $('resEmoji').textContent = recipe.e; $('resTitle').textContent = '¡Platillo listo!';
+    $('resStars').textContent = '⭐'.repeat(stars) + '☆'.repeat(3 - stars);
+    $('resText').textContent = `Te sobraron ${fmt(timeLeft)}.`;
+    $('result').classList.remove('hidden');
+  }, 1600);
+}
+function lose() {
+  state = 'over'; closeSheet(); path = null; busy = null; chef.body.rotation.z = 0;
+  setTimeout(() => {
+    $('resEmoji').textContent = '⏰'; $('resTitle').textContent = "Time's up!";
+    $('resStars').textContent = '';
+    $('resText').textContent = `Llegaste al paso ${stepIdx + 1} de ${recipe.steps.length}: "${cur().text}"`;
+    $('result').classList.remove('hidden');
+  }, 600);
+}
+
+/* =====================================================================
+   MOVIMIENTO (click para caminar, tipo LoL)
+   ===================================================================== */
+const BOUNDS = { x0: -6.2, x1: 6.3, z0: -3.3, z1: 4.6 };
+const TABLE = { x: 0, z: 1.5, r: 1.75 };
+const clampX = x => Math.max(BOUNDS.x0, Math.min(BOUNDS.x1, x));
+const clampZ = z => Math.max(BOUNDS.z0, Math.min(BOUNDS.z1, z));
+
+function planPath(tx, tz) {
+  const p = chef.g.position;
+  const a = new THREE.Vector2(p.x, p.z), b = new THREE.Vector2(tx, tz), c = new THREE.Vector2(TABLE.x, TABLE.z);
+  const ab = b.clone().sub(a), len = ab.length();
+  const pts = [];
+  if (len > 0.01) {
+    const t = Math.max(0, Math.min(1, c.clone().sub(a).dot(ab) / (len * len)));
+    const closest = a.clone().add(ab.clone().multiplyScalar(t));
+    if (closest.distanceTo(c) < TABLE.r && t > 0 && t < 1) {
+      let dir = closest.clone().sub(c); if (dir.length() < 0.01) dir.set(0, -1);
+      const w = c.clone().add(dir.normalize().multiplyScalar(TABLE.r + 0.4));
+      pts.push(new THREE.Vector3(clampX(w.x), 0, clampZ(w.y)));
+    }
+  }
+  pts.push(new THREE.Vector3(tx, 0, tz));
+  return pts;
+}
+function walkTo(tx, tz, area = null) {
+  if (state !== 'play') return;
+  closeSheet();
+  path = planPath(clampX(tx), clampZ(tz));
+  goingTo = area;
+  marker.position.set(path[path.length - 1].x, 0.02, path[path.length - 1].z);
+  marker.visible = true; marker.material.opacity = 1; marker.scale.setScalar(1);
+}
+
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+function pickAt(cx, cy) {
+  ndc.set(cx / innerWidth * 2 - 1, -(cy / innerHeight) * 2 + 1);
+  ray.setFromCamera(ndc, camera);
+  const hitSt = ray.intersectObjects(pickables, false)[0];
+  if (hitSt) return { area: hitSt.object.userData.area };
+  const hitF = ray.intersectObject(floor, false)[0];
+  if (hitF) return { point: hitF.point };
+  return null;
+}
+let down = null;
+renderer.domElement.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY }; });
+renderer.domElement.addEventListener('pointerup', e => {
+  if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 12) { down = null; return; }
+  down = null;
+  if (state !== 'play') return;
+  const hit = pickAt(e.clientX, e.clientY);
+  if (!hit) return;
+  if (hit.area) { const [sx, sz] = AREAS[hit.area].spot; walkTo(sx, sz, hit.area); }
+  else walkTo(hit.point.x, hit.point.z);
+});
+renderer.domElement.addEventListener('pointermove', e => {
+  if (e.pointerType !== 'mouse' || state !== 'play') return;
+  const hit = pickAt(e.clientX, e.clientY);
+  renderer.domElement.style.cursor = hit && hit.area ? 'pointer' : 'default';
+  for (const k in labelEls) labelEls[k].classList.toggle('hot', !!hit && hit.area === k);
+});
+// Clic sobre una etiqueta también lleva al mueble
+for (const k in labelEls) { labelEls[k].style.pointerEvents = 'auto'; labelEls[k].style.cursor = 'pointer';
+  labelEls[k].onclick = () => { const [sx, sz] = AREAS[k].spot; walkTo(sx, sz, k); }; }
+
+/* =====================================================================
+   HOJAS DE INTERACCIÓN
+   ===================================================================== */
+function closeSheet() { $('sheet').classList.add('hidden'); openArea = null; document.activeElement?.blur?.(); }
+$('sheetClose').onclick = closeSheet;
+
+function openSheet(area) {
+  openArea = area;
+  const a = AREAS[area];
+  $('sheetIcon').textContent = a.icon; $('sheetTitle').textContent = a.en;
+  if (a.kind === 'storage') storageSheet(area); else stationSheet(area);
+  $('sheet').classList.remove('hidden');
+}
+
+function storageSheet(area) {
+  const body = $('sheetBody');
+  body.innerHTML = `<input class="search" id="q" placeholder="What do you need?" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+    <div class="chips" id="sugg"><div class="hint">Escribe 3 letras…</div></div>
+    <div id="pickZone"></div>`;
+  const q = $('q');
+  let selected = null, qty = 1;
+  const renderPick = () => {
+    const z = $('pickZone');
+    if (!selected) { z.innerHTML = ''; return; }
+    const it = ITEMS[selected];
+    z.innerHTML = (it.count ? `<div class="qty">How many? <button id="minus">−</button><span class="n">${qty}</span><button id="plus">+</button> ${it.e} ${itemName(selected, qty)}</div>` : '')
+      + `<button class="btn" id="takeBtn">Take out ${it.count ? '' : 'the '}${it.count ? itemName(selected, qty) : it.one} ${it.e}</button>`;
+    if (it.count) { $('minus').onclick = () => { qty = Math.max(1, qty - 1); renderPick(); }; $('plus').onclick = () => { qty = Math.min(12, qty + 1); renderPick(); }; }
+    $('takeBtn').onclick = () => tryTake(area, selected, qty);
+  };
+  const renderSugg = () => {
+    const v = q.value.trim().toLowerCase();
+    const s = $('sugg');
+    if (v.length < 3) { s.innerHTML = `<div class="hint">Escribe 3 letras…</div>`; return; }
+    const hits = Object.entries(ITEMS).filter(([, it]) => it.one.startsWith(v) || (it.many && it.many.startsWith(v)) || it.one.split(' ').some(w => w.startsWith(v)));
+    if (!hits.length) { s.innerHTML = `<div class="hint">No conozco esa palabra 🤔</div>`; return; }
+    s.innerHTML = hits.slice(0, 5).map(([id, it]) => `<button class="chip ${id === selected ? 'sel' : ''}" data-id="${id}">${it.e} ${it.count ? it.many : it.one}</button>`).join('');
+    s.querySelectorAll('.chip').forEach(b => b.onclick = () => { selected = b.dataset.id; qty = 1; renderSugg(); renderPick(); });
+  };
+  q.oninput = () => { selected = null; renderSugg(); renderPick(); };
+  q.onkeydown = e => {
+    if (e.key !== 'Enter') return;
+    if (selected) $('takeBtn').click();
+    else { const first = $('sugg').querySelector('.chip'); if (first) first.click(); }
+  };
+  if (matchMedia('(pointer: fine)').matches) setTimeout(() => q.focus(), 50);
+}
+
+function tryTake(area, id, qty) {
+  if (state !== 'play') return;
+  const it = ITEMS[id], step = cur();
+  if (it.area !== area) {
+    toast(`There ${it.count ? 'are no ' + it.many : 'is no ' + it.one} in the ${AREAS[area].en.toLowerCase()}. 🤔`, 'bad');
+    return;
+  }
+  if (step.type !== 'take' || step.item !== id) { penalty(2); toast("The recipe doesn't say that right now.", 'bad'); return; }
+  if (it.count && qty !== step.qty) { penalty(2); toast('How many did the recipe say? 🤔', 'bad'); return; }
+  hands.push({ item: id, qty: it.count ? qty : 1 }); renderHands();
+  toast(`✓ ${it.e} ${it.count ? qty + ' ' + itemName(id, qty) : it.one}`, 'good');
+  closeSheet();
+  advance();
+}
+
+function stationSheet(area) {
+  const a = AREAS[area];
+  $('sheetBody').innerHTML = `<div class="verbs">${a.verbs.map(v => `<button class="verb" data-v="${v}">${v}</button>`).join('')}</div>
+    <div class="bar" id="bar" style="display:none"><i id="barFill"></i></div>`;
+  $('sheetBody').querySelectorAll('.verb').forEach(b => b.onclick = () => tryVerb(area, b.dataset.v));
+}
+
+let busy = null;   // { left, total, done }
+function tryVerb(area, verb) {
+  if (state !== 'play') return;
+  const step = cur();
+  if (step.type !== 'do' || step.at !== area || step.verb !== verb) { penalty(3); toast('Hmm… read the step again. 🤔', 'bad'); return; }
+  if (step.needs && timers[step.needs] && timers[step.needs].left > 0) { toast("It's not ready yet! Wait a little. ⏳", 'warn'); return; }
+  const secs = HOLD[verb] || 1.5;
+  state = 'busy';
+  $('bar').style.display = 'block';
+  $('sheetBody').querySelectorAll('.verb').forEach(b => b.disabled = true);
+  busy = { left: secs, total: secs, done: () => {
+    state = 'play';
+    if (step.needs) { delete timers[step.needs]; }
+    if (step.bg) { timers[step.bg.id] = { area, left: step.bg.secs, total: step.bg.secs, label: step.bg.label }; if (area === 'stove') stovePot.visible = true; }
+    stovePot.visible = Object.values(timers).some(t => t.area === 'stove');
+    toast(`✓ ${verb}`, 'good');
+    const stay = openArea;
+    advance();
+    if (state === 'play' && stay) openSheet(stay);
+  } };
+}
+
+/* ---------- Confeti ---------- */
+const confetti = [], confGeo = new THREE.BoxGeometry(0.14, 0.14, 0.04);
+const CC = [0xffd166, 0xff6b8b, 0x6ee7a8, 0x00bbf9, 0x9b5de5];
+function burst(pos) {
+  for (let i = 0; i < 70; i++) {
+    const m = new THREE.Mesh(confGeo, new THREE.MeshBasicMaterial({ color: CC[i % 5] })); m.position.copy(pos);
+    m.userData = { v: new THREE.Vector3((Math.random() - .5) * 7, 5 + Math.random() * 5, (Math.random() - .5) * 7), life: 2 };
+    scene.add(m); confetti.push(m);
+  }
+}
+
+/* ---------- Botones ---------- */
+$('startBtn').onclick = showBook;
+$('cookBtn').onclick = startCooking;
+$('backBtn').onclick = showBook;
+$('againBtn').onclick = showBook;
+$('sayBtn').onclick = () => { if (recipe) speak(cur().text); };
+
+/* =====================================================================
+   LOOP
+   ===================================================================== */
+const clock = new THREE.Clock();
+let time = 0;
+const SPEED = 4.6;
+const tmpV = new THREE.Vector3();
+const lookAt = new THREE.Vector3(0, 0, -0.6);
+
+function tick() {
+  const dt = Math.min(clock.getDelta(), 0.05);
+  time += dt;
+  const p = chef.g.position;
+
+  // tiempo de la receta
+  if (state === 'play' || state === 'busy') {
+    timeLeft -= dt;
+    const tEl = $('timer'); tEl.textContent = `⏱️ ${fmt(Math.max(0, timeLeft))}`; tEl.classList.toggle('low', timeLeft < 20);
+    if (timeLeft <= 0) lose();
+  }
+
+  // caminar
+  let walking = false;
+  if (path && state === 'play') {
+    const target = path[0];
+    tmpV.copy(target).sub(p); tmpV.y = 0;
+    const d = tmpV.length();
+    if (d < 0.05) {
+      path.shift();
+      if (!path.length) {
+        path = null; marker.visible = false;
+        if (goingTo) {
+          const L = LABEL_POS[goingTo];
+          chef.g.rotation.y = Math.atan2(-(L.x - p.x), -(L.z - p.z));
+          openSheet(goingTo); goingTo = null;
+        }
+      }
+    } else {
+      walking = true;
+      const step = Math.min(d, SPEED * dt);
+      p.addScaledVector(tmpV.normalize(), step);
+      const want = Math.atan2(-tmpV.x, -tmpV.z);
+      let diff = want - chef.g.rotation.y; diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+      chef.g.rotation.y += diff * Math.min(1, dt * 14);
+    }
+  }
+  const sw = walking ? Math.sin(time * 13) * 0.6 : 0;
+  chef.legs[0].rotation.x = sw; chef.legs[1].rotation.x = -sw;
+  p.y = walking ? Math.abs(Math.sin(time * 13)) * 0.08 : 0;
+  if (marker.visible) { marker.material.opacity = Math.max(0.2, marker.material.opacity - dt * 1.2); marker.scale.setScalar(1 + Math.sin(time * 8) * 0.1); }
+
+  // acción en curso (lavar, picar…)
+  if (busy) {
+    busy.left -= dt;
+    chef.body.rotation.z = Math.sin(time * 25) * 0.08;
+    const f = $('barFill'); if (f) f.style.width = `${(1 - busy.left / busy.total) * 100}%`;
+    if (busy.left <= 0) { const cb = busy.done; busy = null; chef.body.rotation.z = 0; cb(); }
+  }
+
+  // timers en segundo plano (hervir, freír…)
+  const byArea = {};
+  for (const [id, t] of Object.entries(timers)) {
+    if (t.left > 0) t.left -= dt;
+    byArea[t.area] = t;
+  }
+  for (const k in labelEls) {
+    const t = byArea[k], tm = labelEls[k].querySelector('.tm');
+    tm.textContent = t ? (t.left > 0 ? `♨️ ${t.label} ${Math.ceil(t.left)}s` : '✅ ready!') : '';
+  }
+  const stoveOn = byArea.stove && stovePot.visible;
+  steam.forEach(s => {
+    s.visible = !!stoveOn;
+    if (!stoveOn) return;
+    s.userData.t = (s.userData.t + dt * 0.6) % 1;
+    const k = s.userData.t;
+    s.position.set(stovePot.position.x + Math.sin(k * 9 + s.id) * 0.15, 1.7 + k * 1.4, stovePot.position.z);
+    s.material.opacity = 0.8 * (1 - k); s.scale.setScalar(0.6 + k);
+  });
+
+  // toast
+  if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('toast').className = ''; }
+
+  // confeti
+  for (let i = confetti.length - 1; i >= 0; i--) {
+    const c = confetti[i], u = c.userData; u.v.y -= 12 * dt; c.position.addScaledVector(u.v, dt); c.rotation.x += dt * 8; c.rotation.y += dt * 6;
+    if ((u.life -= dt) <= 0) { scene.remove(c); c.material.dispose(); confetti.splice(i, 1); }
+  }
+  if (dishSprite) dishSprite.position.y = 1.9 + Math.sin(time * 3) * 0.1;
+
+  // cámara
+  const fx = p.x * CAM.follow;
+  camera.position.lerp(tmpV.set(fx, CAM.y, CAM.z), Math.min(1, dt * 4));
+  lookAt.lerp(tmpV.set(fx, 0, -0.6), Math.min(1, dt * 4));
+  camera.lookAt(lookAt);
+
+  // etiquetas
+  for (const k in labelEls) {
+    const v = LABEL_POS[k].clone().project(camera);
+    const el = labelEls[k];
+    el.style.left = `${(v.x * 0.5 + 0.5) * innerWidth}px`;
+    el.style.top = `${(-v.y * 0.5 + 0.5) * innerHeight}px`;
+  }
+
+  renderer.render(scene, camera);
+  requestAnimationFrame(tick);
+}
+camera.position.set(0, CAM.y, CAM.z);
+tick();
+</script>
+</body>
+</html>

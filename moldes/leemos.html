@@ -1,0 +1,715 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Leemos | Periplo</title>
+    <!-- Reglas del juego y de la biblioteca: motores/leemos.md · banco: lecturas-bancos.js (sale de lecturas/**.md) -->
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📰</text></svg>">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+
+    <script src="vendor/tailwind.js"></script>
+    <script>tailwind.config = { darkMode: 'class' };</script>
+    <script type="importmap">
+    {
+      "imports": {
+        "react": "./vendor/react.js",
+        "react/jsx-runtime": "./vendor/react.js",
+        "react-dom/client": "./vendor/react.js",
+        "firebase/app": "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js",
+        "firebase/auth": "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js",
+        "firebase/firestore": "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js"
+      }
+    }
+    </script>
+    <script src="vendor/babel.min.js"></script>
+    <script src="periplo-sky.js"></script>
+    <script src="periplo-config.js"></script>
+    <script src="periplo-join.js"></script>
+    <script src="lecturas-bancos.js"></script>
+    <link rel="stylesheet" href="periplo.css">
+    <style>
+        body { font-family: Nunito, sans-serif; overscroll-behavior-y: none; -webkit-tap-highlight-color: transparent; }
+        .px-safe { padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
+        .g-btn { transition: transform .07s ease, box-shadow .07s ease;
+                 box-shadow: 0 5px 0 var(--c2), 0 8px 16px rgba(0,0,0,.16); }
+        .g-btn:active { transform: translateY(5px); box-shadow: 0 0 0 var(--c2), 0 2px 5px rgba(0,0,0,.18); }
+        .g-btn:disabled { filter: grayscale(.5) opacity(.55); box-shadow: 0 5px 0 var(--c2); cursor: not-allowed; }
+        .g-tile { transition: transform .08s ease, box-shadow .08s ease; box-shadow: 0 3px 0 var(--c2); }
+        .g-tile:active { transform: translateY(3px); box-shadow: 0 0 0 var(--c2); }
+        @keyframes popIn { 0%{transform:scale(.85);opacity:0} 60%{transform:scale(1.04)} 100%{transform:scale(1);opacity:1} }
+        .pop-in { animation: popIn .32s ease both; }
+        @keyframes earPulse { 0%,100%{transform:scale(1)} 50%{transform:scale(1.12)} }
+        .ear-pulse { animation: earPulse 1.6s ease-in-out infinite; }
+        @keyframes sheetUp { from{transform:translateY(100%)} to{transform:translateY(0)} }
+        .sheet-up { animation: sheetUp .22s ease-out both; }
+        .gloss { border: none; background: none; padding: 0; font: inherit; color: inherit; cursor: pointer;
+                 text-decoration: underline dotted; text-decoration-thickness: 2px; text-underline-offset: 4px; }
+        button { font-family: Fredoka, sans-serif; }
+    </style>
+    <script id="paint-chrome-boot">(function(){try{
+        var d = localStorage.getItem('periplo-portal-theme') === 'dark';
+        var S = window.PERIPLO_SKY, c = S && (d ? S.dark : S.light)[S.now()];
+        document.documentElement.style.background = c ? c.bg.match(/#[0-9a-fA-F]{6}/g).pop() : (d ? '#120F26' : '#F6DEB4');   // cielo de la hora
+    }catch(e){}})();</script>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel" data-type="module">
+    import React, { useState, useEffect, useMemo } from 'react';
+    import { createRoot } from 'react-dom/client';
+    import { initializeApp } from 'firebase/app';
+    import { getAuth, signInAnonymously, onAuthStateChanged } from 'firebase/auth';
+    import { getFirestore, doc, getDoc, setDoc, updateDoc, onSnapshot } from 'firebase/firestore';
+
+    const JoinScreen    = window.PERIPLO_JOIN.createJoinScreen(React);
+    const WelcomeScreen = window.PERIPLO_JOIN.createWelcomeScreen(React);
+    const FRED = "Fredoka, sans-serif";
+    const NUN  = "Nunito, sans-serif";
+
+    // Mismas llaves en los dos temas (una que falte pinta invisible en oscuro).
+    const THEMES = {
+        light: {
+            dark: false,
+            bg: 'radial-gradient(120% 80% at 50% -10%, #FFF4DD 0%, #FCEAC9 55%, #F6DEB4 100%)',
+            ink: '#33303B', ink2: '#8A8295', faint: '#B6AEBC',
+            card: '#FFFFFF', cardSub: '#FBF4EA', line: 'rgba(50,40,30,0.08)', cardEdge: '#EAD9BE',
+            cardShadow: '0 4px 0 #EAD9BE, 0 12px 22px rgba(150,110,50,0.12)',
+            navBg: 'rgba(255,255,255,0.92)', navEdge: 'rgba(50,40,30,0.07)',
+            okBg: '#E3F7EC', glossBg: '#FFF1C9',
+            flame: { f: '#FF6A3D', e: '#D8431A' }, green: { f: '#22B26A', e: '#178A4F' },
+            blue:  { f: '#3B9BF0', e: '#1F73C9' }, yellow:{ f: '#FFC22E', e: '#E29400' },
+            purple:{ f: '#8B6CF0', e: '#6747D2' }, pink:  { f: '#FF5C8A', e: '#DB335F' },
+        },
+        dark: {
+            dark: true,
+            bg: 'radial-gradient(120% 80% at 50% -10%, #2A2150 0%, #1B1638 50%, #120F26 100%)',
+            ink: '#FBF7FF', ink2: '#A79FC9', faint: '#6E668F',
+            card: '#2A2350', cardSub: '#221C44', line: 'rgba(255,255,255,0.09)', cardEdge: '#15102E',
+            cardShadow: '0 4px 0 #15102E, 0 12px 24px rgba(0,0,0,0.4)',
+            navBg: 'rgba(36,30,68,0.94)', navEdge: 'rgba(255,255,255,0.08)',
+            okBg: '#1E4A38', glossBg: '#4A3D1A',
+            flame: { f: '#FF7A45', e: '#C9461C' }, green: { f: '#2ED27E', e: '#19914F' },
+            blue:  { f: '#54A9FF', e: '#2E72CC' }, yellow:{ f: '#FFCE3D', e: '#D89C00' },
+            purple:{ f: '#A98BFF', e: '#7553E0' }, pink:  { f: '#FF6E9E', e: '#D43E72' },
+        },
+    };
+    if (window.PERIPLO_SKY) window.PERIPLO_SKY.tint(THEMES);   // fondo = cielo de la hora del libro (periplo-sky.js)
+    const GLBL = { fontFamily: FRED, fontWeight: 600, fontSize: 12, letterSpacing: '.13em', textTransform: 'uppercase' };
+
+    const safeGet = (k, d) => { try { return localStorage.getItem(k) || d; } catch (e) { return d; } };
+    const edgeColor = (bg) => { const m = String(bg).match(/#[0-9a-fA-F]{3,8}/g); return m ? m[m.length - 1] : bg; };
+    const paintChrome = (bg) => {
+        const borde = edgeColor(bg);
+        try {
+            document.documentElement.style.background = borde;
+            document.body.style.background = bg;
+            let meta = document.querySelector('meta[name="theme-color"]');
+            if (!meta) { meta = document.createElement('meta'); meta.name = 'theme-color'; document.head.appendChild(meta); }
+            meta.setAttribute('content', borde);
+        } catch (e) {}
+    };
+    const useTheme = () => {
+        const [themeKey, setThemeKey] = useState(() => safeGet('periplo-portal-theme', 'light'));
+        useEffect(() => {
+            const onTheme = e => setThemeKey(e.detail === 'dark' ? 'dark' : 'light');
+            window.addEventListener('periplo:theme', onTheme);
+            const onStorage = e => { if (e.key === 'periplo-portal-theme') setThemeKey(e.newValue === 'dark' ? 'dark' : 'light'); };
+            window.addEventListener('storage', onStorage);
+            return () => { window.removeEventListener('periplo:theme', onTheme); window.removeEventListener('storage', onStorage); };
+        }, []);
+        const t = THEMES[themeKey] || THEMES.light;
+        useEffect(() => { paintChrome(t.bg); }, [themeKey]);
+        return t;
+    };
+
+    // ── Firebase y sala por código (como ¿Qué te conté?) ─────────────────
+    const fbApp = initializeApp(window.PERIPLO_FIREBASE_CONFIG);
+    const db    = getFirestore(fbApp);
+    const auth  = getAuth(fbApp);
+
+    const urlParams = new URLSearchParams(window.location.search);
+    const STUDENT   = urlParams.get('student') === 'true';
+    const READINGS  = (window.LECTURAS_BANCOS && window.LECTURAS_BANCOS.readings) || [];
+    const readingOf = (id) => READINGS.find(r => r.id === id) || null;
+    const ROOMS_PATH = 'artifacts/periplo-app-v1/rooms';
+    const GAME_TAG   = 'leemos';
+    const SS_ROOM    = 'leemos_room';
+    const HOST       = 'HOST';   // el profe en la rueda (cuando hay un solo alumno)
+    const ssGet = (k) => { try { return sessionStorage.getItem(k); } catch (e) { return null; } };
+    const ssSet = (k, v) => { try { sessionStorage.setItem(k, v); } catch (e) {} };
+    const ssDel = (k) => { try { sessionStorage.removeItem(k); } catch (e) {} };
+    const safeSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+    const genCode = () => Math.floor(1000 + Math.random() * 9000).toString();
+
+    // La rueda: la sección i la lee order[i] y la cuenta el siguiente. Con un solo alumno, el profe es el segundo.
+    const buildOrder = (players) => {
+        const uids = Object.keys(players || {}).sort((a, b) => (players[a].joinedAt || 0) - (players[b].joinedAt || 0));
+        return uids.length === 1 ? [uids[0], HOST] : uids;
+    };
+    const roles = (room, i) => {
+        const o = room.order || [];
+        if (!o.length) return { reader: null, teller: null };
+        return { reader: o[i % o.length], teller: o[(i + 1) % o.length] };
+    };
+    const nameOf = (room, uid) => uid === HOST ? 'Profe' : (room.players?.[uid]?.name || 'Alguien');
+    const emojiOf = (room, uid) => uid === HOST ? '🧑‍🏫' : (room.players?.[uid]?.emoji || '🙂');
+    const isQuestion = (s) => /\?\s*$/.test(s);
+
+    // ── Glosario: se marca la raíz (igual que scripts/lecturas-banco.mjs) ──
+    const stemOf = (w) => (w.includes(' ') || w.length <= 5) ? w : w.replace(/(ion|ing|ed|e|s)$/i, '');
+    const escRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const makeGloss = (vocab) => {
+        const items = (vocab || []).map(v => ({ ...v, stem: stemOf(v.word).toLowerCase() })).sort((a, b) => b.stem.length - a.stem.length);
+        if (!items.length) return null;
+        return { items, re: new RegExp(`\\b(${items.map(v => escRe(v.stem)).join('|')})[a-z]*`, 'gi') };
+    };
+    const glossFind = (gloss, m) => gloss.items.find(v => m.toLowerCase().startsWith(v.stem));
+
+    // Texto con glosario: lo que no es palabra del glosario va tal cual; la palabra, como botón.
+    const glossify = (text, gloss, onWord, t, keyBase) => {
+        if (!gloss) return [text];
+        const out = []; let last = 0; let m; gloss.re.lastIndex = 0;
+        while ((m = gloss.re.exec(text))) {
+            if (m.index > last) out.push(text.slice(last, m.index));
+            const v = glossFind(gloss, m[0]);
+            out.push(<button key={`${keyBase}-${m.index}`} className="gloss" onClick={() => onWord(v)}
+                style={{ background: t.glossBg, borderRadius: 6, padding: '0 3px', textDecorationColor: t.yellow.e }}>{m[0]}</button>);
+            last = m.index + m[0].length;
+        }
+        if (last < text.length) out.push(text.slice(last));
+        return out;
+    };
+    // Markdown chico del molde: **negritas**, *cursivas*, listas con "- " y párrafos.
+    const inline = (text, gloss, onWord, t, kb) => text.split(/(\*\*[^*]+\*\*|\*[^*]+\*)/g).map((part, i) => {
+        if (/^\*\*[^*]+\*\*$/.test(part)) return <b key={i}>{glossify(part.slice(2, -2), gloss, onWord, t, `${kb}b${i}`)}</b>;
+        if (/^\*[^*]+\*$/.test(part)) return <i key={i}>{glossify(part.slice(1, -1), gloss, onWord, t, `${kb}i${i}`)}</i>;
+        return <React.Fragment key={i}>{glossify(part, gloss, onWord, t, `${kb}t${i}`)}</React.Fragment>;
+    });
+    const Body = ({ t, text, gloss, onWord, size }) => (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            {text.split(/\n\s*\n/).map((blk, bi) => {
+                const lines = blk.split('\n').filter(Boolean);
+                const pStyle = { fontFamily: NUN, fontWeight: 600, fontSize: size, color: t.ink, margin: 0, lineHeight: 1.6 };
+                if (lines.length && lines.every(l => /^- /.test(l))) return (
+                    <ul key={bi} style={{ ...pStyle, paddingLeft: 22, display: 'flex', flexDirection: 'column', gap: 6 }}>
+                        {lines.map((l, li) => <li key={li}>{inline(l.slice(2), gloss, onWord, t, `${bi}-${li}`)}</li>)}
+                    </ul>
+                );
+                return <p key={bi} style={pStyle}>{inline(lines.join(' '), gloss, onWord, t, `${bi}`)}</p>;
+            })}
+        </div>
+    );
+    // Hoja de abajo con la palabra: inglés simple + español.
+    const WordSheet = ({ t, word, onClose }) => !word ? null : (
+        <div onClick={onClose} style={{ position: 'fixed', inset: 0, zIndex: 50, background: 'rgba(0,0,0,.28)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}>
+            <div onClick={e => e.stopPropagation()} className="sheet-up pb-safe px-safe" style={{ width: '100%', maxWidth: 640, background: t.card, borderRadius: '24px 24px 0 0', padding: '20px 22px 26px', boxShadow: '0 -8px 30px rgba(0,0,0,.2)' }}>
+                <p style={{ fontFamily: FRED, fontWeight: 700, fontSize: 30, color: t.ink, margin: 0 }}>{word.word}</p>
+                {word.es && <p style={{ fontFamily: FRED, fontWeight: 600, fontSize: 21, color: t.flame.f, margin: '4px 0 0' }}>{word.es}</p>}
+                <p style={{ fontFamily: NUN, fontWeight: 700, fontSize: 17, color: t.ink2, margin: '10px 0 0', lineHeight: 1.45 }}>{word.def}</p>
+                <button onClick={onClose} className="g-tile" style={{ '--c2': t.cardEdge, marginTop: 16, width: '100%', minHeight: 48, borderRadius: 16, border: 'none', background: t.cardSub, color: t.ink, fontWeight: 700, fontSize: 16, cursor: 'pointer' }}>Listo</button>
+            </div>
+        </div>
+    );
+
+    // ── Piezas de UI ─────────────────────────────────────────────────────
+    const Btn3D = ({ t, tone = 'purple', big, disabled, onClick, children, style }) => {
+        const ac = t[tone] || t.purple;
+        return (
+            <button onClick={onClick} disabled={disabled} className="g-btn"
+                style={{
+                    '--c2': ac.e, background: `linear-gradient(150deg, ${ac.f}, ${ac.e})`,
+                    border: 'none', cursor: 'pointer', color: '#fff',
+                    borderRadius: big ? 20 : 16, padding: big ? '16px 22px' : '12px 16px', minHeight: 48,
+                    fontFamily: FRED, fontWeight: 600, fontSize: big ? 19 : 15,
+                    display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 9, ...style
+                }}>{children}</button>
+        );
+    };
+    const RoundBtn = ({ t, onClick, label, children, style }) => (
+        <button onClick={onClick} aria-label={label} className="g-tile"
+            style={{
+                '--c2': t.cardEdge, width: 44, height: 44, borderRadius: 14, flexShrink: 0,
+                background: t.card, border: 'none', color: t.ink2, cursor: 'pointer',
+                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                fontFamily: FRED, fontWeight: 700, fontSize: 15, ...style
+            }}>{children}</button>
+    );
+    const Card = ({ t, children, style, className = '' }) => (
+        <div className={className} style={{ background: t.card, borderRadius: 24, padding: 18, boxShadow: t.cardShadow, ...style }}>{children}</div>
+    );
+    // En modo alumno la P no es botón (nunca llega al hub).
+    const PBadge = ({ t, onClick }) => {
+        const style = {
+            '--c2': t.purple.e, width: 44, height: 44, flexShrink: 0, borderRadius: 14, border: 'none',
+            background: `linear-gradient(150deg, ${t.purple.f}, ${t.purple.e})`,
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            color: '#fff', fontFamily: FRED, fontWeight: 700, fontSize: 19
+        };
+        if (STUDENT) return <div style={style}>P</div>;
+        return <button onClick={onClick} aria-label="Volver" className="g-tile" style={{ ...style, cursor: 'pointer' }}>P</button>;
+    };
+    const Ico = ({ d, size = 22, sw = 2.6, color = 'currentColor' }) => (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color}
+             strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round"><path d={d}/></svg>
+    );
+    const P_PAUSE = 'M9 5v14M15 5v14';
+
+    // Encabezado estándar de los juegos: P · nombre/subtítulo · marcador · pausa.
+    const Header = ({ t, sub, marker }) => (
+        <header className="px-safe" style={{
+            flexShrink: 0, display: 'flex', alignItems: 'center', gap: 8,
+            paddingTop: 'max(12px, calc(env(safe-area-inset-top, 0px) + 20px))', paddingRight: 12, paddingBottom: 10, paddingLeft: 12,
+            background: t.navBg, borderBottom: `1px solid ${t.navEdge}`, backdropFilter: 'blur(8px)'
+        }}>
+            <PBadge t={t} onClick={() => { window.location.href = 'hub.html'; }}/>
+            <div style={{ flex: 1, minWidth: 0 }}>
+                <p style={{ fontFamily: FRED, fontWeight: 700, fontSize: 17, color: t.ink, lineHeight: 1.1, margin: 0 }}>Leemos</p>
+                {sub && <p style={{ fontFamily: NUN, fontWeight: 700, fontSize: 12, color: t.ink2, marginTop: 2, marginBottom: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{sub}</p>}
+            </div>
+            {marker}
+            <RoundBtn t={t} onClick={() => window.PeriploGamebar && window.PeriploGamebar.open()} label="Pausa">
+                <Ico d={P_PAUSE} size={20} sw={3} color={t.ink2}/>
+            </RoundBtn>
+        </header>
+    );
+    const Pill = ({ t, children, tone }) => (
+        <div style={{
+            height: 44, padding: '0 14px', borderRadius: 14, display: 'flex', alignItems: 'center', gap: 6,
+            background: tone ? `linear-gradient(150deg, ${t[tone].f}, ${t[tone].e})` : t.card,
+            color: tone ? '#fff' : t.ink, fontFamily: FRED, fontWeight: 700, fontSize: 15, flexShrink: 0
+        }}>{children}</div>
+    );
+    const Label = ({ t, children, color }) => <p style={{ ...GLBL, color: color || t.ink2, margin: '0 0 8px' }}>{children}</p>;
+    const Big = ({ t, emoji, title, sub, pulse, tone }) => (
+        <Card t={t} className="pop-in" style={{ textAlign: 'center', padding: 26 }}>
+            <div className={pulse ? 'ear-pulse' : ''} style={{ fontSize: 64, lineHeight: 1 }}>{emoji}</div>
+            <p style={{ fontFamily: FRED, fontWeight: 700, fontSize: 30, color: tone ? t[tone].f : t.ink, margin: '10px 0 0', lineHeight: 1.1 }}>{title}</p>
+            {sub && <p style={{ fontFamily: NUN, fontWeight: 800, fontSize: 16, color: t.ink2, margin: '6px 0 0' }}>{sub}</p>}
+        </Card>
+    );
+    const Section = ({ t, rd, i, gloss, onWord, size = 19, note }) => (
+        <Card t={t} className="pop-in" key={`sec-${i}`}>
+            <Label t={t}>{note || `📄 Parte ${i + 1} de ${rd.sections.length}`}</Label>
+            <p style={{ fontFamily: FRED, fontWeight: 700, fontSize: size + 4, color: t.ink, margin: '0 0 12px', lineHeight: 1.2 }}>
+                {glossify(rd.sections[i].h, gloss, onWord, t, `h${i}`)}
+            </p>
+            <Body t={t} text={rd.sections[i].body} gloss={gloss} onWord={onWord} size={size}/>
+        </Card>
+    );
+    const Who = ({ t, room, uid, tone }) => (
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '4px 10px', borderRadius: 12, background: t[tone].f, color: '#fff', fontFamily: FRED, fontWeight: 700, fontSize: 16 }}>
+            {emojiOf(room, uid)} {nameOf(room, uid)}
+        </span>
+    );
+    const Waiting = ({ t, emoji, title, text, children }) => (
+        <Card t={t} className="pop-in" style={{ textAlign: 'center', padding: 28 }}>
+            <div style={{ fontSize: 46, marginBottom: 8 }}>{emoji}</div>
+            <p style={{ fontFamily: FRED, fontWeight: 700, fontSize: 24, color: t.ink, margin: 0, lineHeight: 1.15 }}>{title}</p>
+            {text && <p style={{ fontFamily: NUN, fontWeight: 700, fontSize: 15, color: t.ink2, margin: '8px 0 0' }}>{text}</p>}
+            {children}
+        </Card>
+    );
+    const Spinner = ({ t }) => (
+        <div style={{ minHeight: '100dvh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: t.bg }}>
+            <div className="animate-spin" style={{ width: 48, height: 48, borderRadius: '50%', border: `4px solid ${t.line}`, borderTopColor: t.purple.f }}/>
+        </div>
+    );
+    const CopyLink = ({ t, link }) => {
+        const [ok, setOk] = useState(false);
+        const copy = async () => {
+            try { await navigator.clipboard.writeText(link); }
+            catch (e) { const i = document.createElement('textarea'); i.value = link; document.body.appendChild(i); i.select(); try { document.execCommand('copy'); } catch (x) {} i.remove(); }
+            setOk(true); setTimeout(() => setOk(false), 1800);
+        };
+        return <Btn3D t={t} tone={ok ? 'green' : 'blue'} onClick={copy}>{ok ? '✅ Link copiado' : '🔗 Copiar link para alumnos'}</Btn3D>;
+    };
+    const Scroll = ({ children, max = 760 }) => (
+        <div style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
+            <div className="px-safe pb-safe" style={{ maxWidth: max, margin: '0 auto', padding: '16px 16px 32px', display: 'flex', flexDirection: 'column', gap: 14 }}>{children}</div>
+        </div>
+    );
+    // La biblioteca: las lecturas por ciudad. El profe escoge una.
+    const Library = ({ t, value, onPick }) => {
+        const cities = [...new Set(READINGS.map(r => r.city))];
+        return (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                {cities.map(c => (
+                    <div key={c}>
+                        <Label t={t}>📍 {c}</Label>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                            {READINGS.filter(r => r.city === c).map(r => {
+                                const on = r.id === value;
+                                return (
+                                    <button key={r.id} onClick={() => onPick(r.id)} className="g-tile" style={{
+                                        '--c2': on ? t.green.e : t.cardEdge, textAlign: 'left', border: 'none', cursor: 'pointer', borderRadius: 16, padding: '12px 14px',
+                                        background: on ? `linear-gradient(150deg, ${t.green.f}, ${t.green.e})` : t.card, color: on ? '#fff' : t.ink }}>
+                                        <span style={{ display: 'block', fontFamily: FRED, fontWeight: 700, fontSize: 17, lineHeight: 1.2 }}>{on ? '✅ ' : ''}{r.title}</span>
+                                        <span style={{ display: 'block', fontFamily: NUN, fontWeight: 700, fontSize: 13, opacity: .8, marginTop: 3 }}>{r.sections.length} partes · {r.statements.length} hot takes · {r.vocab.length} palabras de glosario</span>
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    </div>
+                ))}
+            </div>
+        );
+    };
+
+    // ── Hot takes: votación ─────────────────────────────────────────────
+    const VoteResults = ({ t, room, votes }) => {
+        const by = (k) => Object.keys(votes).filter(u => votes[u] === k);
+        return (
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                {[['a', '👍 Agree', 'green'], ['d', '👎 Disagree', 'pink']].map(([k, lab, tone]) => (
+                    <div key={k} style={{ borderRadius: 16, padding: 12, background: t.cardSub }}>
+                        <p style={{ fontFamily: FRED, fontWeight: 700, fontSize: 17, color: t[tone].f, margin: '0 0 8px' }}>{lab} · {by(k).length}</p>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                            {by(k).map(u => <span key={u} style={{ fontFamily: FRED, fontWeight: 600, fontSize: 15, color: t.ink }}>{emojiOf(room, u)} {nameOf(room, u)}</span>)}
+                        </div>
+                    </div>
+                ))}
+            </div>
+        );
+    };
+    const HotTake = ({ t, room, rd, me, act, host }) => {
+        const h = room.hot || 0;
+        const s = rd.statements[h];
+        const votes = (room.votes || {})[h] || {};
+        const mine = votes[me];
+        const q = isQuestion(s);
+        const canVote = !q && (!host || (room.order || []).includes(HOST));
+        return (
+            <>
+                <Card t={t} className="pop-in" key={`hot-${h}`} style={{ padding: 22 }}>
+                    <Label t={t} color={t.flame.f}>🔥 Hot take {h + 1} de {rd.statements.length}</Label>
+                    <p style={{ fontFamily: FRED, fontWeight: 700, fontSize: host ? 30 : 26, color: t.ink, margin: 0, lineHeight: 1.2 }}>{s}</p>
+                    <p style={{ fontFamily: NUN, fontWeight: 800, fontSize: 15, color: t.ink2, margin: '10px 0 0' }}>
+                        {q ? '💬 Contesten y platiquen.' : 'Do you agree or disagree? Why?'}
+                    </p>
+                </Card>
+                {canVote && (
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                        <Btn3D t={t} tone="green" big onClick={() => act.vote(h, 'a')} style={{ outline: mine === 'a' ? `4px solid ${t.ink}` : 'none' }}>👍 Agree</Btn3D>
+                        <Btn3D t={t} tone="pink" big onClick={() => act.vote(h, 'd')} style={{ outline: mine === 'd' ? `4px solid ${t.ink}` : 'none' }}>👎 Disagree</Btn3D>
+                    </div>
+                )}
+                {!q && (host || mine) && <VoteResults t={t} room={room} votes={votes}/>}
+                {!q && !host && !mine && <p style={{ fontFamily: NUN, fontWeight: 800, fontSize: 14, color: t.ink2, textAlign: 'center', margin: 0 }}>Vota y luego ves qué votaron los demás.</p>}
+            </>
+        );
+    };
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // ALUMNO (su cel)
+    // ═══════════════════════════════════════════════════════════════════════
+    const StudentView = ({ t, room, rd, me, act, gloss, onWord }) => {
+        if (room.stage === 'lobby') return <Scroll max={640}><Waiting t={t} emoji="📰" title={rd.title} text="Ya estás en la sala. En cuanto el profe empiece, aquí te sale si te toca leer o contar."/></Scroll>;
+        if (room.stage === 'end') return (
+            <Scroll max={640}>
+                <Big t={t} emoji="🎉" title="¡Terminaron la lectura!" sub="Aquí está completa, por si la quieres leer otra vez."/>
+                {rd.sections.map((_, i) => <Section key={i} t={t} rd={rd} i={i} gloss={gloss} onWord={onWord}/>)}
+            </Scroll>
+        );
+        const n = rd.sections.length;
+        if (room.idx >= n) return <Scroll max={640}><HotTake t={t} room={room} rd={rd} me={me} act={act}/></Scroll>;
+        const { reader, teller } = roles(room, room.idx);
+        const iRead = reader === me, iTell = teller === me;
+        return (
+            <Scroll max={640}>
+                {room.phase === 'read' && iRead && (
+                    <>
+                        <Card t={t} className="pop-in" style={{ padding: 14, background: t.okBg }}>
+                            <p style={{ fontFamily: FRED, fontWeight: 700, fontSize: 21, color: t.ink, margin: 0 }}>📖 Te toca leer en voz alta</p>
+                            <p style={{ fontFamily: NUN, fontWeight: 800, fontSize: 14, color: t.ink2, margin: '3px 0 0' }}>{nameOf(room, teller)} no lo ve: luego te cuenta de qué trató. Toca las palabras <span style={{ background: t.glossBg, borderRadius: 5, padding: '0 3px' }}>marcadas</span> si no sabes qué significan.</p>
+                        </Card>
+                        <Section t={t} rd={rd} i={room.idx} gloss={gloss} onWord={onWord}/>
+                        <Btn3D t={t} tone="flame" big onClick={() => act.phase('tell')}>✅ Ya lo leí</Btn3D>
+                    </>
+                )}
+                {room.phase === 'read' && !iRead && (
+                    <Big t={t} emoji="🎧" pulse title="Listen!" sub={iTell ? `Escucha a ${nameOf(room, reader)}: luego tú cuentas de qué trató.` : `${nameOf(room, reader)} lee · ${nameOf(room, teller)} cuenta`}/>
+                )}
+                {room.phase === 'tell' && iTell && (
+                    <Big t={t} emoji="🗣️" tone="flame" title="Your turn!" sub="What was it about? · Cuéntales de qué trató, como te salga."/>
+                )}
+                {room.phase === 'tell' && iRead && (
+                    <>
+                        <Big t={t} emoji="👂" title={`${nameOf(room, teller)} te cuenta`} sub="¿Le entendió? Ayúdale si se atora."/>
+                        <Section t={t} rd={rd} i={room.idx} gloss={gloss} onWord={onWord} note="📄 Lo que leíste"/>
+                    </>
+                )}
+                {room.phase === 'tell' && !iRead && !iTell && (
+                    <Big t={t} emoji="🗣️" title={`${nameOf(room, teller)} cuenta`} sub="¿Tú qué entendiste?"/>
+                )}
+                {room.phase === 'text' && <Section t={t} rd={rd} i={room.idx} gloss={gloss} onWord={onWord}/>}
+            </Scroll>
+        );
+    };
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // PROFE (la compu de Israel)
+    // ═══════════════════════════════════════════════════════════════════════
+    const HostView = ({ t, room, code, rd, me, act, gloss, onWord }) => {
+        const [peek, setPeek] = useState(false);
+        useEffect(() => setPeek(false), [room.idx, room.phase]);
+        const players = room.players || {};
+        const uids = Object.keys(players).sort((a, b) => (players[a].joinedAt || 0) - (players[b].joinedAt || 0));
+        const link = `${location.origin}${location.pathname.replace(/[^/]*$/, '')}leemos.html?student=true&code=${code}`;
+        const n = rd.sections.length;
+        const inHot = room.stage === 'play' && room.idx >= n;
+        const { reader, teller } = roles(room, room.idx);
+        const iPlay = (room.order || []).includes(HOST);
+        // Si el profe es quien cuenta, no ve el texto mientras lo leen (a menos que se asome).
+        const hide = room.stage === 'play' && !inHot && teller === HOST && room.phase !== 'text' && !peek;
+        const lastHot = (room.hot || 0) >= rd.statements.length - 1;
+        const orderNew = buildOrder(players).join() !== (room.order || []).join();
+        return (
+            <>
+                <Scroll max={980}>
+                    <Card t={t} style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap', padding: 14 }}>
+                        <div>
+                            <Label t={t}>Código de la sala</Label>
+                            <p style={{ fontFamily: FRED, fontWeight: 700, fontSize: 40, letterSpacing: '.12em', color: t.ink, margin: 0, lineHeight: 1 }}>{code}</p>
+                        </div>
+                        <CopyLink t={t} link={link}/>
+                        <div style={{ flex: '1 1 220px', display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                            {uids.length === 0 && <span style={{ fontFamily: NUN, fontWeight: 700, fontSize: 14, color: t.ink2 }}>Aún no entra nadie.</span>}
+                            {uids.map(u => (
+                                <span key={u} style={{ padding: '6px 10px', borderRadius: 12, background: t.cardSub, fontFamily: FRED, fontWeight: 600, fontSize: 15, color: t.ink }}>
+                                    {players[u].emoji || '🙂'} {players[u].name || 'Alguien'}
+                                </span>
+                            ))}
+                        </div>
+                    </Card>
+
+                    {room.stage === 'lobby' && (
+                        <>
+                            <Card t={t}>
+                                <Label t={t}>📚 La lectura de hoy</Label>
+                                <Library t={t} value={room.readingId} onPick={act.pick}/>
+                            </Card>
+                            <p style={{ fontFamily: NUN, fontWeight: 700, fontSize: 14, color: t.ink2, margin: '0 4px' }}>
+                                {uids.length === 1 ? `Con un solo alumno, tú eres el que cuenta: ${players[uids[0]].name} lee la parte 1 y tú la cuentas; la 2 la lees tú.` : uids.length > 1 ? 'Van en rueda: el primero lee y el segundo cuenta; luego el segundo lee y el tercero cuenta…' : 'Cuando entren, empiezas.'}
+                            </p>
+                        </>
+                    )}
+
+                    {room.stage !== 'lobby' && (
+                        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                            {rd.sections.map((s, i) => {
+                                const on = room.stage === 'play' && i === room.idx;
+                                return (
+                                    <button key={i} onClick={() => act.go(i)} title={s.h} className="g-tile" style={{
+                                        '--c2': on ? t.purple.e : t.cardEdge, minWidth: 48, height: 44, borderRadius: 13, border: 'none', cursor: 'pointer',
+                                        background: on ? `linear-gradient(150deg, ${t.purple.f}, ${t.purple.e})` : t.card,
+                                        color: on ? '#fff' : t.ink, fontFamily: FRED, fontWeight: 700, fontSize: 15 }}>{i + 1}</button>
+                                );
+                            })}
+                            <button onClick={() => act.go(n)} className="g-tile" style={{
+                                '--c2': inHot ? t.flame.e : t.cardEdge, padding: '0 14px', height: 44, borderRadius: 13, border: 'none', cursor: 'pointer',
+                                background: inHot ? `linear-gradient(150deg, ${t.flame.f}, ${t.flame.e})` : t.card,
+                                color: inHot ? '#fff' : t.ink, fontFamily: FRED, fontWeight: 700, fontSize: 15 }}>🔥 Hot takes</button>
+                        </div>
+                    )}
+
+                    {room.stage === 'play' && !inHot && (
+                        <>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                                <span style={{ fontFamily: NUN, fontWeight: 800, fontSize: 15, color: t.ink2 }}>📖 Lee</span><Who t={t} room={room} uid={reader} tone="green"/>
+                                <span style={{ fontFamily: NUN, fontWeight: 800, fontSize: 15, color: t.ink2 }}>· 🗣️ Cuenta</span><Who t={t} room={room} uid={teller} tone="flame"/>
+                                {orderNew && <button onClick={act.reorder} style={{ border: 'none', background: 'none', color: t.blue.f, fontFamily: FRED, fontWeight: 700, fontSize: 14, cursor: 'pointer' }}>🔄 Entró alguien: repartir turnos otra vez</button>}
+                            </div>
+                            {reader === HOST && room.phase === 'read' && <p style={{ fontFamily: FRED, fontWeight: 700, fontSize: 19, color: t.green.f, margin: 0 }}>📖 Te toca leer a ti, en voz alta.</p>}
+                            {hide
+                                ? <Card t={t} style={{ textAlign: 'center', padding: 26 }}>
+                                    <div className="ear-pulse" style={{ fontSize: 56 }}>🎧</div>
+                                    <p style={{ fontFamily: FRED, fontWeight: 700, fontSize: 24, color: t.ink, margin: '8px 0 0' }}>{room.phase === 'read' ? `Escucha a ${nameOf(room, reader)}` : 'Te toca contar de qué trató'}</p>
+                                    <button onClick={() => setPeek(true)} style={{ marginTop: 12, border: 'none', background: 'none', color: t.ink2, fontFamily: FRED, fontWeight: 600, fontSize: 14, cursor: 'pointer', textDecoration: 'underline' }}>👀 Ver el texto (solo tú)</button>
+                                  </Card>
+                                : <Section t={t} rd={rd} i={room.idx} gloss={gloss} onWord={onWord} size={21}/>}
+                        </>
+                    )}
+                    {inHot && <HotTake t={t} room={room} rd={rd} me={HOST} act={act} host/>}
+                    {room.stage === 'end' && <Big t={t} emoji="🎉" title="¡Lectura terminada!" sub="En sus cels quedó la lectura completa."/>}
+                </Scroll>
+                <div className="pb-safe px-safe" style={{ flexShrink: 0, padding: '10px 14px', background: t.navBg, borderTop: `1px solid ${t.navEdge}` }}>
+                    <div style={{ maxWidth: 980, margin: '0 auto', display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                        {room.stage === 'lobby' && <Btn3D t={t} tone="green" big disabled={!uids.length} onClick={act.start} style={{ flex: '1 1 220px' }}>▶ Empezar la lectura</Btn3D>}
+                        {room.stage === 'play' && !inHot && room.phase === 'read' && <Btn3D t={t} tone="flame" big onClick={() => act.phase('tell')} style={{ flex: '1 1 220px' }}>🗣️ Ya lo leyó: ¡a contar!</Btn3D>}
+                        {room.stage === 'play' && !inHot && room.phase === 'tell' && <Btn3D t={t} tone="blue" onClick={() => act.phase('read')} style={{ flex: '1 1 140px' }}>🔁 Leer otra vez</Btn3D>}
+                        {room.stage === 'play' && !inHot && room.phase === 'tell' && <Btn3D t={t} tone="purple" big onClick={() => act.phase('text')} style={{ flex: '1 1 220px' }}>📄 Mostrar a todos</Btn3D>}
+                        {room.stage === 'play' && !inHot && room.phase === 'text' && <Btn3D t={t} tone="green" big onClick={() => act.go(room.idx + 1)} style={{ flex: '1 1 220px' }}>{room.idx === n - 1 ? '🔥 A los hot takes' : 'Siguiente parte ▶'}</Btn3D>}
+                        {inHot && (room.hot || 0) > 0 && <Btn3D t={t} tone="blue" onClick={() => act.hot((room.hot || 0) - 1)} style={{ flex: '0 1 120px' }}>◀</Btn3D>}
+                        {inHot && !lastHot && <Btn3D t={t} tone="flame" big onClick={() => act.hot((room.hot || 0) + 1)} style={{ flex: '1 1 220px' }}>Siguiente hot take ▶</Btn3D>}
+                        {inHot && lastHot && <Btn3D t={t} tone="green" big onClick={act.end} style={{ flex: '1 1 220px' }}>🏁 Terminar</Btn3D>}
+                        {room.stage === 'end' && <Btn3D t={t} tone="purple" big onClick={act.restart} style={{ flex: '1 1 220px' }}>📚 Otra lectura</Btn3D>}
+                    </div>
+                    {room.stage === 'play' && !inHot && <p style={{ fontFamily: NUN, fontWeight: 700, fontSize: 12, color: t.faint, textAlign: 'center', margin: '6px 0 0' }}>
+                        {room.phase === 'read' ? `Solo ${nameOf(room, reader)} ve el texto` : room.phase === 'tell' ? `${nameOf(room, teller)} cuenta de qué trató` : 'Todos ven esta parte'}
+                    </p>}
+                </div>
+            </>
+        );
+    };
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // SALA — suscripción y acciones
+    // ═══════════════════════════════════════════════════════════════════════
+    const Arena = ({ user, code, onMenu }) => {
+        const t = useTheme();
+        const [room, setRoom] = useState(null);
+        const [word, setWord] = useState(null);
+        const ref = doc(db, ROOMS_PATH, code);
+        useEffect(() => { ssSet(SS_ROOM, code); }, [code]);
+        useEffect(() => onSnapshot(ref, (snap) => {
+            if (!snap.exists()) { ssDel(SS_ROOM); alert('La sala se cerró.'); onMenu(); return; }
+            setRoom(snap.data());
+        }), [code]);
+        const rd = room && readingOf(room.readingId);
+        const gloss = useMemo(() => rd ? makeGloss(rd.vocab) : null, [rd && rd.id]);
+        if (!room) return <Spinner t={t}/>;
+
+        const me = user.uid;
+        const isHost = room.hostUid === me;
+        const up = (patch) => updateDoc(ref, patch).catch(e => console.error(e));
+        const act = {
+            pick:    (id) => up({ readingId: id }),
+            start:   () => up({ stage: 'play', order: buildOrder(room.players), idx: 0, phase: 'read', hot: 0, votes: {} }),
+            reorder: () => up({ order: buildOrder(room.players) }),
+            go:      (idx) => up({ stage: 'play', idx, phase: 'read', ...(idx >= rd.sections.length ? { hot: 0 } : {}) }),
+            phase:   (p) => up({ phase: p }),
+            hot:     (h) => up({ hot: h }),
+            vote:    (h, v) => up({ [`votes.${h}.${isHost ? HOST : me}`]: v }),
+            end:     () => up({ stage: 'end' }),
+            restart: () => up({ stage: 'lobby', idx: 0, phase: 'read', hot: 0, votes: {} }),
+        };
+        const inRoom = !!room.players?.[me];
+        const n = rd ? rd.sections.length : 0;
+        const marker = isHost ? <Pill t={t}>🔑 {code}</Pill>
+            : rd && room.stage === 'play' ? <Pill t={t}>{room.idx < n ? `${room.idx + 1}/${n}` : '🔥'}</Pill> : null;
+        return (
+            <div style={{ height: '100dvh', display: 'flex', flexDirection: 'column', background: t.bg, color: t.ink }}>
+                <Header t={t} sub={rd ? (isHost ? `Vista del profe · ${rd.title}` : rd.title) : ''} marker={marker}/>
+                {!rd ? <Scroll><Waiting t={t} emoji="🤔" title="Esta lectura ya no existe" text="Pídele al profe que abra la sala otra vez."/></Scroll>
+                    : isHost ? <HostView t={t} room={room} code={code} rd={rd} me={me} act={act} gloss={gloss} onWord={setWord}/>
+                    : inRoom ? <StudentView t={t} room={room} rd={rd} me={me} act={act} gloss={gloss} onWord={setWord}/>
+                    : <Scroll><Waiting t={t} emoji="🚪" title="Ya no estás en la sala" text="Pídele al profe el código y vuelve a entrar."/></Scroll>}
+                <WordSheet t={t} word={word} onClose={() => setWord(null)}/>
+            </div>
+        );
+    };
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // APP
+    // ═══════════════════════════════════════════════════════════════════════
+    const RULES = [
+        { e: '📖', t: 'Una lectura de verdad, por partes. Cada parte la ve solo uno de ustedes y la lee en voz alta.' },
+        { e: '🗣️', t: 'El que no la vio, solo la escuchó: cuenta de qué trató, como le salga. Luego la ven todos y se cambian los papeles.' },
+        { e: '💛', t: 'Las palabras marcadas se tocan: te dicen qué significan, en inglés y en español.' },
+        { e: '🔥', t: 'Al final, hot takes: votas si estás de acuerdo o no, y a defender tu voto.' },
+    ];
+    const App = () => {
+        const t = useTheme();
+        const [user, setUser] = useState(null);
+        const [code, setCode] = useState('');
+        const [busy, setBusy] = useState(false);
+        const [err, setErr] = useState('');
+        const [showRules, setShowRules] = useState(!STUDENT);
+        const [pick, setPick] = useState(() => (readingOf(urlParams.get('lectura')) || READINGS[0] || {}).id);
+
+        useEffect(() => onAuthStateChanged(auth, async (u) => {
+            if (u) setUser(u);
+            else { try { await signInAnonymously(auth); } catch (e) { console.error(e); setErr('No se pudo conectar.'); } }
+        }), []);
+
+        // Recarga a media clase: si este device ya estaba en la sala, regresa solo.
+        useEffect(() => {
+            const saved = ssGet(SS_ROOM);
+            if (!user || code || !saved) return;
+            (async () => {
+                try {
+                    const snap = await getDoc(doc(db, ROOMS_PATH, saved));
+                    const d = snap.exists() && snap.data();
+                    if (d && d.game === GAME_TAG && (d.hostUid === user.uid || d.players?.[user.uid])) { setCode(saved); setShowRules(false); }
+                    else ssDel(SS_ROOM);
+                } catch (e) {}
+            })();
+        }, [user]);
+
+        const createRoom = async () => {
+            if (!user || !pick) return;
+            setBusy(true); setErr('');
+            try {
+                let c = '';
+                for (let i = 0; i < 6; i++) {
+                    const cand = genCode();
+                    const s = await getDoc(doc(db, ROOMS_PATH, cand));
+                    if (!s.exists()) { c = cand; break; }
+                }
+                if (!c) { setErr('No se pudo apartar un código. Intenta otra vez.'); setBusy(false); return; }
+                await setDoc(doc(db, ROOMS_PATH, c), {
+                    game: GAME_TAG, hostUid: user.uid, players: {}, readingId: pick, stage: 'lobby', order: [], idx: 0, phase: 'read', hot: 0, votes: {}, createdAt: Date.now()
+                });
+                setCode(c);
+            } catch (e) { console.error(e); setErr('No se pudo crear la sala.'); }
+            setBusy(false);
+        };
+
+        const joinRoom = async ({ code: c, name, emoji }) => {
+            c = (c || '').trim();
+            if (c.length < 4) { setErr('El código son 4 dígitos.'); return; }
+            if (!user) return;
+            setBusy(true); setErr('');
+            try {
+                const ref = doc(db, ROOMS_PATH, c);
+                const snap = await getDoc(ref);
+                if (!snap.exists()) { setErr('Ese código no existe.'); setBusy(false); return; }
+                if (snap.data().game !== GAME_TAG) { setErr('Ese código es de otro juego.'); setBusy(false); return; }
+                const nick = (name || 'Alumno').trim().slice(0, 14);
+                safeSet('periplo_student_name', nick);
+                if (emoji) safeSet('periplo_student_emoji', emoji);
+                await updateDoc(ref, { [`players.${user.uid}`]: { name: nick, emoji: emoji || '🙂', joinedAt: Date.now() } });
+                setCode(c);
+            } catch (e) { console.error(e); setErr('No se pudo entrar a la sala.'); }
+            setBusy(false);
+        };
+
+        if (!user) return err ? <p style={{ fontFamily: FRED, color: t.pink.f, textAlign: 'center', marginTop: 80 }}>{err}</p> : <Spinner t={t}/>;
+        if (code) return <Arena user={user} code={code} onMenu={() => { ssDel(SS_ROOM); setCode(''); }}/>;
+        if (STUDENT) return (
+            <JoinScreen emoji="📰" title="Leemos" subtitle="Uno lee, el otro cuenta"
+                accent="green" rules={RULES} busy={busy} error={err} onJoin={joinRoom}/>
+        );
+        if (showRules) return (
+            <WelcomeScreen emoji="📰" title="Instrucciones de la dinámica" subtitle="Leemos"
+                accent="green" rules={[...RULES, { e: '🔑', t: 'Tú, profe: escoges la lectura, abres la sala y les pasas el código. Con un solo alumno, tú eres el que cuenta. No hace falta compartir pantalla.' }]}
+                cta="Entendido, ¡A leer!" onStart={() => setShowRules(false)}
+                onBack={() => { window.location.href = 'hub.html'; }}/>
+        );
+        return (
+            <div style={{ height: '100dvh', display: 'flex', flexDirection: 'column', background: t.bg, color: t.ink }}>
+                <Header t={t} sub="Escoge la lectura y abre una sala" marker={<RoundBtn t={t} label="Cómo se juega" onClick={() => setShowRules(true)}>?</RoundBtn>}/>
+                <Scroll max={560}>
+                    <div style={{ textAlign: 'center', margin: '6px 0 4px' }}>
+                        <div style={{ fontSize: 52, lineHeight: 1 }}>📰</div>
+                        <h1 style={{ fontFamily: FRED, fontWeight: 700, fontSize: 30, color: t.ink, margin: '8px 0 0' }}>Leemos</h1>
+                        <p style={{ ...GLBL, color: t.green.f, marginTop: 6 }}>Uno lee, el otro cuenta</p>
+                    </div>
+                    {READINGS.length ? <Library t={t} value={pick} onPick={setPick}/>
+                        : <Waiting t={t} emoji="📭" title="Aún no hay lecturas" text="Corre node scripts/lecturas-banco.mjs"/>}
+                    <Btn3D t={t} tone="green" big disabled={busy || !pick} onClick={createRoom} style={{ width: '100%' }}>{busy ? 'Abriendo…' : 'Crear sala'}</Btn3D>
+                    {err && <p style={{ fontFamily: NUN, fontWeight: 800, fontSize: 13, color: t.pink.f, textAlign: 'center', marginTop: 12 }}>{err}</p>}
+                </Scroll>
+            </div>
+        );
+    };
+
+    createRoot(document.getElementById('root')).render(<App/>);
+</script>
+<script>window.PERIPLO_GAMEBAR_NO_SOUND = true;</script>
+<script src="periplo-gamebar.js"></script>
+</body>
+</html>

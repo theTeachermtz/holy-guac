@@ -1,0 +1,751 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Holy Guac — Ninja</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@700;800&display=swap" rel="stylesheet">
+<style>
+  /* Tema del portal: las MISMAS llaves en claro y oscuro (incluidas las del patio). */
+  :root { --bg: #F6DEB4; --bg2: #F2CF96; --ink: #33303B; --ink2: #8A8295; --card: #FFFFFF; --edge: #EAD9BE;
+          --nav-bg: rgba(255,255,255,0.92); --nav-edge: rgba(50,40,30,0.07);
+          --p-f: #8B6CF0; --p-e: #6747D2; --teal: #1FB5A0; --teal-e: #148A79; --ok: #2EC27E; --bad: #EF476F;
+          --bar: #FFB703; --bar-low: #EF476F; --tag: #6747D2; --soft: #FFF6E6;
+          /* el patio: tarde */
+          --sky1: #8FD3F4; --sky2: #FFE2B8; --sun: #FFD166; --stars: 0; --hill: #9BD18B; --hill2: #7CC172;
+          --house: #FFF1DC; --house2: #F2D9B6; --roof: #E26D5A; --roof2: #B9503F; --win: #BFE6FF; --door: #8C5A3C;
+          --fence: #FFFFFF; --fence2: #E6D3B5; --grass: #6CC25E; --grass2: #57A94B; --tree: #4FA35A; --trunk: #8C5A3C;
+          --ufo: #B8C2D6; --ufo2: #8592AD; --beam: rgba(180,255,170,.0); }
+  :root[data-theme="dark"] { --bg: #120F26; --bg2: #1E1840; --ink: #FBF7FF; --ink2: #A79FC9; --card: #2A2350; --edge: #15102E;
+          --nav-bg: rgba(36,30,68,0.94); --nav-edge: rgba(255,255,255,0.08);
+          --p-f: #A98BFF; --p-e: #7553E0; --teal: #2CCDB6; --teal-e: #1B9483; --ok: #43D693; --bad: #FF6B8E;
+          --bar: #FFC93C; --bar-low: #FF6B8E; --tag: #7553E0; --soft: #221C44;
+          /* el patio: noche */
+          --sky1: #0E0B26; --sky2: #2D2466; --sun: #FFF4C9; --stars: 1; --hill: #1F3B3A; --hill2: #183230;
+          --house: #3B3466; --house2: #2E2852; --roof: #5B2E4F; --roof2: #45223C; --win: #FFD36B; --door: #2A1F3D;
+          --fence: #5D578A; --fence2: #474173; --grass: #1E4A33; --grass2: #173A28; --tree: #1C4A3A; --trunk: #3A2A3F;
+          --ufo: #9AA6C8; --ufo2: #66729A; --beam: rgba(150,255,160,.16); }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: var(--bg); color: var(--ink);
+               font-family: 'Fredoka', system-ui, sans-serif; user-select: none; -webkit-user-select: none; }
+  body { display: flex; flex-direction: column; }
+  button { font-family: inherit; }
+
+  header { flex-shrink: 0; display: flex; align-items: center; gap: 8px; z-index: 5;
+           padding: max(12px, calc(env(safe-area-inset-top, 0px) + 20px)) 12px 10px 12px;
+           background: var(--nav-bg); border-bottom: 1px solid var(--nav-edge); backdrop-filter: blur(8px); }
+  .g-tile { transition: transform .08s ease, box-shadow .08s ease; box-shadow: 0 3px 0 var(--c2); }
+  .g-tile:active { transform: translateY(3px); box-shadow: 0 0 0 var(--c2); }
+  .pbadge { --c2: var(--p-e); width: 44px; height: 44px; flex-shrink: 0; border-radius: 14px; border: none;
+            background: linear-gradient(150deg, var(--p-f), var(--p-e)); cursor: pointer; display: flex; align-items: center;
+            justify-content: center; color: #fff; font-weight: 700; font-size: 19px; }
+  div.pbadge { cursor: default; }
+  .h-title { flex: 1; min-width: 0; }
+  .h-title p:first-child { font-weight: 700; font-size: 17px; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .h-title p:last-child { font-family: Nunito, sans-serif; font-weight: 700; font-size: 12px; color: var(--ink2); margin-top: 2px;
+                          white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .h-score { flex-shrink: 0; height: 44px; display: flex; align-items: center; gap: 5px; padding: 0 12px; border-radius: 14px;
+             background: var(--card); box-shadow: 0 3px 0 var(--edge); font-weight: 700; font-size: 15px; }
+  .roundbtn { --c2: var(--edge); width: 44px; height: 44px; border-radius: 14px; flex-shrink: 0; background: var(--card);
+              border: none; color: var(--ink2); cursor: pointer; display: flex; align-items: center; justify-content: center; }
+
+  /* ── El patio (fondo) y la pregunta encima ── */
+  #arena { flex: 1; min-height: 0; position: relative; overflow: hidden; touch-action: none; }
+  #scene { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
+  #scene .stars { opacity: var(--stars); }
+  #scene .ufo { animation: ufo 4s ease-in-out infinite; transform-box: fill-box; }
+  @keyframes ufo { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(14px, -6px); } }
+  #qwrap { position: absolute; left: 0; right: 0; top: 0; padding: 12px 16px 0; max-width: 560px; margin: 0 auto; z-index: 3; }
+  #qcard { background: var(--card); border-radius: 20px; box-shadow: 0 4px 0 var(--edge); padding: 12px 14px 14px; text-align: center; cursor: pointer; }
+  #qcount { font-family: Nunito, sans-serif; font-weight: 800; font-size: 12px; color: var(--ink2); }
+  #qtext { font-weight: 700; font-size: 24px; line-height: 1.25; margin-top: 2px; min-height: 30px; }
+  #qtext .gap { color: var(--p-e); }
+  #qtext .ok { color: var(--ok); }
+  #qhint { font-family: Nunito, sans-serif; font-weight: 800; font-size: 14px; color: var(--p-f); margin-top: 4px; min-height: 19px; }
+  #tries { display: inline-flex; gap: 4px; margin-left: 6px; vertical-align: middle; }
+  #tries i { width: 10px; height: 10px; border-radius: 50%; background: var(--ok); display: inline-block; }
+  #tries i.gone { background: var(--edge); }
+  #timebar { height: 10px; border-radius: 999px; background: var(--edge); margin-top: 10px; overflow: hidden; }
+  #timefill { height: 100%; width: 100%; background: var(--bar); border-radius: 999px; transform-origin: left center; }
+  #timefill.low { background: var(--bar-low); }
+
+  /* ── Los gatitos: 1 de verdad y 3 aliens disfrazados ── */
+  .obj { position: absolute; left: 0; top: 0; width: 130px; height: 96px; display: flex; flex-direction: column; align-items: center;
+         pointer-events: none; will-change: transform; z-index: 2; }
+  .obj .e { font-size: 46px; line-height: 1; filter: drop-shadow(0 3px 0 rgba(0,0,0,.18)); }
+  .obj .l { margin-top: 2px; background: var(--tag); color: #fff; border-radius: 12px; padding: 4px 12px; font-weight: 700; font-size: 19px;
+            white-space: nowrap; box-shadow: 0 3px 0 rgba(0,0,0,.18); }
+  .obj.alien { transition: opacity .45s ease .55s; opacity: 0; }
+  .obj.alien .e { animation: reveal .7s ease-out forwards; }
+  .obj.alien .l { background: var(--bad); }
+  @keyframes reveal { 0% { transform: scale(1); } 25% { transform: scale(1.45) rotate(-12deg); } 50% { transform: scale(1.2) rotate(10deg); }
+                      100% { transform: scale(1.1) translateY(-14px); } }
+  .obj.real .l { background: var(--ok); }
+  .burst { position: absolute; pointer-events: none; font-weight: 700; font-size: 22px; padding: 4px 12px; border-radius: 12px; color: #fff;
+           transform: translate(-50%, -50%); animation: burst 1s ease-out forwards; white-space: nowrap; z-index: 5; }
+  .burst.ok { background: var(--ok); } .burst.bad { background: var(--bad); }
+  @keyframes burst { 0% { opacity: 0; transform: translate(-50%, -30%) scale(.7); } 20% { opacity: 1; transform: translate(-50%, -50%) scale(1.1); }
+                     100% { opacity: 0; transform: translate(-50%, -110%) scale(1); } }
+  .heart { position: absolute; pointer-events: none; font-size: 22px; z-index: 4; animation: heart 1s ease-out forwards; }
+  @keyframes heart { 0% { opacity: 0; transform: translate(0, 0) scale(.5); } 25% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx), -70px) scale(1.1); } }
+  #tip { position: absolute; left: 16px; right: 16px; bottom: max(14px, env(safe-area-inset-bottom)); z-index: 5; max-width: 528px; margin: 0 auto;
+         background: var(--card); border-radius: 16px; box-shadow: 0 4px 0 var(--edge); padding: 10px 14px; text-align: center;
+         font-family: Nunito, sans-serif; font-weight: 800; font-size: 15px; line-height: 1.35; pointer-events: none; }
+  #tip:empty { display: none; }
+
+  .overlay { position: fixed; inset: 0; z-index: 20; background: var(--bg); display: flex; flex-direction: column; }
+  .overlay.hidden { display: none; }
+  /* El centrado va con margin:auto en el panel, NO con align/justify-content: con flex centrado,
+     una lista larga se desborda por arriba y esa parte no se alcanza con scroll (salía cortada). */
+  .ov-body { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; padding: 16px; padding-top: max(16px, calc(env(safe-area-inset-top, 0px) + 20px)); }
+  .panel { margin: auto; width: 100%; max-width: 420px; background: var(--card); border-radius: 28px; box-shadow: 0 6px 0 var(--edge); padding: 22px; text-align: center; }
+  .panel .big { font-size: 44px; }
+  .panel h1 { font-weight: 700; font-size: 24px; margin: 6px 0 2px; }
+  .panel .sub { font-family: Nunito, sans-serif; font-weight: 700; font-size: 13px; color: var(--ink2); margin-bottom: 14px; }
+  .panel .lead { font-family: Nunito, sans-serif; font-weight: 700; font-size: 15px; line-height: 1.4; margin: 4px 0 14px; }
+  .rows { display: flex; flex-direction: column; gap: 8px; text-align: left; }
+  .rows div { background: var(--soft); border-radius: 14px; padding: 10px 12px; display: flex; gap: 10px; align-items: center;
+              font-family: Nunito, sans-serif; font-weight: 700; font-size: 15px; line-height: 1.35; }
+  .rows span { font-size: 22px; flex-shrink: 0; }
+  .ov-foot [hidden] { display: none !important; }
+  .ov-foot { flex-shrink: 0; padding: 12px 16px max(16px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  .btn { --c2: var(--teal-e); border: none; cursor: pointer; border-radius: 18px; padding: 15px 18px; font-weight: 600; font-size: 17px; color: #fff;
+         background: linear-gradient(150deg, var(--teal), var(--teal-e)); box-shadow: 0 4px 0 var(--c2); width: 100%; max-width: 400px; }
+  .btn:active { transform: translateY(4px); box-shadow: 0 0 0 var(--c2); }
+  .btn:disabled { opacity: .6; }
+  .ghost { border: none; background: transparent; cursor: pointer; padding: 8px; font-family: Nunito, sans-serif; font-weight: 800; font-size: 14px; color: var(--ink2); }
+  .misslist { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-top: 12px; }
+  .misslist button { border: 2px solid var(--edge); background: var(--soft); color: var(--ink); border-radius: 12px; padding: 6px 10px;
+                     font-weight: 600; font-size: 15px; cursor: pointer; }
+  #qplay { display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; min-height: 44px; padding: 8px 18px; border-radius: 999px;
+    border: 2px solid var(--edge); background: var(--soft); color: var(--ink); font-family: Fredoka, sans-serif; font-weight: 700; font-size: 17px; cursor: pointer; }
+  #qplay[hidden] { display: none; }
+  .seenlist { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; text-align: left; }
+  .seenlist button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; border: 2px solid var(--edge); background: var(--soft); color: var(--ink);
+    border-radius: 14px; padding: 6px 12px; cursor: pointer; font-family: Fredoka, sans-serif; text-align: left; }
+  .seenlist button b { font-weight: 700; font-size: 17px; }
+  .seenlist button small { flex: 1; font-family: Nunito, sans-serif; font-weight: 700; font-size: 14px; color: var(--ink2); }
+  .seenlist button.miss { border-color: var(--bad); }
+  .starsNote:empty { display: none; }
+  .starsNote .stars { display: block; font-size: 30px; letter-spacing: 4px; margin-bottom: 2px; }
+  .starsNote .stars i { font-style: normal; filter: grayscale(1); opacity: .3; }
+  .seenlist button.miss b::after { content: ' ❗'; font-size: 13px; }
+  .note { font-family: Nunito, sans-serif; font-weight: 700; font-size: 13px; color: var(--ink2); }
+</style>
+<script>
+  // Holy Guac (es/): copia de ninja.html. Todas las salidas van al portal es/libro.html.
+  window.PERIPLO_HOME_URL = 'libro.html';
+</script>
+<script id="paint-chrome-boot">(function(){try{
+  var d = localStorage.getItem('periplo-portal-theme') === 'dark';
+  document.documentElement.setAttribute('data-theme', d ? 'dark' : 'light');
+  document.documentElement.style.background = d ? '#120F26' : '#F6DEB4';
+}catch(e){}})();</script>
+</head>
+<body>
+
+<header>
+  <div id="pbadgeSlot"></div>
+  <div class="h-title">
+    <p>Ninja</p>
+    <p id="subtitle">Rescue the real cat</p>
+  </div>
+  <div class="h-score" aria-label="Right on the first try">⭐ <span id="scoreN">0</span><span style="opacity:.5">/<span id="scoreT">0</span></span></div>
+  <button class="roundbtn g-tile" id="pauseBtn" aria-label="Pause">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5v14M16 5v14"/></svg>
+  </button>
+</header>
+
+<div id="arena">
+  <!-- El patio de la casa: de tarde en claro, de noche en oscuro. Anclado abajo y al centro
+       (la casa siempre queda a la vista); los colores son llaves del tema. -->
+  <svg id="scene" viewBox="0 0 400 300" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+    <defs>
+      <linearGradient id="skyG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--sky1)"/><stop offset="1" stop-color="var(--sky2)"/></linearGradient>
+      <pattern id="pickets" width="14" height="40" patternUnits="userSpaceOnUse">
+        <path d="M2 40V6l5-6 5 6v34z" fill="var(--fence)"/><path d="M9 40V4l3 2v34z" fill="var(--fence2)"/>
+      </pattern>
+    </defs>
+    <rect width="400" height="300" fill="url(#skyG)"/>
+    <g class="stars" fill="#fff">
+      <circle cx="40" cy="30" r="1.2"/><circle cx="120" cy="18" r="1"/><circle cx="210" cy="40" r="1.3"/><circle cx="260" cy="14" r="1"/>
+      <circle cx="380" cy="34" r="1.2"/><circle cx="170" cy="70" r="1"/><circle cx="300" cy="80" r="1"/><circle cx="20" cy="90" r="1"/>
+    </g>
+    <circle cx="272" cy="72" r="13" fill="var(--sun)"/>
+    <!-- la nave de los aliens -->
+    <g transform="translate(66 8) scale(.75)"><g class="ufo">
+      <path d="M58 92 L42 170 L122 170 L106 92 Z" fill="var(--beam)"/>
+      <ellipse cx="82" cy="78" rx="16" ry="11" fill="#BDF5E8" opacity=".9"/>
+      <ellipse cx="82" cy="88" rx="34" ry="9" fill="var(--ufo)"/>
+      <ellipse cx="82" cy="91" rx="22" ry="4" fill="var(--ufo2)"/>
+      <circle cx="62" cy="88" r="2" fill="#FFD166"/><circle cx="82" cy="90" r="2" fill="#FFD166"/><circle cx="102" cy="88" r="2" fill="#FFD166"/>
+    </g></g>
+    <path d="M0 210 Q80 170 170 200 T400 190 V300 H0 Z" fill="var(--hill)"/>
+    <path d="M0 225 Q120 200 230 222 T400 215 V300 H0 Z" fill="var(--hill2)"/>
+    <!-- árbol -->
+    <rect x="275" y="196" width="10" height="44" rx="3" fill="var(--trunk)"/>
+    <circle cx="280" cy="184" r="26" fill="var(--tree)"/><circle cx="262" cy="198" r="16" fill="var(--tree)"/><circle cx="299" cy="198" r="16" fill="var(--tree)"/>
+    <!-- la casa -->
+    <rect x="148" y="160" width="104" height="82" fill="var(--house)"/>
+    <rect x="148" y="160" width="104" height="10" fill="var(--house2)"/>
+    <path d="M136 164 L200 116 L264 164 Z" fill="var(--roof)"/>
+    <path d="M200 116 L264 164 L252 164 L200 126 Z" fill="var(--roof2)"/>
+    <rect x="222" y="122" width="14" height="22" fill="var(--roof2)"/>
+    <rect x="160" y="178" width="26" height="24" rx="3" fill="var(--win)"/><path d="M173 178v24M160 190h26" stroke="var(--house2)" stroke-width="3"/>
+    <rect x="214" y="178" width="26" height="24" rx="3" fill="var(--win)"/><path d="M227 178v24M214 190h26" stroke="var(--house2)" stroke-width="3"/>
+    <rect x="188" y="206" width="24" height="36" rx="10" fill="var(--door)"/><circle cx="207" cy="225" r="1.8" fill="var(--sun)"/>
+    <circle cx="200" cy="140" r="7" fill="var(--win)"/>
+    <!-- la cerca: de aquí saltan los gatitos -->
+    <rect x="0" y="232" width="400" height="40" fill="url(#pickets)"/>
+    <rect x="0" y="244" width="400" height="5" fill="var(--fence2)"/>
+    <rect x="0" y="266" width="400" height="34" fill="var(--grass)"/>
+    <path d="M0 266h400v5H0z" fill="var(--grass2)"/>
+  </svg>
+  <div id="qwrap">
+    <div id="qcard" aria-label="Question">
+      <p id="qcount"></p>
+      <p id="qtext"></p>
+      <p id="qhint"></p>
+      <button id="qplay" type="button" hidden aria-label="Hear it again">🔊 Hear it again</button>
+      <div id="timebar"><div id="timefill"></div></div>
+    </div>
+  </div>
+  <div id="tip"></div>
+</div>
+
+<div class="overlay" id="welcome">
+  <div class="ov-body">
+    <div class="panel">
+      <div class="big" id="wIcon">🐱</div>
+      <h1 id="wTitle">How to play</h1>
+      <p class="sub" id="wSub">Ninja</p>
+      <p class="lead" id="wLead" hidden></p>
+      <div class="rows" id="wRows"></div>
+    </div>
+  </div>
+  <div class="ov-foot">
+    <button class="btn" id="startBtn">Got it, let's play!</button>
+    <button class="ghost" id="fromStartBtn" hidden>Start from level 1</button>
+  </div>
+</div>
+
+<div class="overlay hidden" id="lvlPanel">
+  <div class="ov-body">
+    <div class="panel">
+      <div class="big" id="lpIcon">🏆</div>
+      <h1 id="lpTitle"></h1>
+      <p class="lead" id="lpLead"></p>
+      <div class="rows" id="lpRows"></div>
+      <p class="note" id="lpSeenT" style="margin-top:14px"></p>
+      <div class="seenlist" id="lpSeen"></div>
+    </div>
+  </div>
+  <div class="ov-foot">
+    <button class="btn" id="lpBtn">Go!</button>
+    <button class="ghost" id="lpExit">Come back later</button>
+  </div>
+</div>
+
+<div class="overlay hidden" id="over">
+  <div class="ov-body">
+    <div class="panel">
+      <div class="big" id="endIcon">🏆</div>
+      <h1 id="endTitle">You won the game!</h1>
+      <p class="sub" id="endMsg"></p>
+      <p class="note starsNote" id="endStars"></p>
+      <p class="note" id="endMissT"></p>
+      <div class="seenlist" id="endMiss"></div>
+    </div>
+  </div>
+  <div class="ov-foot">
+    <button class="btn" id="homeBtn">🏠 Back to my book</button>
+    <button class="ghost" id="againBtn">Play again</button>
+    <p class="note" id="studentExit" hidden>To leave, just close this tab.</p>
+  </div>
+</div>
+
+<script src="../periplo-audio.js"></script>
+<script src="hg-voz.js"></script>
+<script src="hg-bancos.js"></script>
+<script type="module">
+/* ══════════════════════════════════════════════════════════════════
+   NINJA · HOLY GUAC (es/) — copia de ../ninja.html (ficha: motores/ninja-fruit.md).
+   Interfaz en inglés; las respuestas y la voz (la de Israel, es/hg-voz.js) en español.
+   Banco: es/hg-bancos.js (HG_BANCOS[id], game 'ninja'). Sin pronunciación ni libro.
+   ── Lo de abajo es la cabeza del original ──
+   Desde abajo de la cerca saltan gatitos (como en Fruit Ninja: suben en arco,
+   cruzan y caen; si el bueno ya pasó, vuelve a salir). Solo UNO es gato de
+   verdad: el que trae la respuesta correcta. Los otros son aliens disfrazados.
+   Tocar al de verdad lo rescata (se mete a la casa). Tocar a uno falso lo
+   destapa: se vuelve alien y se va. Dos intentos por pregunta: si fallas los
+   dos o se acaba el tiempo, la pregunta se va al final de la cola (sin vidas,
+   como Carriles: no saber alarga el juego, saber lo termina).
+   Niveles como Carriles, con punto de guardado (en el navegador, o en la
+   cuenta del alumno si viene del libro):
+     Nivel 1 · paso 3 · preguntas con pista/traducción (cue) — terminarlo = RETO
+     Nivel 2 · paso 4 · frase con hueco (sentence) — prestigio
+     Nivel 3 · oído   · solo audio — prestigio, requiere poder oír
+   Cada nivel juega las preguntas de su tipo que traiga el banco (topadas en
+   PLAY[nivel]); un nivel sin al menos 3 preguntas se salta.
+   Preguntas (mismo formato que `rain` y La Piñata):
+     { audio?: 'texto que suena', cue?: 'pista', sentence?: 'frase con ___', emoji?, answer, wrong: [3], tip? }
+   Fuentes: ?ph=<subtema> (pronunciación: un solo nivel de oído, entre las opciones va la pareja)
+            ?id=<banco NINJA> (content.items, content.play)
+   Pruebas: ?go=1 (sin bienvenida) · ?lvl=2 (arranca en ese nivel) · ?preview=1 (congelado para capturas).
+   ══════════════════════════════════════════════════════════════════ */
+const params = new URLSearchParams(location.search);
+const STUDENT = params.get('student') === 'true';
+const QUIZ_ID = params.get('id');
+const BANK_ID = QUIZ_ID || 'ar-1-ninja';
+const PH = null, SUB = null;   // Holy Guac: sin modo pronunciación
+const AUD = window.PERIPLO_AUDIO;
+const VOZ = window.HG_VOZ;
+const sayEs = t => { try { VOZ.say(t); } catch (e) {} };
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const store = { get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } },
+                set(k, v) { try { localStorage.setItem(k, String(v)); } catch (e) {} },
+                del(k) { try { localStorage.removeItem(k); } catch (e) {} } };
+
+const TIME = 12;            // segundos por pregunta (la barra)
+const TRIES = 2;            // intentos por pregunta
+const FLIGHT = 3.4;         // segundos que tarda un gatito en subir, cruzar y caer
+const OBJ_W = 130, OBJ_H = 96;
+const CAT = '🐱', ALIEN = '👽';
+const PLAY = { 1: 15, 2: 15, 3: 15 };   // preguntas por nivel; el banco trae 20 y se barajan (Israel, 18-nov)
+const PLAY_PH = 15;                     // preguntas en pronunciación
+const LEVEL_NAME_RAW = { 1: 'Read and rescue', 2: 'Fill the gap', 3: 'Listen and rescue' };
+// El número que ve la alumna es la posición del nivel en el juego: un banco sin frases con hueco
+// (ar-1-ninja-comp) juega 1 y 3, y se ven como nivel 1 y nivel 2.
+const lvNum = lv => (LEVELS.indexOf(lv) + 1) || lv;
+const LEVEL_NAME = new Proxy({}, { get: (_, lv) => `Level ${lvNum(+lv)} · ${LEVEL_NAME_RAW[lv]}` });
+
+/* ================= Encabezado, tema, pausa ================= */
+(function badge() {
+  const el = document.createElement('div');
+  el.className = 'pbadge'; el.textContent = '🥑'; el.style.background = 'linear-gradient(150deg,#22B26A,#178A4F)';
+  $('pbadgeSlot').replaceWith(el);
+})();
+addEventListener('periplo:theme', e => {
+  const dark = e.detail === 'dark';
+  document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+  document.documentElement.style.background = dark ? '#120F26' : '#F6DEB4';
+});
+$('pauseBtn').onclick = () => window.PeriploGamebar && window.PeriploGamebar.open();
+let paused = false;
+addEventListener('periplo:pause', () => { paused = true; try { AUD.stop(); } catch (e) {} });
+addEventListener('periplo:resume', () => { paused = false; });
+const homeUrl = () => window.PERIPLO_HOME_URL;
+
+/* ================= Preguntas ================= */
+const kindOf = it => it.sentence ? 2 : (it.audio && !it.cue) ? 3 : 1;
+function phonicsItems() {
+  const F = SUB.faces, faceOf = {}, partner = {};
+  F.forEach((f, i) => f.words.forEach(w => { faceOf[w] = i; }));
+  (SUB.pairs || []).forEach(p => { if (p.length >= 2) { partner[p[0]] = p[1]; partner[p[1]] = p[0]; p.forEach((w, k) => { if (faceOf[w] == null) faceOf[w] = k; }); } });
+  // La mitad de las preguntas son palabras con pareja (hat → entre los aliens va hate).
+  const withPair = shuffle(Object.keys(partner));
+  const chosen = withPair.slice(0, Math.ceil(PLAY_PH / 2));
+  shuffle(F.flatMap(f => f.words)).forEach(w => { if (chosen.length < PLAY_PH && !chosen.includes(w)) chosen.push(w); });
+  return shuffle(chosen).map(w => {
+    const fi = faceOf[w] ?? 0;
+    const wrong = [];
+    if (partner[w]) wrong.push(partner[w]);
+    // El resto, alternando otra cara / misma cara: así no basta con notar "es la de cake", hay que oír cuál.
+    const other = shuffle(F.filter((_, i) => i !== fi).flatMap(f => f.words)).filter(x => x !== w);
+    const same = shuffle(F[fi].words).filter(x => x !== w);
+    for (let k = 0; wrong.length < 3 && k < 40; k++) { const src = k % 2 ? same : other; const x = src.shift(); if (x && !wrong.includes(x)) wrong.push(x); }
+    return { audio: w, answer: w, wrong, tip: F[fi].label };
+  });
+}
+let PLAY_CAP = 0;   // content.play: tope por nivel que manda el banco (opcional)
+let HOWTO = {};     // content.howto: { nivel: 'instrucción' } para bancos que no son de verbos (opcional)
+async function bankItems() {
+  // Holy Guac: el banco viene de es/hg-bancos.js, no de Firestore.
+  const c = (window.HG_BANCOS || {})[BANK_ID] || {};
+  if (c.play) PLAY_CAP = +c.play;
+  if (c.howto) HOWTO = c.howto;
+  return (c.items || []).filter(it => it.answer && (it.wrong || []).length)
+    .map(it => ({ ...it, wrong: it.wrong.map(w => Array.isArray(w) ? w[0] : w).slice(0, 3) }));
+}
+const SAMPLE = [];   // Holy Guac: sin banco no hay muestra (?id= cae en ar-1-ninja)
+
+/* ================= Niveles y punto de guardado ================= */
+let ALL = [], BY = { 1: [], 2: [], 3: [] }, LEVELS = [], level = 1;
+const BP = null;   // Holy Guac: sin libro (el avance va a localStorage hg-progress)
+const FROM_BOOK = !!(BP && BP.ACTIVE);
+const CKPT = `hg-ninja-ckpt-${BANK_ID}`;
+let ckptCache = null;
+// Estrellas (motores/README.md · Avance en el libro). Con niveles: el 1° = el reto, los demás = lo
+// opcional, y cada alien tocado o tiempo agotado = error (regla común, BP.attempt()). Con un solo
+// nivel (pronunciación o banco chiquito): % a la primera, ≥90 ⭐⭐⭐ · ≥70 ⭐⭐ · terminar ⭐.
+const ATT = BP && BP.attempt ? BP.attempt() : null;
+const pctStars = () => { const r = total ? firstTry / total : 1; return r >= 0.9 ? 3 : r >= 0.7 ? 2 : 1; };
+const singleLevel = () => SUB || LEVELS.length < 2;
+const starsLine = (st, why) => `<span class="stars">${'⭐'.repeat(st)}${'<i>⭐</i>'.repeat(3 - st)}</span>${why}`;
+const getCkpt = () => { if (SUB) return null; if (FROM_BOOK) return ckptCache; try { return JSON.parse(store.get(CKPT, 'null')); } catch (e) { return null; } };
+const setCkpt = v => {
+  if (SUB) return;
+  if (FROM_BOOK) { ckptCache = v || null; BP.save({ ckpt: ckptCache }); return; }
+  if (v) store.set(CKPT, JSON.stringify(v)); else store.del(CKPT);
+};
+function splitLevels() {
+  BY = { 1: [], 2: [], 3: [] };
+  ALL.forEach(it => BY[kindOf(it)].push(it));
+  LEVELS = [1, 2, 3].filter(l => BY[l].length >= 3);
+  if (!LEVELS.length && ALL.length) { BY[1] = ALL.slice(); LEVELS = [1]; }   // banco chiquito: todo en un nivel
+}
+const ckptLevel = () => { const c = getCkpt(); return c && LEVELS.includes(c.lvl) ? c.lvl : LEVELS[0]; };
+const isFirst = lv => lv === LEVELS[0];
+
+/* ================= Juego ================= */
+const arena = $('arena');
+let queue = [], total = 0, firstTry = 0, missed = [], item = null, bodies = [], played = [];
+// Holy Guac: en los niveles 1 y 2 la respuesta es ESPAÑOL (it.es trae el inglés; en el 1 la pista ya es el inglés).
+// En el nivel de oído suena español y la respuesta es INGLÉS (Israel, 5-dic): listenEn.
+const listenEn = it => !!(it.audio && it.answer !== it.audio);
+const esOfItem = it => it.es || (it.cue && !it.audio ? it.cue : '') || it.tip || '';
+// La lista del final siempre enseña español en grande, inglés chiquito, y suena el español.
+const seenEs = it => listenEn(it) ? it.audio : it.answer;
+const seenEn = it => listenEn(it) ? it.answer : esOfItem(it);
+// Al final del nivel: todas las que salieron (inglés · español · toca para oír); las falladas, marcadas.
+function seenHtml() {
+  const miss = new Set(missed);
+  return played.map(it => `<button data-w="${esc(seenEs(it))}" class="${miss.has(it.answer) ? 'miss' : ''}"><b>${esc(seenEs(it))}</b><small>${esc(seenEn(it))}</small><span>🔊</span></button>`).join('');
+}
+let tries = 0, requeued = false, tLeft = TIME, locked = false, state = 'welcome';
+
+function renderQuestion() {
+  $('qcount').innerHTML = `${queue.length + 1} left<span id="tries">${Array.from({ length: TRIES }, (_, k) => `<i class="${k < TRIES - tries ? '' : 'gone'}"></i>`).join('')}</span>`;
+  const it = item;
+  let html = '';
+  if (it.audio && !it.sentence && !it.cue) html = listenEn(it) ? '🔊 <span class="gap">What did you hear? Find it in English</span>' : '🔊 <span class="gap">Which one did you hear?</span>';
+  else if (it.sentence) { const [a, b] = it.sentence.split('___'); html = `${it.emoji ? it.emoji + ' ' : ''}${esc(a)}<span class="gap">___</span>${esc(b || '')}`; }
+  else html = `${it.emoji ? it.emoji + ' ' : ''}${it.cue || ''} → <span class="gap">___</span>`;
+  $('qtext').innerHTML = html;
+  $('qhint').textContent = 'Rescue the real cat';
+  $('qplay').hidden = !it.audio;   // botón visible: si no sonó (o no la alcanzó a oír), aquí la repite
+  $('scoreN').textContent = firstTry; $('scoreT').textContent = total;
+}
+const sayItem = () => { if (item && item.audio) sayEs(item.audio); };
+$('qcard').onclick = sayItem;
+
+// Zona por donde vuelan: debajo de la tarjeta de la pregunta.
+const topLimit = () => $('qwrap').offsetHeight + 8;
+function launch(b, W, H) {
+  // Salta desde abajo de la cerca, sube en arco, cruza y cae (Fruit Ninja).
+  // 4 carriles de salida y nunca dos por el mismo a la vez: así no se enciman
+  // y siempre se leen las etiquetas. Los de la orilla van hacia el centro.
+  const LANES = [0.03, 0.33, 0.63, 0.97];
+  const busy = new Set(bodies.filter(o => o !== b && o.flying && !o.dead).map(o => o.lane));
+  const free = LANES.map((_, i) => i).filter(i => !busy.has(i));
+  b.lane = free.length ? free[Math.floor(Math.random() * free.length)] : Math.floor(Math.random() * 4);
+  const x0 = (W - OBJ_W) * LANES[b.lane];
+  const dir = LANES[b.lane] < 0.5 ? 1 : -1;
+  const travel = W * (0.12 + Math.random() * 0.18) * dir;
+  const room = Math.max(120, H - topLimit());
+  const peak = room * (0.55 + Math.random() * 0.35);
+  b.g = 8 * peak / (FLIGHT * FLIGHT);
+  b.vy = -b.g * FLIGHT / 2;
+  b.vx = travel / FLIGHT;
+  b.x = x0; b.y = H + 10;
+  b.spin = (Math.random() - 0.5) * 120; b.rot = 0;
+  b.flying = true;
+}
+function startItem() {
+  locked = false; tries = 0; requeued = false; tLeft = TIME;
+  arena.querySelectorAll('.obj,.burst,.heart').forEach(e => e.remove());
+  $('tip').innerHTML = '';
+  const opts = shuffle([item.answer, ...item.wrong]);
+  bodies = opts.map((o, k) => {
+    const el = document.createElement('div'); el.className = 'obj';
+    el.innerHTML = `<span class="e">${CAT}</span><span class="l">${esc(o)}</span>`;
+    el.style.transform = 'translate(-300px,-300px)';
+    arena.appendChild(el);
+    return { opt: o, el, x: -300, y: -300, vx: 0, vy: 0, g: 0, wait: 0.35 + k * 0.7, flying: false, dead: false, rot: 0, spin: 0 };
+  });
+  renderQuestion();
+  sayItem();
+}
+function nextItem() {
+  if (!queue.length) { finishLevel(); return; }
+  item = queue.shift();
+  startItem();
+}
+
+/* ── Tocar a un gatito ── */
+const local = e => { const r = arena.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+function hitTest(p) {
+  // El de más arriba en pantalla gana si se enciman (el último que se pintó).
+  for (let i = bodies.length - 1; i >= 0; i--) {
+    const o = bodies[i];
+    if (o.dead || !o.flying) continue;
+    if (p.x > o.x - 6 && p.x < o.x + OBJ_W + 6 && p.y > o.y - 6 && p.y < o.y + OBJ_H + 6) return o;
+  }
+  return null;
+}
+arena.addEventListener('pointerdown', e => {
+  if (state !== 'playing' || paused) return;
+  const p = local(e); const o = hitTest(p);
+  if (o) pick(o, p);
+});
+
+function burst(text, kind, x, y) {
+  const b = document.createElement('div'); b.className = 'burst ' + kind; b.textContent = text;
+  b.style.left = x + 'px'; b.style.top = y + 'px'; arena.appendChild(b); setTimeout(() => b.remove(), 1000);
+}
+function hearts(x, y) {
+  for (let k = 0; k < 5; k++) {
+    const h = document.createElement('span'); h.className = 'heart'; h.textContent = '💖';
+    h.style.left = (x - 11) + 'px'; h.style.top = (y - 11) + 'px'; h.style.setProperty('--dx', ((k - 2) * 22) + 'px');
+    h.style.animationDelay = (k * 0.05) + 's';
+    arena.appendChild(h); setTimeout(() => h.remove(), 1300);
+  }
+}
+// La puerta de la casa del fondo, en coordenadas de la arena (el SVG va "slice" anclado abajo al centro).
+function doorPos() {
+  const r = arena.getBoundingClientRect(), s = Math.max(r.width / 400, r.height / 300);
+  return { x: (r.width - 400 * s) / 2 + 200 * s, y: r.height - 300 * s + 222 * s };
+}
+function rescue(o) {
+  // El de verdad: se mete a la casa.
+  o.dead = true;
+  const d = doorPos();
+  o.el.classList.add('real');
+  o.el.style.transition = 'transform .85s cubic-bezier(.45,0,.75,.45), opacity .85s ease-in';
+  requestAnimationFrame(() => { o.el.style.transform = `translate(${d.x - OBJ_W / 2}px, ${d.y - OBJ_H / 2}px) scale(.25)`; o.el.style.opacity = '.15'; });
+}
+function unmask(o) {
+  // Era un alien disfrazado: se destapa, se queda quieto un instante y desaparece.
+  o.dead = true;
+  o.el.querySelector('.e').textContent = ALIEN;
+  o.el.classList.add('alien');
+  setTimeout(() => { o.el.style.visibility = 'hidden'; }, 1100);
+}
+let ac = null;
+function blip(ok) {
+  try {
+    if (window.PERIPLO_SOUND && window.PERIPLO_SOUND.isMuted && window.PERIPLO_SOUND.isMuted()) return;
+    ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+    const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime;
+    if (ok) { o.type = 'triangle'; o.frequency.setValueAtTime(660, t); o.frequency.exponentialRampToValueAtTime(1320, t + 0.18); }
+    else { o.type = 'sawtooth'; o.frequency.setValueAtTime(900, t); o.frequency.exponentialRampToValueAtTime(120, t + 0.3); }   // el alien
+    g.gain.setValueAtTime(0.11, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.32);
+    o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + 0.33);
+  } catch (e) {}
+}
+function requeue() {
+  if (requeued) return;
+  requeued = true;
+  queue.push({ ...item });          // sin vidas: regresa al final de la cola
+}
+function markMissed() { if (tries === 1 || requeued) { if (!missed.includes(item.answer)) missed.push(item.answer); } }
+function showReal() { bodies.forEach(o => { if (o.opt === item.answer && !o.dead) o.el.classList.add('real'); }); }
+function pick(o, p) {
+  if (locked || o.dead) return;
+  if (o.opt === item.answer) {
+    locked = true; blip(true);
+    if (tries === 0) firstTry++;
+    rescue(o); hearts(p.x, p.y);
+    burst('✓ ' + o.opt, 'ok', p.x, p.y - 40);
+    $('qtext').innerHTML = item.sentence ? esc(item.sentence).replace('___', `<span class="ok">${esc(item.answer)}</span>`) : `<span class="ok">${esc(item.answer)} ✓</span>`;
+    $('scoreN').textContent = firstTry;
+    setTimeout(nextItem, 1100);
+    return;
+  }
+  tries++; blip(false); unmask(o); markMissed(); if (ATT) ATT.add('e');
+  burst('👽 ' + o.opt, 'bad', p.x, p.y - 40);
+  renderTries();
+  if (tries < TRIES) {
+    $('tip').innerHTML = `An alien! It's not <b>${esc(o.opt)}</b>. ${TRIES - tries === 1 ? 'One try' : `${TRIES - tries} tries`} left.`;
+    if (item.audio) setTimeout(sayItem, 500);
+  } else {
+    locked = true; requeue(); showReal();
+    $('tip').innerHTML = `Another alien. The real cat was <b>${esc(item.answer)}</b>${item.tip ? ` (${esc(item.tip)})` : ''}. It comes back at the end.`;
+    if (item.audio) setTimeout(sayItem, 400);
+    setTimeout(nextItem, 2000);
+  }
+}
+function renderTries() { document.querySelectorAll('#tries i').forEach((d, k) => d.classList.toggle('gone', k >= TRIES - tries)); }
+function timeUp() {
+  locked = true; blip(false);
+  requeue(); markMissed(); showReal(); if (ATT) ATT.add('e');
+  $('tip').innerHTML = `Time's up: the real cat was <b>${esc(item.answer)}</b>${item.tip ? ` (${esc(item.tip)})` : ''}. It comes back at the end.`;
+  if (item.audio) sayItem();
+  setTimeout(nextItem, 2000);
+}
+
+/* ── El ciclo ── */
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (state === 'playing' && !paused) {
+    const r = arena.getBoundingClientRect(), W = r.width, H = r.height;
+    if (!locked) {
+      tLeft -= dt;
+      const f = Math.max(0, tLeft / TIME);
+      $('timefill').style.transform = `scaleX(${f})`;
+      $('timefill').classList.toggle('low', f < 0.3);
+      if (tLeft <= 0) timeUp();
+    }
+    for (const o of bodies) {
+      if (o.dead) continue;
+      if (!o.flying) { o.wait -= dt; if (o.wait <= 0) launch(o, W, H); else continue; }
+      o.vy += o.g * dt; o.x += o.vx * dt; o.y += o.vy * dt; o.rot += o.spin * dt;
+      // Cayó detrás de la cerca o se salió por un lado: espera un rato y vuelve a saltar (el bueno siempre regresa).
+      if ((o.y > H + 20 && o.vy > 0) || o.x < -OBJ_W - 20 || o.x > W + 20) { o.flying = false; o.wait = 0.2 + Math.random() * 0.6; o.el.style.transform = 'translate(-300px,-300px)'; continue; }
+      o.el.style.transform = `translate(${o.x}px, ${o.y}px)`;
+      o.el.querySelector('.e').style.transform = `rotate(${Math.sin(o.rot / 30) * 18}deg)`;   // se mece, no da maromas
+    }
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+window.__ninja = () => ({ state, level, levels: LEVELS, answer: item && item.answer, queue: queue.length, tries, firstTry, total, ckpt: getCkpt() });
+
+/* ================= Pantallas ================= */
+const rowsHtml = rows => rows.map(([e, t]) => `<div><span>${e}</span><p>${t}</p></div>`).join('');
+const COMMON_ROWS = () => [
+  ['👽', 'Some of the kittens are <b>aliens in disguise</b>. Tap the real cat to rescue it; tap an alien and it shows its face and leaves.'],
+  ['✌️', `You get <b>${TRIES} tries</b> and ${TIME} seconds per question. If you miss both or time runs out, that question comes back at the end.`]];
+const LEVEL_ROWS = lv => [
+  HOWTO[lv] ? [lv === 3 ? '🎧' : '📖', HOWTO[lv]]
+  : lv === 1 ? ['📖', 'At the top you see it in English (<b>we cook</b>). The real cat has it in <b>Spanish</b>: look at the ending!']
+  : lv === 2 ? ['📝', 'At the top there\'s a <b>sentence with a gap</b> and the verb in brackets. The real cat has the right ending for that person.']
+  : ['🎧', 'You need sound: you hear a verb in <b>Spanish</b>. The real cat has it in <b>English</b> (<b>we cook</b>). Tap the card at the top to hear it again.'],
+  ...COMMON_ROWS(),
+  ...(isFirst(lv) ? [['🏆', `Finish level ${lvNum(lv)} to beat the challenge. Whatever you miss comes back.`]] : [])];
+const PH_ROWS = () => [
+  ['🎧', 'Oyes una palabra en inglés. Toca la tarjeta de arriba para oírla otra vez.'],
+  ['👽', 'Entre los gatitos hay <b>aliens disfrazados</b> con palabras casi iguales (<b>hat · hate</b>). Rescata al que trae la que oíste.'],
+  COMMON_ROWS()[1]];
+
+function renderWelcome() {
+  $('fromStartBtn').hidden = true; $('wLead').hidden = true;
+  $('startBtn').textContent = 'Got it, let\'s play!';
+  if (SUB) {
+    $('wIcon').textContent = '🎧'; $('wTitle').textContent = 'Instrucciones de la dinámica';
+    $('wSub').textContent = `Pronunciación · ${SUB.id} ${SUB.title}`;
+    $('wRows').innerHTML = rowsHtml(PH_ROWS());
+    return;
+  }
+  const lv = ckptLevel();
+  $('wSub').textContent = LEVEL_NAME[lv];
+  if (isFirst(lv)) {
+    $('wIcon').textContent = '🐱'; $('wTitle').textContent = 'How to play';
+  } else {
+    $('wIcon').textContent = lv === 2 ? '📝' : '🎧'; $('wTitle').textContent = `You're on level ${lvNum(lv)}`;
+    $('wLead').hidden = false;
+    $('wLead').innerHTML = lv === 3 ? 'You already beat the challenge. This level needs sound: if you can\'t listen right now, come back later.'
+                                    : 'You already beat the challenge. This one is for bragging rights.';
+    $('startBtn').textContent = `Continue on level ${lvNum(lv)}`; $('fromStartBtn').hidden = false;
+  }
+  $('wRows').innerHTML = rowsHtml(LEVEL_ROWS(lv));
+}
+
+function showPanel({ icon, title, lead, rows, btn, onGo }) {
+  $('lpIcon').textContent = icon; $('lpTitle').textContent = title; $('lpLead').innerHTML = lead;
+  $('lpRows').innerHTML = rowsHtml(rows); $('lpBtn').textContent = btn;
+  $('lpSeenT').textContent = played.length ? 'What you saw in this level · tap to hear' : '';
+  $('lpSeen').innerHTML = seenHtml();
+  $('lpBtn').onclick = () => { $('lvlPanel').classList.add('hidden'); onGo(); };
+  state = 'between'; $('lvlPanel').classList.remove('hidden');
+}
+$('lpExit').onclick = () => { location.href = homeUrl(); };
+$('homeBtn').onclick = () => { location.href = homeUrl(); };
+
+function clearArena() { arena.querySelectorAll('.obj,.burst,.heart').forEach(e => e.remove()); bodies = []; $('tip').innerHTML = ''; }
+function finishLevel() {
+  state = 'between'; clearArena();
+  // Holy Guac: el reto (nivel 1) queda en el navegador para el portal es/libro.html.
+  if (isFirst(level) || singleLevel()) { try { const p = JSON.parse(localStorage.getItem('hg-progress') || '{}'); p[BANK_ID] = { at: Date.now(), firstTry, total }; localStorage.setItem('hg-progress', JSON.stringify(p)); } catch (e) {} }
+  if (singleLevel()) { if (FROM_BOOK) BP.markReto('ninja', pctStars()); return showOver(true); }
+  const next = LEVELS[LEVELS.indexOf(level) + 1];
+  if (FROM_BOOK && ATT && (isFirst(level) || !next)) BP.markReto('ninja', ATT.stars(!next));
+  if (!next) { setCkpt(null); return showOver(true); }
+  setCkpt({ lvl: next });
+  const listen = next === 3 ? ' The next level needs sound: if you have time and can listen, play on; if not, come back later to this same level.' : ' If you have time, play the next level for bragging rights; if not, come back later: it\'ll be waiting.';
+  showPanel(isFirst(level)
+    ? { icon: '🏆', title: 'Challenge complete!', lead: `You rescued every kitten (${firstTry} of ${total} on the first try). This activity is done.${listen}`,
+        rows: LEVEL_ROWS(next), btn: `Play level ${lvNum(next)}`, onGo: () => startLevel(next) }
+    : { icon: '⭐', title: `Level ${lvNum(level)} done!`, lead: `${firstTry} of ${total} on the first try.${listen}`,
+        rows: LEVEL_ROWS(next), btn: `Play level ${lvNum(next)}`, onGo: () => startLevel(next) });
+}
+function showOver() {
+  state = 'over';
+  const perfect = firstTry === total;
+  $('endIcon').textContent = perfect ? '🏆' : '🐱';
+  $('endTitle').textContent = LEVELS.length > 1 ? 'You won the game!' : 'Challenge complete!';
+  $('endMsg').textContent = `${firstTry} of ${total} on the first try` + (LEVELS.length > 1 ? ' · Next time you start from level 1.' : '');
+  if (singleLevel()) {
+    const st = pctStars();
+    $('endStars').innerHTML = starsLine(st, st === 3 ? 'Almost all on the first try!' : `For ${'⭐'.repeat(st + 1)}, rescue ${st === 2 ? '9 out of 10' : '7 out of 10'} on the first try.`);
+  } else $('endStars').innerHTML = '';
+  $('endMissT').textContent = (missed.length ? 'What you saw · the ❗ ones were tricky · tap to hear' : 'No alien fooled you! 🎉 · tap to hear');
+  $('endMiss').innerHTML = seenHtml();
+  const fromLibro = true;   // Holy Guac: la salida es siempre el portal es/libro.html
+  const canExit = fromLibro || !STUDENT;   // alumna con link suelto: no hay a dónde volver, cierra la pestaña
+  $('homeBtn').hidden = !canExit;
+  $('homeBtn').textContent = fromLibro ? '🏠 Back to my book' : 'Exit';
+  $('studentExit').hidden = canExit;
+  $('over').classList.remove('hidden');
+}
+$('endMiss').addEventListener('click', e => { const b = e.target.closest('button'); if (b) sayEs(b.dataset.w); });
+$('lpSeen').addEventListener('click', e => { const b = e.target.closest('button'); if (b) sayEs(b.dataset.w); });
+
+function startLevel(lv) {
+  ['welcome', 'over', 'lvlPanel'].forEach(id => $(id).classList.add('hidden'));
+  clearArena();
+  if (SUB) { queue = phonicsItems(); $('subtitle').textContent = `Pronunciación · ${SUB.id} ${SUB.title}`; }
+  else {
+    level = lv;
+    const cap = PLAY_CAP ? Math.min(PLAY_CAP, PLAY[lv]) : PLAY[lv];
+    queue = shuffle(BY[lv]).slice(0, cap).map(x => ({ ...x }));
+    $('subtitle').textContent = LEVEL_NAME[lv];
+  }
+  total = queue.length; firstTry = 0; missed = [];
+  if (ATT && !SUB && isFirst(lv)) ATT.fresh();   // empezar desde el nivel 1 = intento nuevo
+  played = queue.filter((x, i, a) => a.findIndex(y => y.answer === x.answer) === i);
+  try { VOZ.ready.then(() => AUD.preload && AUD.preload([...new Set(queue.flatMap(x => [listenEn(x) ? null : x.answer, x.audio].filter(Boolean)))].map(VOZ.item))); } catch (e) {}
+  state = 'playing';
+  nextItem();
+}
+const newGame = () => { setCkpt(null); startLevel(LEVELS[0]); };
+const restart = () => startLevel(SUB ? 3 : level);   // Reiniciar (hoja de Pausa): repite el nivel en el que vas
+
+/* ================= Arranque ================= */
+(async function boot() {
+  const sb = $('startBtn');
+  sb.disabled = true; sb.textContent = 'Loading…';
+  try { ALL = await bankItems(); } catch (e) { console.warn('ninja: no pude leer el banco', e); }
+  if (!SUB && !ALL.length) ALL = SAMPLE;
+  splitLevels();
+  if (FROM_BOOK) { try { const e = await BP.entry(); ckptCache = (e && e.ckpt) || null; if (ATT && e && e.att) await ATT.resume(); } catch (e) {} }
+  if (params.get('lvl')) setCkpt({ lvl: +params.get('lvl') });   // solo pruebas
+  sb.disabled = false;
+  $('subtitle').textContent = SUB ? `Pronunciación · ${SUB.id} ${SUB.title}` : LEVEL_NAME[ckptLevel()];
+  renderWelcome();
+  sb.onclick = () => { try { AUD.speak(' '); } catch (e) {} startLevel(SUB ? 3 : ckptLevel()); };
+  $('fromStartBtn').onclick = () => { try { AUD.speak(' '); } catch (e) {} newGame(); };
+  $('againBtn').onclick = () => SUB ? startLevel(3) : newGame();
+  (function hookGamebar() {
+    if (window.PeriploGamebar) window.PeriploGamebar.onRestart(restart);
+    else setTimeout(hookGamebar, 200);
+  })();
+  if (params.get('go') === '1') sb.onclick();
+  if (params.get('preview')) {   // captura: una pregunta con los gatitos a media pantalla, uno ya destapado
+    sb.onclick(); AUD.stop();
+    const r = arena.getBoundingClientRect(), top = topLimit();
+    bodies.forEach((o, k) => { o.flying = true; o.x = 20 + (k % 2) * (r.width - OBJ_W - 40) + (k > 1 ? 30 : 0); o.y = top + (r.height - top) * (k > 1 ? 0.45 : 0.08); o.vx = o.vy = o.g = 0; o.el.style.transform = `translate(${o.x}px, ${o.y}px)`; });
+    const fake = bodies.find(o => o.opt !== item.answer);
+    if (params.get('preview') === 'alien' && fake) { fake.el.querySelector('.e').textContent = ALIEN; fake.el.querySelector('.l').style.background = 'var(--bad)'; }
+    tLeft = TIME * 0.6; paused = true; $('timefill').style.transform = 'scaleX(.6)';
+  }
+})();
+</script>
+<script src="../periplo-sound.js"></script>
+<script src="../periplo-gamebar.js"></script>
+</body>
+</html>

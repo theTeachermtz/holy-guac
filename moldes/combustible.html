@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Periplo — Mi libro</title>
+    <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+    <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📖</text></svg>">
+    <script type="importmap">
+    {
+      "imports": {
+        "react": "./vendor/react.js",
+        "react/jsx-runtime": "./vendor/react.js",
+        "react-dom/client": "./vendor/react.js"
+      }
+    }
+    </script>
+    <script src="vendor/babel.min.js"></script>
+    <script src="vendor/confetti.browser.min.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="periplo.css">
+    <script src="periplo-sky.js"></script>
+    <script src="periplo-config.js"></script>
+    <script src="periplo-combustible.js"></script>
+    <script src="periplo-yostin.js"></script> <!-- solo por voiceText: la misma limpieza de la voz -->
+    <script src="periplo-faces.js"></script>
+    <script src="periplo-minigames.js"></script>
+    <script src="periplo-combustible-store.js"></script>
+    <style>
+        *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+        body{font-family:Nunito,sans-serif;height:100dvh;overflow:hidden;}
+        #root{height:100dvh;display:flex;flex-direction:column;overflow:hidden;}
+    </style>
+    <script id="paint-chrome-boot">(function(){try{
+        var d = localStorage.getItem('periplo-portal-theme') === 'dark';
+        var S = window.PERIPLO_SKY, c = S && (d ? S.dark : S.light)[S.now()];
+        document.documentElement.style.background = c ? c.bg.match(/#[0-9a-fA-F]{6}/g).pop() : (d ? '#120F26' : '#F6DEB4');   // cielo de la hora
+    }catch(e){}})();</script>
+</head>
+<body>
+<div id="root"></div>
+<script>
+    window.PERIPLO_HOME_URL = 'student_book.html' + (new URLSearchParams(location.search).get('demo') === '1' ? '?demo=1' : '');
+</script>
+<script type="text/babel" data-type="module">
+    import React, { useState, useEffect, useRef, useMemo } from 'react';
+    import { createRoot } from 'react-dom/client';
+
+    const DATA = window.PERIPLO_COMBUSTIBLE;
+    const STORE = window.PERIPLO_COMBUSTIBLE_STORE;
+    const params = new URLSearchParams(location.search);
+    const CHAPTER_ID = parseInt(params.get('ch'), 10);
+    const ROUND_NUM = parseInt(params.get('r'), 10);
+    const IS_REPLAY = params.get('replay') === '1';
+    const BOOK_URL = window.PERIPLO_HOME_URL;
+
+    const FRED = "Fredoka, 'Plus Jakarta Sans', sans-serif";
+    const NUN  = "Nunito, 'Plus Jakarta Sans', sans-serif";
+
+    const THEMES = {
+        light: {
+            dark: false,
+            bg: 'radial-gradient(120% 80% at 50% -10%, #FFF4DD 0%, #FCEAC9 55%, #F6DEB4 100%)',
+            ink: '#33303B', ink2: '#8A8295', faint: '#B6AEBC',
+            card: '#FFFFFF', cardSub: '#FBF4EA', line: 'rgba(50,40,30,0.08)',
+            cardShadow: '0 4px 0 #EAD9BE, 0 12px 22px rgba(150,110,50,0.12)',
+            flame: { f: '#FF6A3D', e: '#D8431A' }, green: { f: '#22B26A', e: '#178A4F' },
+            blue:  { f: '#3B9BF0', e: '#1F73C9' }, yellow:{ f: '#FFC22E', e: '#E29400' },
+            purple:{ f: '#8B6CF0', e: '#6747D2' }, pink:  { f: '#FF5C8A', e: '#DB335F' },
+            navBg: 'rgba(255,255,255,0.92)', navEdge: 'rgba(50,40,30,0.07)',
+        },
+        dark: {
+            dark: true,
+            bg: 'radial-gradient(120% 80% at 50% -10%, #2A2150 0%, #1B1638 50%, #120F26 100%)',
+            ink: '#FBF7FF', ink2: '#A79FC9', faint: '#6E668F',
+            card: '#2A2350', cardSub: '#221C44', line: 'rgba(255,255,255,0.09)',
+            cardShadow: '0 4px 0 #15102E, 0 12px 24px rgba(0,0,0,0.4)',
+            flame: { f: '#FF7A45', e: '#C9461C' }, green: { f: '#2ED27E', e: '#19914F' },
+            blue:  { f: '#54A9FF', e: '#2E72CC' }, yellow:{ f: '#FFCE3D', e: '#D89C00' },
+            purple:{ f: '#A98BFF', e: '#7553E0' }, pink:  { f: '#FF6E9E', e: '#D43E72' },
+            navBg: 'rgba(32,26,62,0.92)', navEdge: 'rgba(255,255,255,0.08)',
+        }
+    };
+    if (window.PERIPLO_SKY) window.PERIPLO_SKY.tint(THEMES);   // fondo = cielo de la hora del libro (periplo-sky.js)
+
+    const paintChrome = (bg) => {
+        const solid = (bg.match(/#[0-9A-Fa-f]{6}/g) || []).pop();
+        if (solid) document.documentElement.style.background = solid;
+    };
+
+    // Voz de Brayan (23-nov-2026): su voz de niño, tabla 'brayan' del voice map
+    // (update-voice-map.mjs junta DATA.voiceLines). Si la línea no tiene mp3, Brayan no
+    // habla: nunca la voz del navegador. Cada línea lleva su turno: si el alumno ya
+    // avanzó cuando el mapa termina de cargar, esa línea vieja ya no suena.
+    let voiceTurn = 0;
+    const speakBrayan = (text) => {
+        const au = window.PERIPLO_AUDIO;
+        if (!au || !au.mapReady) return;
+        const v = window.PERIPLO_YOSTIN.voiceText(text);
+        const myTurn = ++voiceTurn;
+        au.mapReady.then(() => {
+            if (myTurn !== voiceTurn) return;
+            if (au.stop) au.stop();
+            if (v && au.hasVoice(v, 'brayan')) au.speakSeq([{ text: v, lang: 'brayan' }]);
+        });
+    };
+    const stopBrayan = () => { voiceTurn++; const au = window.PERIPLO_AUDIO; if (au && au.stop) au.stop(); };
+
+    // Minijuegos y piezas compartidas: periplo-minigames.js
+    const MG = window.PERIPLO_MINIGAMES.create(React, { pools: DATA.POOLS, confusions: DATA.CONFUSIONS, face: '😏', speakLine: speakBrayan });
+    const { Rich, Hint, Btn, Bubble, Face } = MG.ui;
+    const { pick, shuffle } = MG;
+    const GAMES = MG.GAMES;
+
+    const PBadge = ({ t, onClick }) => (
+        <button onClick={onClick} aria-label="Volver a mi libro" className="g-tile"
+            style={{
+                width: 44, height: 44, flexShrink: 0, borderRadius: 14, border: 'none',
+                background: `linear-gradient(150deg, ${t.purple.f}, ${t.purple.e})`, cursor: 'pointer',
+                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                color: '#fff', fontFamily: FRED, fontWeight: 700, fontSize: 19
+            }}>P</button>
+    );
+
+    const RoundBtn = ({ t, onClick, label, children }) => (
+        <button onClick={onClick} aria-label={label} className="g-tile"
+            style={{
+                width: 44, height: 44, flexShrink: 0, borderRadius: 14, border: `1px solid ${t.line}`,
+                background: t.card, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center'
+            }}>{children}</button>
+    );
+
+    const PauseIcon = ({ color }) => (
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="3" strokeLinecap="round"><path d="M8 5v14M16 5v14"/></svg>
+    );
+
+    // Brayan: hoy es un emoji que cambia de cara. Cuando exista el dibujo, solo cambia Face.
+    const Brayan = ({ face, size = 76 }) => <Face face={face} size={size}/>;
+
+    // ── Diálogo: una burbuja por toque ───────────────────────────────────
+    const Talk = ({ t, name, lines, onDone }) => {
+        const [i, setI] = useState(0);
+        const [face, text] = lines[i];
+        useEffect(() => { speakBrayan(text); }, [i]);
+        const tap = () => (i + 1 < lines.length ? setI(i + 1) : (stopBrayan(), onDone()));
+        return (
+            <button onClick={tap} aria-label="Continuar" style={{
+                flex: 1, border: 'none', background: 'transparent', cursor: 'pointer', padding: 20, textAlign: 'left',
+                display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', gap: 16
+            }}>
+                <Bubble key={i} t={t} name={name} text={text} style={{ width: '100%', maxWidth: 440 }}/>
+                <Brayan face={face}/>
+                <p style={{ fontFamily: NUN, fontWeight: 800, fontSize: 12, color: t.ink2 }}>Toca para seguir</p>
+            </button>
+        );
+    };
+
+    const Ask = ({ t, name, line, options, onPick }) => {
+        useEffect(() => { speakBrayan(line[1]); }, []);
+        return (
+        <div style={{ flex: 1, padding: 20, display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', gap: 16 }}>
+            <Bubble t={t} name={name} text={line[1]} style={{ width: '100%', maxWidth: 440 }}/>
+            <Brayan face={line[0]}/>
+            <div style={{ display: 'flex', gap: 12, width: '100%', maxWidth: 440 }}>
+                {options.map(o => <Btn key={o.value} t={t} tone={o.tone} onClick={() => { stopBrayan(); onPick(o.value); }}>{o.label}</Btn>)}
+            </div>
+        </div>
+        );
+    };
+
+    const TableView = ({ t, name, chapter, onDone }) => {
+        const line = useMemo(() => pick('table'), []);
+        useEffect(() => { speakBrayan(line[1]); }, []);
+        return (
+            <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', padding: 16, gap: 12, maxWidth: 480, width: '100%', margin: '0 auto' }}>
+                <div style={{ display: 'flex', alignItems: 'flex-end', gap: 10 }}>
+                    <Brayan face={line[0]} size={44}/>
+                    <Bubble t={t} name={name} text={line[1]} style={{ flex: 1, fontSize: 15, padding: '11px 13px' }}/>
+                </div>
+                <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', background: t.card, borderRadius: 18, boxShadow: t.cardShadow, padding: 8 }}>
+                    <div style={{ display: 'flex', padding: '8px 10px', fontFamily: NUN, fontWeight: 900, fontSize: 12, color: t.ink2, textTransform: 'uppercase', letterSpacing: 1 }}>
+                        {chapter.table.columns.map(c => <span key={c} style={{ flex: 1 }}>{c}</span>)}
+                    </div>
+                    {chapter.table.rows.map((row, k) => (
+                        <div key={k} style={{ display: 'flex', gap: 8, padding: '10px', borderTop: `1px solid ${t.line}`, fontFamily: NUN, fontWeight: 800, fontSize: row.length > 2 ? 14 : 16, color: t.ink }}>
+                            {row.map((c, i) => <span key={i} style={{ flex: 1, minWidth: 0, color: i ? t.ink2 : t.purple.f }}>{c}</span>)}
+                        </div>
+                    ))}
+                </div>
+                <div style={{ paddingBottom: 'max(6px, env(safe-area-inset-bottom))' }}>
+                    <Btn t={t} tone="green" onClick={onDone}>Ya lo apunté</Btn>
+                </div>
+            </div>
+        );
+    };
+
+    // ── Armado de cada ronda como una lista de pasos ─────────────────────
+    let stepUid = 0;
+    const talk = (...lines) => ({ type: 'talk', lines });
+    const game = (config, after) => ({ type: 'game', config, after });
+    const SAVE = { type: 'save' };
+    const FINISH = { type: 'finish' };
+    const stamp = (steps) => steps.map(s => ({ ...s, uid: ++stepUid }));
+
+    const buildTeach = (round, setErrors) => {
+        const afterRetry = (res) => {
+            setErrors(prev => prev + res.errors.length);
+            return [talk(res.errors.length ? pick('secondFail') : pick('retryOk')), SAVE, talk(round.next), FINISH];
+        };
+        const afterTest = (res) => {
+            const missed = round.test.untilRight ? res.errors : res.errors.length;
+            setErrors(missed);
+            if (!missed) {
+                return [talk(round.clean), game(round.confirm), talk(round.confirmed), SAVE, { type: 'table' }, talk(round.next), FINISH];
+            }
+            if (round.test.untilRight) {
+                return [talk(pick('retryOk')), SAVE, { type: 'table' }, talk(round.next), FINISH];
+            }
+            const fixes = res.errors.slice(0, 3).map(e => {
+                const conf = round.test.confusions || {};
+                const id = conf[`${e.left}|${e.chosen}`] || conf[`${e.left}|*`];
+                const fallback = (round.test.fallback || '**{l}** es **{r}**.').replace('{l}', e.left).replace('{r}', e.correct);
+                return ['😏', e.tip || (id ? DATA.CONFUSIONS[id] : fallback)];
+            });
+            return [talk(pick('correct'), ...fixes), { type: 'table' }, talk(pick('retry')), game(round.test, afterRetry)];
+        };
+        return [talk(...round.hook), game(round.test, afterTest)];
+    };
+
+    // "¿Practicaste?" o, si la ronda anterior fue hace poco, directo al reto.
+    const gate = (round, yesPool, lastAt, then) => {
+        const hours = (Date.now() - lastAt) / 3600000;
+        if (hours < DATA.PRACTICE_GAP_HOURS) return [talk(pick('again')), ...then];
+        return [{
+            type: 'ask', line: pick('practiced'),
+            options: [{ value: 'yes', label: 'Sí', tone: 'green' }, { value: 'no', label: 'No 😅', tone: 'flame' }],
+            after: (v) => [v === 'yes' ? talk(pick(yesPool)) : talk(pick('no'), ...round.review, pick('nowYes')), ...then]
+        }];
+    };
+
+    const buildRecall = (round, lastAt, setErrors) => gate(round, 'yes2', lastAt, [
+        talk(round.intro),
+        game({ ...round.test, early: true }, (res) => {
+            setErrors(res.errors);
+            const reaction = res.errors === 0 ? [round.clean]
+                : res.errors <= 3 ? [pick('good')]
+                : [round.struggled, pick('cheer')];
+            return [SAVE, talk(...reaction, round.next), FINISH];
+        })
+    ]);
+
+    const buildChallenge = (round, lastAt, setErrors) => gate(round, 'yes3', lastAt, [
+        talk(...round.threat),
+        game(round.test, (res) => {
+            setErrors(res.errors);
+            const ending = res.errors <= 1 ? round.saved : res.errors <= 3 ? round.half : round.full;
+            return [SAVE, talk(ending, round.close, ...(round.farewell || [])), FINISH];
+        })
+    ]);
+
+    // ── Reproductor ──────────────────────────────────────────────────────
+    const App = () => {
+        const [themeKey, setThemeKey] = useState(() => {
+            try { return localStorage.getItem('periplo-portal-theme') === 'dark' ? 'dark' : 'light'; } catch (e) { return 'light'; }
+        });
+        const t = THEMES[themeKey];
+        useEffect(() => { paintChrome(t.bg); }, [themeKey]);
+        useEffect(() => {
+            const onTheme = e => setThemeKey(e.detail === 'dark' ? 'dark' : 'light');
+            window.addEventListener('periplo:theme', onTheme);
+            return () => window.removeEventListener('periplo:theme', onTheme);
+        }, []);
+
+        const chapter = DATA.CHAPTERS.find(c => c.id === CHAPTER_ID);
+        const round = chapter && chapter.rounds[ROUND_NUM - 1];
+        const [steps, setSteps] = useState(null);
+        const [name, setName] = useState('');
+        const [failed, setFailed] = useState(false);
+        const errorsRef = useRef(0);
+        const setErrors = (v) => { errorsRef.current = typeof v === 'function' ? v(errorsRef.current) : v; };
+
+        useEffect(() => {
+            if (!round) { location.replace(BOOK_URL); return; }
+            STORE.load().then(progress => {
+                setName(progress.name);
+                window.PERIPLO_YOSTIN.setFem((progress.student || {}).gender === 'f');   // {o|a}: él | ella
+                const key = DATA.roundKey(CHAPTER_ID, ROUND_NUM);
+                const pending = DATA.nextRound(progress.rounds);
+                const isNext = pending && pending.chapter === CHAPTER_ID && pending.round === ROUND_NUM;
+                if (IS_REPLAY ? !progress.rounds[key] : !isNext) { location.replace(BOOK_URL); return; }
+                if (IS_REPLAY) {
+                    setSteps(stamp([game(round.test, () => [FINISH])]));
+                } else if (ROUND_NUM === 1) {
+                    setSteps(stamp(buildTeach(round, setErrors)));
+                } else if (ROUND_NUM === 2) {
+                    setSteps(stamp(buildRecall(round, progress.lastAt, setErrors)));
+                } else {
+                    setSteps(stamp(buildChallenge(round, progress.lastAt, setErrors)));
+                }
+            }).catch(err => { console.error('combustible:', err); setFailed(true); });
+        }, []);
+
+        const advance = (inserted = []) => setSteps(s => [...stamp(inserted), ...s.slice(1)]);
+        const step = steps && steps[0];
+
+        useEffect(() => {
+            if (!step) return;
+            if (step.type === 'save') {
+                STORE.saveRound(DATA.roundKey(CHAPTER_ID, ROUND_NUM), errorsRef.current)
+                    .catch(err => console.error('combustible save:', err));
+                advance();
+            }
+            if (step.type === 'finish') location.replace(BOOK_URL);
+        }, [step && step.uid]);
+
+        let body = null;
+        if (failed) {
+            body = (
+                <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: 24, gap: 14, textAlign: 'center' }}>
+                    <p style={{ fontFamily: FRED, fontWeight: 600, fontSize: 19, color: t.ink }}>No pudimos cargar tu avance.</p>
+                    <Btn t={t} onClick={() => location.reload()} style={{ maxWidth: 240 }}>Reintentar</Btn>
+                </div>
+            );
+        } else if (step && step.type === 'talk') {
+            body = <Talk key={step.uid} t={t} name={name} lines={step.lines} onDone={() => advance()}/>;
+        } else if (step && step.type === 'ask') {
+            body = <Ask key={step.uid} t={t} name={name} line={step.line} options={step.options} onPick={v => advance(step.after(v))}/>;
+        } else if (step && step.type === 'table') {
+            body = <TableView key={step.uid} t={t} name={name} chapter={chapter} onDone={() => advance()}/>;
+        } else if (step && step.type === 'game') {
+            const Game = GAMES[step.config.game];
+            body = <Game key={step.uid} t={t} name={name} game={step.config} onDone={res => advance(step.after ? step.after(res) : [])}/>;
+        }
+
+        return (
+            <div style={{ height: '100dvh', display: 'flex', flexDirection: 'column', background: t.bg }}>
+                <header style={{
+                    flexShrink: 0, display: 'flex', alignItems: 'center', gap: 8,
+                    paddingTop: 'max(12px, calc(env(safe-area-inset-top, 0px) + 20px))', paddingRight: 12, paddingBottom: 10, paddingLeft: 12,
+                    background: t.navBg, borderBottom: `1px solid ${t.navEdge}`, backdropFilter: 'blur(8px)'
+                }}>
+                    <PBadge t={t} onClick={() => { location.href = BOOK_URL; }}/>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                        <p style={{ fontFamily: FRED, fontWeight: 700, fontSize: 17, color: t.ink, lineHeight: 1.1 }}>{chapter ? chapter.label : 'Periplo'}</p>
+                        <p style={{ fontFamily: NUN, fontWeight: 700, fontSize: 12, color: t.ink2, marginTop: 2 }}>Ronda {ROUND_NUM} de {DATA.ROUNDS_PER_CHAPTER}</p>
+                    </div>
+                    <RoundBtn t={t} label="Pausa" onClick={() => window.PeriploGamebar && window.PeriploGamebar.open()}>
+                        <PauseIcon color={t.ink2}/>
+                    </RoundBtn>
+                </header>
+                {body}
+            </div>
+        );
+    };
+
+    createRoot(document.getElementById('root')).render(<App/>);
+</script>
+<script src="periplo-sound.js"></script>
+<script src="periplo-audio.js"></script>
+<script src="periplo-gamebar.js"></script>
+</body>
+</html>

@@ -1,0 +1,1164 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Word Cascade | Periplo</title>
+    <!-- ── Preconnect a los orígenes de Firebase ──────────────────────
+         Sin esto, el DNS + TLS de estos orígenes no arranca hasta el final de
+         la cascada (después de tailwind, de babel, y de que babel compile el
+         JSX). Para entonces el watchdog de Firestore —10s, y se declara offline
+         si no responde— ya lleva rato corriendo. Esto lo adelanta al <head>. -->
+    <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+    <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🌊</text></svg>">
+    <!-- Tipografías del portal del alumno: Fredoka para títulos y botones,
+         Nunito para el cuerpo. Mismas que carga periplo-join.js. -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <script src="vendor/tailwind.js"></script>
+    <script src="vendor/confetti.browser.min.js"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    animation: {
+                        'shake': 'shake 0.4s cubic-bezier(.36,.07,.19,.97) both',
+                        'pop-in': 'popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards',
+                        'reward-anim': 'rewardAnim 1.2s ease-in-out forwards',
+                        'flow': 'flow 3s ease-in-out infinite',
+                        'ripple': 'ripple 2s ease-out infinite',
+                        'slide-up': 'slideUp 0.4s ease-out forwards',
+                        'wave': 'wave 4s linear infinite',
+                    },
+                    keyframes: {
+                        shake: { '10%,90%':{transform:'translate3d(-2px,0,0)'},'20%,80%':{transform:'translate3d(4px,0,0)'},'30%,50%,70%':{transform:'translate3d(-6px,0,0)'},'40%,60%':{transform:'translate3d(6px,0,0)'} },
+                        popIn: { '0%':{transform:'scale(0.8)',opacity:'0'},'100%':{transform:'scale(1)',opacity:'1'} },
+                        rewardAnim: { '0%':{transform:'scale(0.5) translateY(40px)',opacity:'0'},'15%':{transform:'scale(1.1) translateY(0)',opacity:'1'},'25%':{transform:'scale(1) translateY(0)',opacity:'1'},'75%':{transform:'scale(1) translateY(0)',opacity:'1'},'100%':{transform:'scale(1.1) translateY(-40px)',opacity:'0'} },
+                        flow: { '0%,100%':{transform:'translateY(0)'},'50%':{transform:'translateY(-6px)'} },
+                        ripple: { '0%':{transform:'scale(1)',opacity:'0.4'},'100%':{transform:'scale(1.8)',opacity:'0'} },
+                        slideUp: { '0%':{transform:'translateY(20px)',opacity:'0'},'100%':{transform:'translateY(0)',opacity:'1'} },
+                        wave: { '0%':{backgroundPosition:'0% 50%'},'100%':{backgroundPosition:'100% 50%'} },
+                    }
+                }
+            }
+        };
+    </script>
+    <script type="importmap">
+    {
+      "imports": {
+        "react": "./vendor/react.js",
+        "react/jsx-runtime": "./vendor/react.js",
+        "react-dom/client": "./vendor/react.js",
+        "lucide-react": "./vendor/lucide-react.js",
+        "firebase/app": "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js",
+        "firebase/firestore": "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js"
+      }
+    }
+    </script>
+    <script src="vendor/babel.min.js"></script>
+    <script src="periplo-solo.js"></script>
+    <script src="periplo-audio.js"></script>
+    <script src="periplo-sky.js"></script>
+    <!-- Avance del libro (?from=book&slot=…): reto superado, estrellas y tramo donde se quedó -->
+    <script src="periplo-config.js"></script>
+    <script src="periplo-combustible-store.js"></script>
+    <script src="periplo-book-progress.js"></script>
+    <script>
+      // Abierto desde el libro: todas las salidas regresan al libro (igual que fortress y carriles).
+      // <script> plano porque periplo-gamebar.js lo lee antes de que corra el módulo.
+      (function () {
+        var q = new URLSearchParams(location.search);
+        if (q.get('from') !== 'book') return;
+        var back = new URLSearchParams();
+        ['demo', 'mock'].forEach(function (k) { if (q.get(k) === '1') back.set(k, '1'); });
+        window.PERIPLO_HOME_URL = 'student_book.html' + (back.toString() ? '?' + back.toString() : '');
+      })();
+    </script>
+    <style>
+        body { font-family: 'Nunito', 'Plus Jakarta Sans', sans-serif; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
+
+        /* Antes esto era Syne: una tipografia propia solo de este juego. Ahora
+           es la del portal, como en los demas. */
+        .display-font { font-family: 'Fredoka', sans-serif; }
+
+        .custom-scrollbar::-webkit-scrollbar { width: 4px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 4px; }
+
+        /* La franja de corrientes: alto fijo + el hueco de la barra de gestos.
+           Sin el padding de abajo, la ultima fila queda debajo del pulgar. */
+        .drop-lane {
+            height: calc(10rem + max(8px, env(safe-area-inset-bottom)));
+            padding: 8px 8px max(8px, env(safe-area-inset-bottom));
+        }
+        .lane-label { bottom: calc(10.5rem + max(8px, env(safe-area-inset-bottom))); }
+        @media (min-width: 768px) {
+            .drop-lane  { height: calc(12rem + max(8px, env(safe-area-inset-bottom))); }
+            .lane-label { bottom: calc(13rem + max(8px, env(safe-area-inset-bottom))); }
+        }
+
+        /* Tanda locks */
+        .tanda-unlocked { border-color: rgba(255,255,255,0.12); }
+        .tanda-current { border-color: rgba(14,165,233,0.5); box-shadow: 0 0 20px rgba(14,165,233,0.15); }
+        .tanda-done { border-color: rgba(16,185,129,0.3); }
+        .tanda-locked { opacity: 0.35; }
+    </style>
+    <!-- Pinta el <html> antes de que React arranque: sin esto el primer
+         cuadro deja la safe area en blanco y en iOS se alcanza a ver. -->
+    <script id="paint-chrome-boot">(function(){try{
+        var d = localStorage.getItem('periplo-portal-theme') === 'dark';
+        var S = window.PERIPLO_SKY, c = S && (d ? S.dark : S.light)[S.now()];
+        document.documentElement.style.background = c ? c.bg.match(/#[0-9a-fA-F]{6}/g).pop() : (d ? '#120F26' : '#F6DEB4');   // cielo de la hora
+    }catch(e){}})();</script>
+</head>
+<body class="h-[100dvh] w-screen">
+    <div id="root" class="h-full w-full"></div>
+
+    <script type="text/babel" data-type="module">
+        import React, { useState, useEffect, useRef, useCallback } from 'react';
+        import { createRoot } from 'react-dom/client';
+        import { initializeApp } from 'firebase/app';
+        import { getFirestore, doc, getDoc } from 'firebase/firestore';
+        import { Zap, Heart, Trophy, Play, AlertCircle, RefreshCcw, ArrowLeft, Pause, ChevronRight, Star, Lock, CheckCircle2, X, Waves, Droplets, Fish, Anchor } from 'lucide-react';
+
+        const firebaseConfig = { apiKey: "AIzaSyD4d-Kx1jQbgrKIdeOftv7BM729m7MIGPo", authDomain: "proyecto-periplo.firebaseapp.com", projectId: "proyecto-periplo", storageBucket: "proyecto-periplo.firebasestorage.app", messagingSenderId: "236795998392", appId: "1:236795998392:web:0da24b4f018611b55c844d" };
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+
+        const FRED = "Fredoka, 'Plus Jakarta Sans', sans-serif";
+        const NUN  = "Nunito, 'Plus Jakarta Sans', sans-serif";
+
+        // ── Tokens del portal del alumno ─────────────────────────────────────
+        // Copiados tal cual de student_portal.jsx. Si allá cambian, aquí también:
+        // el alumno pasa del portal al juego sin sentir que cambió de aplicación.
+        const THEMES = {
+            light: {
+                name: 'Day', dark: false,
+                bg: 'radial-gradient(120% 80% at 50% -10%, #FFF4DD 0%, #FCEAC9 55%, #F6DEB4 100%)',
+                ink: '#33303B', ink2: '#8A8295', faint: '#B6AEBC',
+                card: '#FFFFFF', cardSub: '#FBF4EA', line: 'rgba(50,40,30,0.08)',
+                cardEdge: '#EAD9BE',
+                cardShadow: '0 4px 0 #EAD9BE, 0 12px 22px rgba(150,110,50,0.12)',
+                softShadow: '0 8px 20px rgba(150,110,50,0.10)',
+                flame: { f: '#FF6A3D', e: '#D8431A' }, green: { f: '#22B26A', e: '#178A4F' },
+                blue:  { f: '#3B9BF0', e: '#1F73C9' }, yellow:{ f: '#FFC22E', e: '#E29400' },
+                purple:{ f: '#8B6CF0', e: '#6747D2' }, pink:  { f: '#FF5C8A', e: '#DB335F' },
+                navBg: 'rgba(255,255,255,0.92)', navEdge: 'rgba(50,40,30,0.07)',
+            },
+            dark: {
+                name: 'Night', dark: true,
+                bg: 'radial-gradient(120% 80% at 50% -10%, #2A2150 0%, #1B1638 50%, #120F26 100%)',
+                ink: '#FBF7FF', ink2: '#A79FC9', faint: '#6E668F',
+                card: '#2A2350', cardSub: '#221C44', line: 'rgba(255,255,255,0.09)',
+                cardEdge: '#15102E',
+                cardShadow: '0 4px 0 #15102E, 0 12px 24px rgba(0,0,0,0.4)',
+                softShadow: '0 10px 26px rgba(0,0,0,0.4)',
+                flame: { f: '#FF7A45', e: '#C9461C' }, green: { f: '#2ED27E', e: '#19914F' },
+                blue:  { f: '#54A9FF', e: '#2E72CC' }, yellow:{ f: '#FFCE3D', e: '#D89C00' },
+                purple:{ f: '#A98BFF', e: '#7553E0' }, pink:  { f: '#FF6E9E', e: '#D43E72' },
+                navBg: 'rgba(36,30,68,0.94)', navEdge: 'rgba(255,255,255,0.08)',
+            },
+        };
+        if (window.PERIPLO_SKY) window.PERIPLO_SKY.tint(THEMES);   // fondo = cielo de la hora del libro (periplo-sky.js)
+        const GLBL = { fontFamily: FRED, fontWeight: 600, fontSize: 11, letterSpacing: '.13em', textTransform: 'uppercase' };
+
+        const safeGet = (k, d) => { try { return localStorage.getItem(k) || d; } catch (e) { return d; } };
+        const safeSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+
+        // El navegador pinta lo que queda FUERA del cuerpo (la safe area de iOS)
+        // con el fondo del <html>, no con el del <body>. Por eso abajo asomaba una
+        // franja blanca: el body si llevaba el tema, el html no. El color que toca
+        // el borde de la pantalla es la ultima parada del degradado.
+        const edgeColor = (bg) => {
+            const m = String(bg).match(/#[0-9a-fA-F]{3,8}/g);
+            return m ? m[m.length - 1] : bg;
+        };
+        const paintChrome = (bg) => {
+            const borde = edgeColor(bg);
+            try {
+                document.documentElement.style.background = borde;
+                document.body.style.background = bg;
+                let meta = document.querySelector('meta[name="theme-color"]');
+                if (!meta) { meta = document.createElement('meta'); meta.name = 'theme-color'; document.head.appendChild(meta); }
+                meta.setAttribute('content', borde);
+            } catch (e) {}
+        };
+
+        // El tema se comparte con el portal por localStorage: si el alumno lo puso en
+        // modo noche allá, el juego abre en modo noche.
+        const useTheme = () => {
+            const [themeKey, setThemeKey] = useState(() => safeGet('periplo-portal-theme', 'light'));
+            // El tema ya no se cambia desde el banner: vive en la hoja de Pausa
+            // (periplo-gamebar.js), la única superficie que TODOS los juegos comparten.
+            // Aquí solo se escucha lo que se decidió allá.
+            useEffect(() => {
+                const onTheme = e => setThemeKey(e.detail === 'dark' ? 'dark' : 'light');
+                window.addEventListener('periplo:theme', onTheme);
+                return () => window.removeEventListener('periplo:theme', onTheme);
+            }, []);
+            const t = THEMES[themeKey] || THEMES.light;
+            useEffect(() => {
+                safeSet('periplo-portal-theme', themeKey);
+                paintChrome(t.bg);
+            }, [themeKey]);
+            return [t, setThemeKey];
+        };
+
+        // ── Primitivos visuales ──────────────────────────────────────────────
+        // Van FUERA de los componentes a propósito: definidos adentro, su identidad
+        // cambiaría en cada render y React remontaría el subárbol — el input perdería
+        // el foco y la animación del dardo se reiniciaría sola.
+        // Pantalla final, molde de Carriles y Chat: "Jugar de nuevo" en color
+    // arriba y "🏠 Volver al portal" debajo, mismo tamaño, en blanco.
+    const portalBtn = t => ({ width: '100%', background: t.card, color: t.ink, '--c': t.card, '--c2': t.cardEdge });
+
+    const Btn3D = ({ t, tone = 'flame', big, disabled, onClick, children, style, className = '' }) => {
+            const ac = t[tone] || t.flame;
+            return (
+                <button onClick={onClick} disabled={disabled} className={`g-btn ${className}`}
+                    style={{
+                        '--c': ac.f, '--c2': ac.e,
+                        background: `linear-gradient(150deg, ${ac.f}, ${ac.e})`,
+                        border: 'none', cursor: 'pointer', color: '#fff',
+                        borderRadius: big ? 20 : 16, padding: big ? '16px 22px' : '12px 16px',
+                        fontFamily: FRED, fontWeight: 600, fontSize: big ? 19 : 15,
+                        display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 9,
+                        ...style
+                    }}>{children}</button>
+            );
+        };
+
+        // Botón redondo del encabezado. 44px: el mínimo que un dedo acierta.
+        const RoundBtn = ({ t, onClick, label, children }) => (
+            <button onClick={onClick} aria-label={label} className="g-tile"
+                style={{
+                    '--c2': t.cardEdge, width: 44, height: 44, borderRadius: 14, flexShrink: 0,
+                    background: t.card, border: 'none', color: t.ink2, cursor: 'pointer',
+                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                    fontFamily: FRED, fontWeight: 700, fontSize: 15
+                }}>{children}</button>
+        );
+
+        const Card = ({ t, children, style, innerRef }) => (
+            <div ref={innerRef} style={{
+                background: t.card, borderRadius: 24, padding: 18, boxShadow: t.cardShadow, ...style
+            }}>{children}</div>
+        );
+
+        // La P del encabezado: la salida rápida al portal, igual que en la pantalla
+        // de instrucciones. Es un botón también para el alumno — lo lleva a SU portal.
+        const PBadge = ({ t, onClick }) => (
+            <button onClick={onClick} aria-label="Volver al portal" className="g-tile"
+                style={{
+                    '--c2': t.purple.e, width: 44, height: 44, flexShrink: 0, borderRadius: 14, border: 'none',
+                    background: `linear-gradient(150deg, ${t.purple.f}, ${t.purple.e})`, cursor: 'pointer',
+                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                    color: '#fff', fontFamily: FRED, fontWeight: 700, fontSize: 19
+                }}>P</button>
+        );
+
+        // Iconos de trazo grueso: se ven a distancia y en pantalla proyectada.
+        const Ico = ({ d, size = 22, sw = 2.6, color = 'currentColor' }) => (
+            <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color}
+                 strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round"><path d={d}/></svg>
+        );
+        const P_PAUSE = 'M8 5v14M16 5v14';
+        const P_BULB  = 'M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.8 1 1.5 1 2.5h6c0-1 .3-1.7 1-2.5A6 6 0 0 0 12 3Z';
+        const P_SOUND = 'M4 9v6h4l5 4V5L8 9H4Zm12 .5a4 4 0 0 1 0 5m2.5-7.5a7 7 0 0 1 0 10';
+        const P_MUTE  = 'M4 9v6h4l5 4V5L8 9H4Zm11 1 5 5m0-5-5 5';
+        const P_SEND  = 'M4 12l16-8-6 16-2.5-6L4 12Z';
+        const P_REDO  = 'M3 12a9 9 0 1 0 3-6.7M3 4v5h5';
+        const P_BACK  = 'M15 6l-6 6 6 6';
+        const P_CHEV  = 'M9 6l6 6-6 6';
+        const P_PLAY  = 'M7 4l12 8-12 8V4Z';
+        const P_X     = 'M6 6l12 12M18 6L6 18';
+        const P_CHECK = 'M5 13l4 4L19 7';
+
+        // Largo del río: por default 4 tramos × 12 palabras = 48 turnos (cada número es
+        // cuántas caen en ese tramo, ya sumando todas las corrientes). El banco puede mandar
+        // el suyo en content.tandas — ej. [6, 8, 12]: 3 tramos que crecen, para el vocab
+        // chico de una semana del plan nuevo (18-nov).
+        const DEFAULT_TANDAS = [12, 12, 12, 12];
+        const sizesOf = (content) => Array.isArray(content?.tandas) && content.tandas.length
+            ? content.tandas.map(n => Math.max(1, parseInt(n, 10) || 0)) : DEFAULT_TANDAS;
+        const STREAM_ICONS = ['🌊', '🔥', '⚡', '🌿', '🔮', '☄️'];
+        // Cada corriente se pinta con un acento del portal en vez de con su
+        // propio hex. Son seis y seis (flame entró con la 6ª corriente, 22-nov).
+        const STREAM_TONES = ['blue', 'pink', 'yellow', 'green', 'purple', 'flame'];
+        const streamTone = (t, i) => t[STREAM_TONES[i % STREAM_TONES.length]];
+
+        const IS_STUDENT = new URLSearchParams(window.location.search).get('student') === 'true'
+            || !!(window.PeriploSolo && window.PeriploSolo.isStudent && window.PeriploSolo.isStudent());
+
+        // A donde lleva la P. Misma regla que la pantalla de instrucciones
+        // (defaultBack en periplo-join.js): el alumno vuelve a SU portal.
+        // Desde el libro: el tramo donde se quedó vive en la cuenta (retos[casilla].ckpt) y la
+        // postal sale al terminar el río (los tramos obligatorios). Estrellas por intento
+        // (book-progress): errores = soltarla en otra corriente o dejarla escapar; el tramo de
+        // oído es lo opcional (sin él: tope ⭐⭐). Un intento arranca en el tramo 1.
+        const BP = window.PERIPLO_BOOK_PROGRESS;
+        const FROM_BOOK = !!(BP && BP.ACTIVE);
+        const ATT = BP ? BP.attempt() : null;
+
+        const goBack = () => {
+            if (FROM_BOOK && window.PERIPLO_HOME_URL) { window.location.href = window.PERIPLO_HOME_URL; return; }
+            if (IS_STUDENT) {
+                const S = window.PeriploSolo;
+                if (S && S.exit && ((S.isActive && S.isActive()) || (S.isStudent && S.isStudent()))) { S.exit(); return; }
+                window.location.href = 'student_portal.html';
+                return;
+            }
+            window.location.href = 'hub.html';
+        };
+
+
+        // ─── AUDIO ─────────────────────────────────────────────────
+        let audioCtx = null;
+        const getCtx = () => {
+            if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            return audioCtx;
+        };
+        const playSound = (type) => {
+            try {
+                const ctx = getCtx();
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.connect(gain); gain.connect(ctx.destination);
+                if (type === 'pop') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(350, ctx.currentTime);
+                    osc.frequency.exponentialRampToValueAtTime(550, ctx.currentTime + 0.12);
+                    gain.gain.setValueAtTime(0.08, ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.12);
+                    osc.start(); osc.stop(ctx.currentTime + 0.12);
+                } else if (type === 'success') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(660, ctx.currentTime);
+                    osc.frequency.exponentialRampToValueAtTime(990, ctx.currentTime + 0.2);
+                    gain.gain.setValueAtTime(0.15, ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.25);
+                    osc.start(); osc.stop(ctx.currentTime + 0.25);
+                } else if (type === 'error') {
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(180, ctx.currentTime);
+                    osc.frequency.exponentialRampToValueAtTime(90, ctx.currentTime + 0.18);
+                    gain.gain.setValueAtTime(0.15, ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.18);
+                    osc.start(); osc.stop(ctx.currentTime + 0.18);
+                } else if (type === 'fanfare') {
+                    [[523,0],[659,0.1],[784,0.2],[1047,0.32]].forEach(([freq, delay]) => {
+                        const o = ctx.createOscillator(); const g = ctx.createGain();
+                        o.connect(g); g.connect(ctx.destination);
+                        o.type = 'triangle'; o.frequency.value = freq;
+                        g.gain.setValueAtTime(0, ctx.currentTime + delay);
+                        g.gain.linearRampToValueAtTime(0.2, ctx.currentTime + delay + 0.04);
+                        g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + delay + 0.28);
+                        o.start(ctx.currentTime + delay); o.stop(ctx.currentTime + delay + 0.28);
+                    });
+                }
+            } catch(e) {}
+        };
+
+        // ─── VOZ (EST9 vía periplo-voice-map.json) ───────────────────
+        // Cae inglés → lo dice al caer. Cae español → al acertar dice el inglés (no el español).
+        // Tramo de oído → suena cada vez que el alumno toca y sostiene la caja.
+        const AUD = window.PERIPLO_AUDIO;
+        const say = (w) => { try { w && AUD && AUD.speak(w, 'en-US'); } catch (e) {} };
+        // Tramo de oído: lo que suena al sostener la caja. Con content.audioLang 'es' suena
+        // el español (clon de Israel, voice map es); si no, el inglés (EST9).
+        const hear = (w) => { try { if (!w || !AUD) return; w.heardEs ? AUD.speak(w.text, 'es-MX') : AUD.speak(w.en, 'en-US'); } catch (e) {} };
+
+        // ─── LÓGICA DE TANDAS ────────────────────────────────────
+        // El río mide lo que diga sizesOf() (default 4 × 12 = 48 turnos),
+        // sin importar cuántas corrientes haya ni qué tan grande sea el banco.
+        // Antes el largo lo dictaba el banco (15 palabras por corriente = 5
+        // tramos de 15 = 75 turnos) y la partida se estiraba de más en clase.
+        //
+        // Los 48 turnos se reparten parejo entre las corrientes y salen
+        // barajeados del banco COMPLETO, así que dos partidas del mismo juego
+        // no traen las mismas palabras: con 4 corrientes de 15, cada partida
+        // juega 12 de esas 15 y rota cuáles se quedan fuera.
+        //
+        // Si el banco no alcanza para los 48 turnos (2 o 3 corrientes), se
+        // recicla: se vuelve a barajar y algunas palabras salen dos veces,
+        // nunca dentro del mismo tramo.
+
+        const shuffled = (arr) => {
+            const a = [...arr];
+            for (let i = a.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [a[i], a[j]] = [a[j], a[i]];
+            }
+            return a;
+        };
+
+        // Cola de `n` turnos sacada de `bank`. Al reciclar, evita que las
+        // primeras palabras de la pasada nueva choquen con las últimas `gap`
+        // ya encoladas: `gap` es cuántos turnos de esta corriente caben en un
+        // tramo, o sea el radio dentro del cual una repetición se notaría.
+        const drawQueue = (bank, n, gap) => {
+            const q = [];
+            while (q.length < n) {
+                const pass = shuffled(bank);
+                const tail = q.slice(-gap);
+                for (let i = 0; i < Math.min(gap, pass.length); i++) {
+                    if (!tail.includes(pass[i])) continue;
+                    const j = pass.findIndex((w, k) => k >= gap && !tail.includes(w));
+                    if (j > -1) [pass[i], pass[j]] = [pass[j], pass[i]];
+                }
+                q.push(...pass);
+            }
+            return q.slice(0, n);
+        };
+
+        // direction: 'en' (default, back-compat) = cae inglés / revela español.
+        //            'es' = cae español / revela inglés.
+        const buildTandas = (categories, direction = 'en', sizes = DEFAULT_TANDAS) => {
+            const ROUNDS = sizes.length;
+            const TOTAL_WORDS = sizes.reduce((a, b) => a + b, 0);
+            const banks = (categories || []).map((cat, catIdx) =>
+                (cat.items || []).map(item => {
+                    const front  = direction === 'es' ? (item.es || item.word || "") : (item.en || item.word || "");
+                    const reveal = direction === 'es' ? (item.en || "Correct!")      : (item.es || "Correct!");
+                    return { text: front, es: reveal, en: item.en || item.word || "", full: item.say || "", emoji: item.emoji || "💧", categoryId: catIdx, categoryName: cat.name };
+                }).filter(w => w.text.trim())
+            );
+
+            // Una corriente vacía no reparte turnos (antes tumbaba el juego
+            // entero, porque el largo salía de un Math.min sobre todas).
+            const live = shuffled(banks.map((b, i) => i).filter(i => banks[i].length));
+            if (!live.length) return [];
+
+            // Reparto parejo de los 48. Con 5 corrientes no es múltiplo, así
+            // que el sobrante cae en corrientes al azar y no siempre en las
+            // primeras — por eso `live` va barajeado.
+            const queues = live.map((idx, n) => {
+                const turns = Math.floor(TOTAL_WORDS / live.length) + (n < TOTAL_WORDS % live.length ? 1 : 0);
+                return drawQueue(banks[idx], turns, Math.ceil(turns / ROUNDS));
+            });
+
+            // Se sirve por turnos de cada corriente para que ningún tramo
+            // quede cargado a una sola; luego se baraja dentro del tramo.
+            const flat = [];
+            while (flat.length < TOTAL_WORDS && queues.some(q => q.length)) {
+                queues.forEach(q => { if (q.length && flat.length < TOTAL_WORDS) flat.push(q.shift()); });
+            }
+
+            let at = 0;
+            return sizes.map(n => { const t = shuffled(flat.slice(at, at + n)); at += n; return t; })
+                .filter(t => t.length > 0);
+        };
+
+        // El río del banco + (si el banco trae content.audioTramo) un tramo OPCIONAL de oído
+        // al final: las mismas palabras, pero cae una cajita 🔊 en vez de la palabra.
+        // content.audioLang 'es' = la caja dice el español (y al acertar suena el inglés).
+        const makeRiver = (content) => {
+            const main = buildTandas(content.categories, content.direction, sizesOf(content));
+            const n = parseInt(content.audioTramo, 10) || 0;
+            if (n > 0) {
+                const heardEs = content.audioLang === 'es';
+                const a = buildTandas(content.categories, heardEs ? 'es' : 'en', [n])[0];
+                if (a && a.length) main.push(a.map(w => ({ ...w, audio: true, heardEs })));
+            }
+            return main;
+        };
+        const isAudioTramo = (tr) => !!(tr && tr[0] && tr[0].audio);
+
+        // ─── COMPONENTE PRINCIPAL ────────────────────────────────
+        const WordCascade = () => {
+            const [t, setThemeKey] = useTheme();
+            const [screen, setScreen] = useState('loading'); // loading | name | menu | game | paused | tanda_complete | gameover | error
+            const [gameData, setGameData] = useState(null);
+            const [tandas, setTandas] = useState([]);
+            const [quizId, setQuizId] = useState(null);
+            const [errorMsg, setErrorMsg] = useState('');
+
+            // Progreso (tanda máxima desbloqueada)
+            const [unlockedTanda, setUnlockedTanda] = useState(0);
+
+            // Corriente expandida (para ver palabras)
+            const [expandedStream, setExpandedStream] = useState(null);
+
+            // Estado de juego activo
+            const [currentTanda, setCurrentTanda] = useState(0);
+            const [wordPool, setWordPool] = useState([]);
+            const [currentWord, setCurrentWord] = useState(null);
+            const [score, setScore] = useState(0);
+            const [lives, setLives] = useState(3);
+            const [combo, setCombo] = useState(0);
+            const [fallingY, setFallingY] = useState(0);
+            const [tandaProgress, setTandaProgress] = useState(0);
+            const [totalTandaWords, setTotalTandaWords] = useState(0);
+            const [rewardText, setRewardText] = useState(null);
+            const [missWord, setMissWord] = useState(null);   // la que se escapó: se enseña en rojo
+            const missTimerRef = useRef(null);
+            const [result, setResult] = useState(null);   // { tramo, n, why } al terminar el río o el de oído
+
+            const isRewardingRef = useRef(false);
+            const gameLoopRef = useRef(null);
+            const fallSpeedRef = useRef(0.15);
+            const isDraggingRef = useRef(false);
+            const wordRef = useRef(null);
+            const [dragPos, setDragPos] = useState({ x: 0, y: 0 });
+            const [isWrong, setIsWrong] = useState(false);
+
+            // Cargar datos
+            useEffect(() => {
+                const params = new URLSearchParams(window.location.search);
+                const id = params.get('id');
+                if (!id) { setErrorMsg("No game ID found."); setScreen('error'); return; }
+                setQuizId(id);
+
+                if (FROM_BOOK) {
+                    BP.entry().then(e => setUnlockedTanda((e && +e.ckpt) || 0)).catch(() => {});
+                    ATT.resume().catch(() => {});
+                } else {
+                    const savedProg = localStorage.getItem(`wc_prog_${id}`);
+                    if (savedProg) setUnlockedTanda(JSON.parse(savedProg).unlocked || 0);
+                }
+
+                getDoc(doc(db, 'artifacts/periplo-app-v1/users/teacher_builder_001/quizzes', id)).then(snap => {
+                    if (!snap.exists()) { setErrorMsg("Juego no encontrado."); setScreen('error'); return; }
+                    const data = snap.data();
+                    if (!data.content?.categories) { setErrorMsg("Invalid structure."); setScreen('error'); return; }
+                    setGameData(data);
+                    setTandas(makeRiver(data.content));
+                    setScreen('menu');
+                }).catch(e => { setErrorMsg(e.message); setScreen('error'); });
+            }, []);
+
+            const saveUnlocked = (n) => {
+                if (FROM_BOOK) { BP.save({ ckpt: n || null }); return; }
+                if (quizId) localStorage.setItem(`wc_prog_${quizId}`, JSON.stringify({ unlocked: n }));
+            };
+
+            // `list` deja arrancar con tandas recien barajeadas sin esperar
+            // al re-render de setTandas (el estado todavia traeria las viejas).
+            const startTanda = useCallback((idx, list) => {
+                const source = list || tandas;
+                if (!source[idx]) return;
+                playSound('pop');
+                const words = [...source[idx]];
+                clearTimeout(missTimerRef.current); setMissWord(null);   // reiniciar a media "se escapó" no arrastra la siguiente
+                try { AUD && AUD.preload && AUD.preload(words.map(w => w.en)); } catch (e) {}
+                if (idx === 0 && ATT) ATT.fresh();   // tramo 1 = intento nuevo
+                setResult(null);
+                setCurrentTanda(idx);
+                setWordPool(words.slice(1));
+                setCurrentWord(words[0]);
+                setScore(0); setLives(3); setCombo(0);
+                setFallingY(0); setIsWrong(false); setRewardText(null);
+                setTandaProgress(0); setTotalTandaWords(words.length);
+                // Velocidad base aumenta con cada tramo: 0.13, 0.17, 0.21, 0.25.
+                fallSpeedRef.current = 0.13 + idx * 0.04;
+                isRewardingRef.current = false;
+                isDraggingRef.current = false;
+                setScreen('game');
+            }, [tandas]);
+
+            // Toda partida desde cero rebaraja el rio: las 48 palabras se
+            // vuelven a sortear del banco completo, asi que no salen las
+            // mismas dos veces seguidas.
+            const startFreshRun = useCallback(() => {
+                const cats = gameData?.content?.categories;
+                const fresh = cats ? makeRiver(gameData.content) : tandas;
+                setTandas(fresh);
+                saveUnlocked(0);
+                setUnlockedTanda(0);
+                startTanda(0, fresh);
+            }, [gameData, tandas, quizId, startTanda]);
+
+            // ── Enganche con la hoja de Pausa compartida ──────────────────
+            // La hoja se cierra también por fuera del botón (fondo, Escape, gesto
+            // de atrás); ese aviso es lo que vuelve a soltar la corriente.
+            useEffect(() => {
+                const onResume = () => setScreen(s => (s === 'paused' ? 'game' : s));
+                window.addEventListener('periplo:resume', onResume);
+                return () => window.removeEventListener('periplo:resume', onResume);
+            }, []);
+
+            // "Ver tramos" dejó de ser un botón suelto de la pantalla de pausa: es
+            // un control del juego dentro de la hoja, DESPUÉS de Sonido y Tema.
+            // Reiniciar rehace el tramo en curso en vez de recargar la página.
+            useEffect(() => {
+                if (!window.PeriploGamebar) return;
+                window.PeriploGamebar.onRestart(() => startTanda(currentTanda));
+                window.PeriploGamebar.setItems([
+                    { id: 'tramos', icon: '🗺️', label: 'Ver tramos', tone: 'blue', close: true,
+                      onClick: () => setScreen('menu') }
+                ]);
+            }, [startTanda, currentTanda]);
+
+            const spawnNextWord = useCallback((pool, tProgress, tTotal, tIdx) => {
+                if (pool.length === 0) {
+                    playSound('fanfare');
+                    confetti({ particleCount: 120, spread: 90, origin: { y: 0.5 } });
+                    const nextUnlocked = Math.max(unlockedTanda, tIdx + 1);
+                    setUnlockedTanda(nextUnlocked);
+                    saveUnlocked(nextUnlocked);
+                    // Estrellas: al terminar el último tramo obligatorio (el reto) y al terminar el de oído.
+                    const mainLen = tandas.filter(tr => !isAudioTramo(tr)).length;
+                    const hasAudio = tandas.length > mainLen;
+                    if (ATT && (tIdx === mainLen - 1 || isAudioTramo(tandas[tIdx]))) {
+                        const full = !hasAudio || isAudioTramo(tandas[tIdx]);
+                        const n = ATT.stars(full);
+                        setResult({ tramo: tIdx, n, why: ATT.why(full, 'el tramo de oído') });
+                        if (FROM_BOOK) BP.markReto('wordcascade', n);
+                    }
+                    setScreen('tanda_complete');
+                    return;
+                }
+                const next = [...pool];
+                const word = next.pop();
+                setWordPool(next);
+                setCurrentWord(word);
+                setFallingY(0); setIsWrong(false);
+                isDraggingRef.current = false;
+                isRewardingRef.current = false;
+                playSound('pop');
+            }, [unlockedTanda, quizId, tandas]);
+
+            // Cae una palabra en inglés → la dice.
+            const fallsEnglish = gameData?.content?.direction !== 'es';
+            useEffect(() => {
+                if (currentWord && !currentWord.audio && fallsEnglish) say(currentWord.en);
+            }, [currentWord]);
+
+            // Game loop
+            useEffect(() => {
+                if (screen !== 'game' || !currentWord) return;
+                const loop = () => {
+                    if (!isDraggingRef.current && !isRewardingRef.current) {
+                        setFallingY(prev => {
+                            const next = prev + fallSpeedRef.current;
+                            if (next >= 90) {
+                                if (isRewardingRef.current) return prev;
+                                cancelAnimationFrame(gameLoopRef.current);
+                                playSound('error');
+                                if (ATT) ATT.add('e');
+                                setCombo(0);
+                                setTandaProgress(p => { const np = p + 1; return np; });
+                                setLives(prev => {
+                                    const nl = prev - 1;
+                                    if (nl <= 0) { setScreen('gameover'); return 0; }
+                                    return nl;
+                                });
+                                // Se escapó: antes se iba sin decir nada y el alumno se quedaba
+                                // con la duda (Israel, 18-nov). Ahora, como al acertar pero en
+                                // rojo: la palabra, su corriente y su traducción; luego la siguiente.
+                                if (lives - 1 > 0) {
+                                    isRewardingRef.current = true;
+                                    setMissWord(currentWord);
+                                    say(currentWord.full || currentWord.en);
+                                    clearTimeout(missTimerRef.current);
+                                    missTimerRef.current = setTimeout(() => {
+                                        setMissWord(null);
+                                        setWordPool(pool => { spawnNextWord(pool, tandaProgress + 1, totalTandaWords, currentTanda); return pool; });
+                                    }, 1700);
+                                }
+                                return prev;
+                            }
+                            return next;
+                        });
+                    }
+                    gameLoopRef.current = requestAnimationFrame(loop);
+                };
+                gameLoopRef.current = requestAnimationFrame(loop);
+                return () => cancelAnimationFrame(gameLoopRef.current);
+            }, [screen, currentWord]);
+
+            const handlePointerDown = (e) => {
+                if (screen !== 'game' || isWrong || isRewardingRef.current) return;
+                isDraggingRef.current = true;
+                if (currentWord?.audio) hear(currentWord);   // tocar y sostener = oír; para oírla otra vez, soltar y volver a tocar
+                e.target.setPointerCapture(e.pointerId);
+                setDragPos({ x: e.clientX, y: e.clientY });
+            };
+            const handlePointerMove = (e) => {
+                if (!isDraggingRef.current) return;
+                setDragPos({ x: e.clientX, y: e.clientY });
+            };
+            const handlePointerUp = (e) => {
+                if (!isDraggingRef.current) return;
+                isDraggingRef.current = false;
+                e.target.releasePointerCapture(e.pointerId);
+                if (wordRef.current) wordRef.current.style.display = 'none';
+                const el = document.elementFromPoint(e.clientX, e.clientY);
+                if (wordRef.current) wordRef.current.style.display = 'flex';
+                const dz = el?.closest('[data-category]');
+                if (dz) evaluateMatch(parseInt(dz.getAttribute('data-category'), 10), dz);
+                else setDragPos({ x: 0, y: 0 });
+            };
+
+            const evaluateMatch = (selectedId, dropEl) => {
+                if (selectedId === currentWord.categoryId) {
+                    playSound('success');
+                    const nc = combo + 1;
+                    setCombo(nc);
+                    setScore(s => s + (10 * nc));
+                    setTandaProgress(p => p + 1);
+                    fallSpeedRef.current = Math.min(0.45, 0.15 + (score / 1200));
+                    dropEl.classList.remove('animate-pop-in');
+                    void dropEl.offsetWidth;
+                    dropEl.classList.add('animate-pop-in');
+                    confetti({ particleCount: 18, spread: 50, origin: { x: dropEl.getBoundingClientRect().left / window.innerWidth + 0.1, y: 0.88 }, colors: ['#ffffff', '#93c5fd', '#67e8f9'] });
+                    isRewardingRef.current = true;
+                    // Recompensa: la traducción. En el tramo de oído, la palabra y su traducción; si lo oído fue
+                    // español (audioLang 'es'), solo el inglés: el español ya lo oyó (Israel, 24-nov).
+                    setRewardText(currentWord.audio ? (currentWord.heardEs ? currentWord.en : `${currentWord.en} · ${currentWord.es}`) : currentWord.es);
+                    // item.say (opcional): al acertar la voz dice la frase completa (There is a banana), no solo
+                    // lo que cayó; al caer y en el tramo de oído sigue diciendo solo la cosa, para no regalar la caja.
+                    if (currentWord.full) say(currentWord.full);
+                    else if (currentWord.audio || !fallsEnglish) say(currentWord.en);
+                    setTimeout(() => {
+                        setRewardText(null);
+                        setWordPool(pool => { spawnNextWord(pool, tandaProgress + 1, totalTandaWords, currentTanda); return pool; });
+                    }, 1150);
+                } else {
+                    playSound('error');
+                    if (ATT) ATT.add('e');
+                    setCombo(0);
+                    setIsWrong(true);
+                    setTimeout(() => { setIsWrong(false); setDragPos({ x: 0, y: 0 }); }, 400);
+                }
+            };
+
+            // ─── PANTALLA: ERROR ────────────────────────────────
+            if (screen === 'error') return (
+                <div className="flex flex-col h-full items-center justify-center p-8 text-center" style={{ background: t.bg }}>
+                    <div style={{ fontSize: 52, lineHeight: 1, marginBottom: 14 }}>⚠️</div>
+                    <h2 style={{ fontFamily: FRED, fontWeight: 700, fontSize: 24, color: t.ink, marginBottom: 8 }}>Something went wrong</h2>
+                    <p style={{ fontFamily: NUN, fontWeight: 600, fontSize: 14, color: t.ink2, marginBottom: 26 }}>{errorMsg}</p>
+                    <Btn3D t={t} tone="blue" big onClick={goBack}>Volver</Btn3D>
+                </div>
+            );
+
+            // ─── PANTALLA: LOADING ─────────────────────────────
+            if (screen === 'loading') return (
+                <div className="flex h-full items-center justify-center" style={{ background: t.bg }}>
+                    <div className="flex flex-col items-center gap-4">
+                        <div className="w-12 h-12 rounded-full animate-spin"
+                             style={{ border: `4px solid ${t.line}`, borderTopColor: t.blue.f }}></div>
+                        <div style={{ ...GLBL, fontSize: 11, color: t.ink2 }}>Loading the stream...</div>
+                    </div>
+                </div>
+            );
+
+
+            // ─── PANTALLA: MENÚ ────────────────────────────────
+            if (screen === 'menu') {
+                // Persiste aunque el alumno navegue a Corrientes y regrese, o recargue
+                // la página (unlockedTanda viene de localStorage) — a diferencia del botón de
+                // la pantalla tanda_complete, que desaparece en cuanto sales de ahí.
+                const mainLen = tandas.filter(tr => !isAudioTramo(tr)).length;
+                const hasAudio = tandas.length > mainLen;
+                const riverDone = tandas.length > 0 && unlockedTanda >= mainLen;
+                const EN = !!(gameData?.bank?.mod && gameData.bank.mod !== 'A1');   // instrucciones: A1 (o sin nivel) en español; A2+ en inglés
+                const INK = '#2b2d42';
+                return (
+                    <div className="h-full overflow-y-auto relative touch-manipulation" style={{ background: t.bg }}>
+
+                        <header className="sticky top-0 z-10 flex items-center gap-2 px-3 pb-3"
+                                style={{ paddingTop: 'max(12px, calc(env(safe-area-inset-top, 0px) + 20px))', background: t.navBg,
+                                         borderBottom: `1px solid ${t.navEdge}`, backdropFilter: 'blur(8px)' }}>
+                            <PBadge t={t} onClick={goBack}/>
+                            <div style={{ flex: 1, minWidth: 0 }}>
+                                <p style={{ fontFamily: FRED, fontWeight: 700, fontSize: 16, color: t.ink, lineHeight: 1.1 }}>Word Cascade</p>
+                                <p style={{ fontFamily: NUN, fontWeight: 700, fontSize: 11.5, color: t.ink2, marginTop: 2 }}>Vocab in flow</p>
+                            </div>
+
+                        </header>
+
+                        <div className="flex flex-col items-center text-center px-6 py-8">
+
+                            <div style={{ fontSize: 60, lineHeight: 1, marginBottom: 14 }}>🌊</div>
+                            <h1 style={{ fontFamily: FRED, fontWeight: 700, fontSize: 30, color: t.ink, marginBottom: 6, lineHeight: 1.15 }}>{gameData?.title}</h1>
+                            <p style={{ ...GLBL, fontSize: 10, color: t.ink2, marginBottom: 26 }}>
+                                {mainLen} tramos{hasAudio ? ' + 1 opcional' : ''} · {unlockedTanda > 0 ? `${Math.min(unlockedTanda, mainLen)} completados` : 'Listo para empezar'}
+                            </p>
+
+                            {/* Instrucciones con el molde de Carriles: tarjeta blanca con borde tinta, filas lila,
+                                botón coral. A1 (o sin nivel) en español; A2+ en inglés (bank.mod). */}
+                            <div className="w-full max-w-sm mb-5 text-left"
+                                 style={{ background: '#fff', border: `4px solid ${INK}`, borderRadius: 28, boxShadow: `0 8px 0 ${INK}`, padding: '20px 18px 18px', color: INK }}>
+                                <h2 style={{ fontFamily: FRED, fontWeight: 700, fontSize: 24, margin: '0 0 12px', textAlign: 'center', lineHeight: 1.1 }}>{EN ? 'How to play' : 'Cómo se juega'}</h2>
+                                <div className="flex flex-col" style={{ gap: 8, marginBottom: 16 }}>
+                                    {(EN ? [
+                                        { e: '💧', t: <>A word falls: <b>drag it</b> to its stream.</> },
+                                        { e: '❌', t: <>Miss it or let it go: you lose a life (you have 3).</> },
+                                        { e: '⚡', t: <>Right in a row = <b>combo</b>: more points.</> },
+                                        { e: '🏁', t: <>Each stretch is faster. Reach the lake!</> },
+                                        ...(hasAudio ? [{ e: '🎧', t: <>At the end there's an <b>optional listening</b> stretch: tap the 🔊 box to hear it.</> }] : []),
+                                    ] : [
+                                        { e: '💧', t: <>Cae una palabra: <b>arrástrala</b> a su corriente.</> },
+                                        { e: '❌', t: <>Si fallas o se te escapa, pierdes una vida (tienes 3).</> },
+                                        { e: '⚡', t: <>Aciertos seguidos = <b>combo</b>: más puntos.</> },
+                                        { e: '🏁', t: <>Cada tramo va más rápido. ¡Llega al lago!</> },
+                                        ...(hasAudio ? [{ e: '🎧', t: <>Al final hay un tramo <b>opcional de oído</b>: toca la cajita 🔊 para oírla.</> }] : []),
+                                    ]).map(r => (
+                                        <div key={r.e} style={{ display: 'flex', alignItems: 'center', gap: 10, background: '#f1f4ff', borderRadius: 14, padding: '10px 12px' }}>
+                                            <span style={{ fontSize: 24, lineHeight: 1, flexShrink: 0 }}>{r.e}</span>
+                                            <p style={{ fontFamily: FRED, fontWeight: 500, fontSize: 16, color: INK, margin: 0, lineHeight: 1.3 }}>{r.t}</p>
+                                        </div>
+                                    ))}
+                                </div>
+                                {/* UNA accion principal: seguir donde iba, o arrancar. */}
+                                <button onClick={() => (unlockedTanda > 0 && unlockedTanda < mainLen) ? startTanda(unlockedTanda) : startFreshRun()}
+                                    style={{ width: '100%', border: `4px solid ${INK}`, borderRadius: 18, padding: 14, background: '#ff4d6d', color: '#fff',
+                                             boxShadow: `0 6px 0 ${INK}`, cursor: 'pointer', fontFamily: FRED, fontWeight: 700, fontSize: 20 }}>
+                                    {(unlockedTanda > 0 && unlockedTanda < mainLen)
+                                        ? (EN ? `▶ Keep going: stretch ${unlockedTanda + 1}` : `▶ Continuar tramo ${unlockedTanda + 1}`)
+                                        : (EN ? '▶ Start the river' : '▶ Empezar el río')}
+                                </button>
+                            </div>
+
+                            <div className="flex flex-col gap-3 w-full max-w-sm">
+                                {riverDone && IS_STUDENT && window.PeriploSolo && (
+                                    <Btn3D t={t} tone="green" big style={{ width: '100%' }} onClick={() => window.PeriploSolo.complete()}>
+                                        {window.PeriploSolo.isActive() ? '🎉 Reclamar premio' : '🏠 Volver al portal'}
+                                    </Btn3D>
+                                )}
+
+                                {riverDone && hasAudio && (
+                                    <Btn3D t={t} tone="yellow" big style={{ width: '100%' }} onClick={() => startTanda(mainLen)}>
+                                        🎧 Opcional · tramo de oído
+                                    </Btn3D>
+                                )}
+
+                                {/* Secundarios: ni compiten con la principal ni entre ellos.
+                                    Reiniciar borra el avance, asi que solo aparece si hay avance. */}
+                                <div className={unlockedTanda > 0 ? 'grid grid-cols-2 gap-3' : 'grid grid-cols-1 gap-3'}>
+                                    <button onClick={() => { setExpandedStream(null); setScreen('corrientes'); }} className="g-tile"
+                                        style={{ '--c2': t.cardEdge, padding: '13px 10px', borderRadius: 18,
+                                                 background: t.card, border: 'none', color: t.ink2, cursor: 'pointer',
+                                                 fontFamily: FRED, fontWeight: 600, fontSize: 14 }}>🌊 Corrientes</button>
+                                    {unlockedTanda > 0 && (
+                                        <button onClick={startFreshRun} className="g-tile"
+                                            style={{ '--c2': t.cardEdge, padding: '13px 10px', borderRadius: 18,
+                                                     background: t.card, border: 'none', color: t.ink2, cursor: 'pointer',
+                                                     fontFamily: FRED, fontWeight: 600, fontSize: 14 }}>↺ Desde el inicio</button>
+                                    )}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                );
+            }
+
+            // ─── PANTALLA: CORRIENTES ────────────────────────────
+            if (screen === 'corrientes') {
+                const cats = gameData?.content?.categories || [];
+                return (
+                    <div className="flex flex-col h-full overflow-hidden touch-manipulation" style={{ background: t.bg }}>
+                        <div className="flex items-center justify-between px-5 pb-4 shrink-0"
+                             style={{ paddingTop: 'max(14px, calc(env(safe-area-inset-top, 0px) + 20px))', borderBottom: `1px solid ${t.line}` }}>
+                            <h2 style={{ fontFamily: FRED, fontWeight: 700, fontSize: 23, color: t.ink }}>🌊 Las corrientes</h2>
+                            <RoundBtn t={t} onClick={() => setScreen('menu')} label="Cerrar">
+                                <span style={{ fontSize: 18, color: t.ink2 }}>✕</span>
+                            </RoundBtn>
+                        </div>
+                        <div className="flex-1 overflow-y-auto custom-scrollbar px-4 pb-10 pt-4 space-y-3">
+                            {cats.map((cat, i) => (
+                                <div key={i} className="overflow-hidden" style={{ background: t.card, borderRadius: 26, boxShadow: t.cardShadow }}>
+                                    <button
+                                        onClick={() => setExpandedStream(expandedStream === i ? null : i)}
+                                        className="w-full px-5 py-4 text-left flex justify-between items-center transition"
+                                        style={{ background: streamTone(t, i).f + '1F', border: 'none', cursor: 'pointer' }}>
+                                        <span style={{ fontFamily: FRED, fontWeight: 600, fontSize: 14, color: streamTone(t, i).e }}>
+                                            {STREAM_ICONS[i]} Corriente {i + 1}: {cat.name}
+                                        </span>
+                                        <div className="flex items-center gap-2 shrink-0">
+                                            <span style={{ background: t.cardSub, color: t.ink2, padding: '4px 9px', borderRadius: 9,
+                                                           fontFamily: NUN, fontWeight: 700, fontSize: 12 }}>{(cat.items || []).length} palabras</span>
+                                            <span style={{ color: t.faint, transition: 'transform .2s', display: 'inline-block',
+                                                           transform: expandedStream === i ? 'rotate(90deg)' : 'none' }}>›</span>
+                                        </div>
+                                    </button>
+                                    {expandedStream === i && (
+                                        <div className="p-4 grid grid-cols-1 sm:grid-cols-2 gap-3 animate-pop-in">
+                                            {(cat.items || []).map((item, idx) => {
+                                                const isEs = gameData?.content?.direction === 'es';
+                                                const front = isEs ? (item.es || item.word) : (item.en || item.word);
+                                                const back = isEs ? item.en : (item.es || item.translation);
+                                                return (
+                                                <div key={idx} className="flex flex-col p-3" style={{ background: t.cardSub, borderRadius: 16 }}>
+                                                    <div className="flex items-center gap-3">
+                                                        <div className="w-10 h-10 flex items-center justify-center shrink-0"
+                                                             style={{ fontSize: 22, background: t.card, borderRadius: 12, whiteSpace: 'nowrap' }}>{item.emoji}</div>
+                                                        <span style={{ fontFamily: FRED, fontWeight: 600, fontSize: 15, color: t.ink }}>{front}</span>
+                                                    </div>
+                                                    <div className="ml-14" style={{ fontFamily: FRED, fontWeight: 600, fontSize: 13.5, color: streamTone(t, i).f }}>{back}</div>
+                                                </div>
+                                                );
+                                            })}
+                                        </div>
+                                    )}
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                );
+            }
+
+            // ─── PANTALLA: TRAMO COMPLETADO ────────────────────
+            if (screen === 'tanda_complete') {
+                const mainLen = tandas.filter(tr => !isAudioTramo(tr)).length;
+                const wasAudio = isAudioTramo(tandas[currentTanda]);
+                const isLast = wasAudio || currentTanda + 1 >= mainLen;
+                const offerAudio = !wasAudio && isLast && tandas.length > mainLen;
+                return (
+                    <div className="flex flex-col h-full items-center justify-center p-6 text-center overflow-hidden" style={{ background: t.bg }}>
+                        <div className="animate-pop-in space-y-5 max-w-sm w-full relative z-10">
+                            <div style={{ fontSize: 68, lineHeight: 1 }}>{isLast ? '🏆' : '⭐'}</div>
+                            <div>
+                                <h2 style={{ fontFamily: FRED, fontWeight: 700, fontSize: 28, color: t.ink }}>
+                                    {wasAudio ? '¡Tramo de oído completado!' : isLast ? '¡Llegaste al lago!' : `Tramo ${currentTanda + 1} completado`}
+                                </h2>
+                                <p style={{ fontFamily: NUN, fontWeight: 600, fontSize: 14, color: t.ink2, marginTop: 6 }}>
+                                    {wasAudio ? 'Las reconociste solo de oído 🎧' : isLast ? (offerAudio ? 'Terminaste el río 🌊 · Si quieres, queda un tramo opcional de oído.' : 'Terminaste el río completo 🌊') : `Sigue: tramo ${currentTanda + 2}`}
+                                </p>
+                            </div>
+                            {result && result.tramo === currentTanda && (
+                                <div>
+                                    <p aria-label={`${result.n} de 3 estrellas`} style={{ fontSize: 34, lineHeight: 1, letterSpacing: 4 }}>
+                                        {[0, 1, 2].map(i => <span key={i} style={{ opacity: i < result.n ? 1 : .2, filter: i < result.n ? 'none' : 'grayscale(1)' }}>⭐</span>)}
+                                    </p>
+                                    <p style={{ fontFamily: NUN, fontWeight: 700, fontSize: 12.5, color: t.ink2, marginTop: 8, lineHeight: 1.45 }}>{result.why}</p>
+                                </div>
+                            )}
+                            <div className="grid grid-cols-2 gap-3">
+                                <div className="p-4" style={{ background: t.card, borderRadius: 20, boxShadow: t.cardShadow }}>
+                                    <p style={{ fontFamily: FRED, fontWeight: 700, fontSize: 26, color: t.yellow.f }}>{score}</p>
+                                    <p style={{ ...GLBL, fontSize: 9, color: t.faint }}>Puntos</p>
+                                </div>
+                                <div className="p-4" style={{ background: t.card, borderRadius: 20, boxShadow: t.cardShadow }}>
+                                    <p style={{ fontFamily: FRED, fontWeight: 700, fontSize: 26, color: t.blue.f }}>{combo}×</p>
+                                    <p style={{ ...GLBL, fontSize: 9, color: t.faint }}>Combo máx</p>
+                                </div>
+                            </div>
+                            <div className="space-y-2.5">
+                                {!isLast && (
+                                    <Btn3D t={t} tone="blue" big style={{ width: '100%' }} onClick={() => startTanda(currentTanda + 1)}>
+                                        Tramo {currentTanda + 2} →
+                                    </Btn3D>
+                                )}
+                                {offerAudio && (
+                                    <Btn3D t={t} tone="blue" big style={{ width: '100%' }} onClick={() => startTanda(mainLen)}>
+                                        🎧 Opcional · tramo de oído
+                                    </Btn3D>
+                                )}
+                                {isLast && (
+                                    <Btn3D t={t} tone="yellow" big style={{ width: '100%' }}
+                                           onClick={() => { saveUnlocked(0); setUnlockedTanda(0); setScreen('menu'); }}>
+                                        🏆 Jugar de nuevo
+                                    </Btn3D>
+                                )}
+                                {isLast && IS_STUDENT && window.PeriploSolo && (
+                                    <Btn3D t={t} tone="green" big style={window.PeriploSolo.isActive() ? { width: '100%' } : portalBtn(t)} onClick={() => window.PeriploSolo.complete()}>
+                                        {window.PeriploSolo.isActive() ? '🎉 Reclamar premio' : '🏠 Volver al portal'}
+                                    </Btn3D>
+                                )}
+                                {isLast && FROM_BOOK && window.PERIPLO_HOME_URL && (
+                                    <Btn3D t={t} big style={portalBtn(t)} onClick={() => { window.location.href = window.PERIPLO_HOME_URL; }}>
+                                        🏠 Volver al portal
+                                    </Btn3D>
+                                )}
+                                <button onClick={() => setScreen('menu')} className="g-tile w-full"
+                                    style={{ '--c2': t.cardEdge, padding: '13px 18px', borderRadius: 18,
+                                             background: t.card, border: 'none', color: t.ink2, cursor: 'pointer',
+                                             fontFamily: FRED, fontWeight: 600, fontSize: 15 }}>
+                                    ← Ver tramos
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                );
+            }
+
+            // ─── PANTALLA: GAME OVER ─────────────────────────
+            if (screen === 'gameover') return (
+                <div className="flex flex-col h-full items-center justify-center p-6 text-center" style={{ background: t.bg }}>
+                    <div className="animate-pop-in space-y-5 max-w-sm w-full">
+                        <div style={{ fontSize: 62, lineHeight: 1 }}>💦</div>
+                        <div>
+                            <h2 style={{ fontFamily: FRED, fontWeight: 700, fontSize: 28, color: t.ink }}>¡Te ahogaste!</h2>
+                            <p style={{ fontFamily: NUN, fontWeight: 600, fontSize: 14, color: t.ink2, marginTop: 6 }}>Tramo {currentTanda + 1} · {score} puntos</p>
+                        </div>
+                        <div className="flex flex-col gap-3">
+                            <Btn3D t={t} tone="blue" big style={{ width: '100%' }} onClick={() => startTanda(currentTanda)}>
+                                Reintentar tramo {currentTanda + 1}
+                            </Btn3D>
+                            <button onClick={() => setScreen('menu')} className="g-tile w-full"
+                                style={{ '--c2': t.cardEdge, padding: '13px 18px', borderRadius: 18,
+                                         background: t.card, border: 'none', color: t.ink2, cursor: 'pointer',
+                                         fontFamily: FRED, fontWeight: 600, fontSize: 15 }}>
+                                ← Ver tramos
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            );
+
+            // ─── PANTALLA: JUEGO ACTIVO ─────────────────────────
+            const cats = gameData?.content?.categories || [];
+            const perRow = cats.length <= 4 ? Math.max(cats.length, 1) : Math.min(Math.ceil(cats.length / 2), 4);
+            return (
+                <div className="h-full w-full flex flex-col relative overflow-hidden touch-none" style={{ background: t.bg }}>
+
+                    {/* Progreso del tramo */}
+                    <div className="absolute top-0 left-0 right-0 z-30" style={{ height: 6, background: t.cardSub }}>
+                        <div className="h-full" style={{ width: `${totalTandaWords > 0 ? (tandaProgress / totalTandaWords) * 100 : 0}%`,
+                                                        background: `linear-gradient(90deg, ${t.blue.f}, ${t.blue.e})`,
+                                                        transition: 'width .4s ease-out' }}/>
+                    </div>
+
+                    {/* HUD */}
+                    <div className="absolute w-full px-3 flex justify-between items-start z-20 pointer-events-none"
+                         style={{ top: 'max(12px, calc(env(safe-area-inset-top, 0px) + 20px))' }}>
+                        <div className="flex flex-col gap-1.5">
+                            <div className="flex items-center gap-2 px-3 py-2"
+                                 style={{ background: t.card, borderRadius: 13, boxShadow: `0 3px 0 ${t.cardEdge}` }}>
+                                <span style={{ ...GLBL, fontSize: 10, color: t.blue.f }}>{currentWord?.audio ? 'Tramo de oído' : `Tramo ${currentTanda + 1}`}</span>
+                                <span style={{ color: t.faint, fontSize: 11 }}>·</span>
+                                <span style={{ fontFamily: FRED, fontWeight: 600, fontSize: 12, color: t.ink2 }}>{tandaProgress}/{totalTandaWords}</span>
+                            </div>
+                            <div className="flex items-center gap-1.5 px-3 py-1.5"
+                                 style={{ background: t.card, borderRadius: 13, boxShadow: `0 3px 0 ${t.cardEdge}` }}>
+                                <span style={{ fontSize: 13 }}>🏆</span>
+                                <span style={{ fontFamily: FRED, fontWeight: 700, fontSize: 15, color: t.ink }}>{score}</span>
+                                {combo > 1 && <span style={{ fontFamily: FRED, fontWeight: 700, fontSize: 13, color: t.green.f, marginLeft: 4 }}>×{combo}</span>}
+                            </div>
+                        </div>
+                        <div className="flex gap-2 pointer-events-auto">
+                            <div className="flex items-center gap-1 px-3"
+                                 style={{ height: 44, background: t.card, borderRadius: 14, boxShadow: `0 3px 0 ${t.cardEdge}`, fontSize: 17 }}>
+                                {[...Array(3)].map((_, i) => (
+                                    <span key={i} style={{ opacity: i < lives ? 1 : .22, filter: i < lives ? 'none' : 'grayscale(1)' }}>❤️</span>
+                                ))}
+                            </div>
+                            <RoundBtn t={t} onClick={() => { setScreen('paused'); window.PeriploGamebar && window.PeriploGamebar.open(); }} label="Pausa">
+                                <Ico d={P_PAUSE} size={20} sw={3} color={t.ink2}/>
+                            </RoundBtn>
+                        </div>
+                    </div>
+
+                    {/* Zona de caída */}
+                    <div className="flex-1 relative mt-1">
+                        {/* Cuenta regresiva de palabras */}
+                        <div className="absolute top-24 right-5 pointer-events-none select-none"
+                             style={{ fontFamily: FRED, fontWeight: 700, fontSize: 48, color: t.faint, opacity: .35 }}>
+                            {wordPool.length}
+                        </div>
+
+                        {/* Recompensa */}
+                        {rewardText && (
+                            <div className="absolute inset-0 z-[60] flex items-center justify-center pointer-events-none">
+                                <div className="px-10 py-6 flex flex-col items-center gap-2 animate-reward-anim"
+                                     style={{ background: `linear-gradient(150deg, ${t.green.f}, ${t.green.e})`, color: '#fff',
+                                              borderRadius: 34, boxShadow: `0 8px 0 ${t.green.e}, 0 20px 50px rgba(0,0,0,.25)`,
+                                              fontFamily: FRED, fontWeight: 700, fontSize: 28 }}>
+                                    <span style={{ fontSize: 56, whiteSpace: 'nowrap' }}>{currentWord?.emoji}</span>
+                                    <span>{rewardText}</span>
+                                </div>
+                            </div>
+                        )}
+
+                        {/* Se escapó: cuál era, en rojo */}
+                        {missWord && (
+                            <div className="absolute inset-0 z-[60] flex items-center justify-center pointer-events-none">
+                                <div className="px-8 py-5 flex flex-col items-center gap-1.5 animate-reward-anim"
+                                     style={{ background: `linear-gradient(150deg, ${t.flame.f}, ${t.flame.e})`, color: '#fff',
+                                              borderRadius: 34, boxShadow: `0 8px 0 ${t.flame.e}, 0 20px 50px rgba(0,0,0,.25)`,
+                                              fontFamily: FRED, fontWeight: 700, maxWidth: '88vw', textAlign: 'center' }}>
+                                    <span style={{ fontSize: 48, whiteSpace: 'nowrap' }}>{missWord.emoji}</span>
+                                    <span style={{ fontSize: 26 }}>{missWord.audio && !missWord.heardEs ? missWord.en : missWord.text}</span>
+                                    <span style={{ fontSize: 17, opacity: .9 }}>{missWord.es}</span>
+                                    <span style={{ marginTop: 6, padding: '6px 14px', borderRadius: 999, background: 'rgba(255,255,255,.22)', fontSize: 15, textTransform: 'uppercase', letterSpacing: '.04em' }}>
+                                        Iba en {STREAM_ICONS[missWord.categoryId]} {missWord.categoryName}
+                                    </span>
+                                </div>
+                            </div>
+                        )}
+
+                        {/* Palabra cayendo */}
+                        {currentWord && screen === 'game' && !rewardText && !missWord && (
+                            <div
+                                ref={wordRef}
+                                onPointerDown={handlePointerDown}
+                                onPointerMove={handlePointerMove}
+                                onPointerUp={handlePointerUp}
+                                onPointerCancel={handlePointerUp}
+                                className={`word-card absolute select-none flex flex-col items-center justify-center z-50 min-w-[120px] px-5 py-4 ${isWrong ? 'animate-shake' : ''}`}
+                                style={{
+                                    // Frases largas: la tarjeta crece hasta el 88% del ancho y ahí parte en renglones
+                                    // (antes iba en una sola línea y se salía de la pantalla). Israel, 25-nov-2026.
+                                    width: 'max-content', maxWidth: 'min(88vw, 520px)',
+                                    top: isDraggingRef.current ? `${dragPos.y}px` : `${fallingY}%`,
+                                    left: isDraggingRef.current ? `${dragPos.x}px` : '50%',
+                                    transform: isDraggingRef.current ? 'translate(-50%, -50%) scale(1.1) rotate(2deg)' : 'translateX(-50%)',
+                                    transition: isDraggingRef.current ? 'none' : (isWrong ? 'top 0.3s ease-out' : 'none'),
+                                    borderRadius: 26,
+                                    background: isWrong ? t.flame.f : t.card,
+                                    boxShadow: `0 6px 0 ${isWrong ? t.flame.e : t.cardEdge}, 0 16px 34px rgba(0,0,0,.22)`
+                                }}>
+                                <span className="mb-1.5" style={{ fontSize: 36, whiteSpace: 'nowrap' }}>{currentWord.audio ? '🔊' : currentWord.emoji}</span>
+                                <span style={{ fontFamily: FRED, fontWeight: 700, fontSize: currentWord.audio ? 14 : 19, lineHeight: 1.2, textAlign: 'center', overflowWrap: 'anywhere', color: isWrong ? '#fff' : currentWord.audio ? t.ink2 : t.ink }}>{currentWord.audio ? 'Tócala y sostén' : currentWord.text}</span>
+                            </div>
+                        )}
+
+                        {currentWord && screen === 'paused' && (
+                            <div className="absolute left-1/2 flex flex-col items-center justify-center z-20 opacity-20 blur-sm min-w-[120px] px-5 py-4"
+                                style={{ top: `${fallingY}%`, transform: 'translateX(-50%)', width: 'max-content', maxWidth: 'min(88vw, 520px)', borderRadius: 26, background: t.card }}>
+                                <span className="mb-1.5" style={{ fontSize: 36 }}>{currentWord.audio ? '🔊' : currentWord.emoji}</span>
+                                <span style={{ fontFamily: FRED, fontWeight: 700, fontSize: 19, color: t.ink }}>{currentWord.audio ? '' : currentWord.text}</span>
+                            </div>
+                        )}
+                    </div>
+
+                    {/* Título bottom-left */}
+                    <div className="lane-label absolute left-3 z-30 pointer-events-none">
+                        <p style={{ ...GLBL, fontSize: 10, color: t.faint, opacity: .6 }}>{gameData?.title}</p>
+                    </div>
+
+                    {/* Corrientes (cajas de drop) — filas balanceadas y centradas:
+                        5 categorías salen 3 + 2, no 4 + 1 huerfana; 6 salen 3 + 3. */}
+                    <div className="drop-lane flex flex-wrap justify-center gap-1.5 z-20 shrink-0"
+                         style={{ alignContent: 'stretch' }}>
+                        {cats.map((cat, i) => (
+                            <div key={i}
+                                data-category={i}
+                                className="flex items-center justify-center p-2 relative transition-transform active:scale-95"
+                                style={{
+                                    flexBasis: `calc((100% - ${(perRow - 1) * 6}px) / ${perRow})`,
+                                    borderRadius: 20,
+                                    background: streamTone(t, i).f + '24',
+                                    borderTop: `4px solid ${streamTone(t, i).f}`
+                                }}>
+                                <div className="flex flex-col items-center gap-1 pointer-events-none">
+                                    <span style={{ fontSize: 20 }}>{STREAM_ICONS[i]}</span>
+                                    <span className="text-center leading-tight"
+                                          style={{ fontFamily: FRED, fontWeight: 600, fontSize: 11.5, color: streamTone(t, i).e,
+                                                   textTransform: 'uppercase', letterSpacing: '.04em' }}>
+                                        {cat.name}
+                                    </span>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+
+                    {/* La pausa que se ve es la hoja compartida de periplo-gamebar.js.
+                        Aquí solo queda el congelado: en screen==='paused' la corriente
+                        no avanza. "Ver tramos" se registró como control del juego. */}
+                </div>
+            );
+        };
+
+        createRoot(document.getElementById('root')).render(<WordCascade />);
+    </script>
+    <script src="periplo-sound.js"></script>
+    <script src="periplo-gamebar.js"></script>
+</body>
+</html>

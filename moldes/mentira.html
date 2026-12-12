@@ -1,0 +1,851 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>¿Cuál es la mentira? | Periplo</title>
+    <!-- Reglas del juego y de los bancos: motores/mentira.md -->
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🤥</text></svg>">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+
+    <script src="vendor/tailwind.js"></script>
+    <script>tailwind.config = { darkMode: 'class' };</script>
+    <script type="importmap">
+    {
+      "imports": {
+        "react": "./vendor/react.js",
+        "react/jsx-runtime": "./vendor/react.js",
+        "react-dom/client": "./vendor/react.js",
+        "firebase/app": "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js",
+        "firebase/auth": "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js",
+        "firebase/firestore": "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js"
+      }
+    }
+    </script>
+    <script src="vendor/babel.min.js"></script>
+    <script src="periplo-sky.js"></script>
+    <script src="periplo-config.js"></script>
+    <script src="periplo-join.js"></script>
+    <script src="mentira-bancos.js"></script>
+    <link rel="stylesheet" href="periplo.css">
+    <style>
+        body { font-family: Nunito, sans-serif; overscroll-behavior-y: none; -webkit-tap-highlight-color: transparent; }
+        .px-safe { padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
+        .g-btn { transition: transform .07s ease, box-shadow .07s ease;
+                 box-shadow: 0 5px 0 var(--c2), 0 8px 16px rgba(0,0,0,.16); }
+        .g-btn:active { transform: translateY(5px); box-shadow: 0 0 0 var(--c2), 0 2px 5px rgba(0,0,0,.18); }
+        .g-btn:disabled { filter: grayscale(.5) opacity(.55); box-shadow: 0 5px 0 var(--c2); cursor: not-allowed; }
+        .g-tile { transition: transform .08s ease, box-shadow .08s ease; box-shadow: 0 3px 0 var(--c2); }
+        .g-tile:active { transform: translateY(3px); box-shadow: 0 0 0 var(--c2); }
+        @keyframes popIn { 0%{transform:scale(.85);opacity:0} 60%{transform:scale(1.04)} 100%{transform:scale(1);opacity:1} }
+        .pop-in { animation: popIn .32s ease both; }
+        button { font-family: Fredoka, sans-serif; }
+    </style>
+    <script id="paint-chrome-boot">(function(){try{
+        var d = localStorage.getItem('periplo-portal-theme') === 'dark';
+        var S = window.PERIPLO_SKY, c = S && (d ? S.dark : S.light)[S.now()];
+        document.documentElement.style.background = c ? c.bg.match(/#[0-9a-fA-F]{6}/g).pop() : (d ? '#120F26' : '#F6DEB4');   // cielo de la hora
+    }catch(e){}})();</script>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel" data-type="module">
+    import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+    import { createRoot } from 'react-dom/client';
+    import { initializeApp } from 'firebase/app';
+    import { getAuth, signInAnonymously, onAuthStateChanged } from 'firebase/auth';
+    import { getFirestore, doc, getDoc, setDoc, updateDoc, onSnapshot, deleteField } from 'firebase/firestore';
+
+    const fbApp = initializeApp(window.PERIPLO_FIREBASE_CONFIG);
+    const db    = getFirestore(fbApp);
+    const auth  = getAuth(fbApp);
+    const JoinScreen    = window.PERIPLO_JOIN.createJoinScreen(React);
+    const WelcomeScreen = window.PERIPLO_JOIN.createWelcomeScreen(React);
+
+    const FRED = "Fredoka, sans-serif";
+    const NUN  = "Nunito, sans-serif";
+
+    // Mismas llaves en los dos temas (una que falte pinta invisible en oscuro).
+    const THEMES = {
+        light: {
+            dark: false,
+            bg: 'radial-gradient(120% 80% at 50% -10%, #FFF4DD 0%, #FCEAC9 55%, #F6DEB4 100%)',
+            ink: '#33303B', ink2: '#8A8295', faint: '#B6AEBC',
+            card: '#FFFFFF', cardSub: '#FBF4EA', line: 'rgba(50,40,30,0.08)', cardEdge: '#EAD9BE',
+            cardShadow: '0 4px 0 #EAD9BE, 0 12px 22px rgba(150,110,50,0.12)',
+            navBg: 'rgba(255,255,255,0.92)', navEdge: 'rgba(50,40,30,0.07)',
+            okBg: '#E3F7EC', noBg: '#FDE6EC', midBg: '#FFF3D6',
+            flame: { f: '#FF6A3D', e: '#D8431A' }, green: { f: '#22B26A', e: '#178A4F' },
+            blue:  { f: '#3B9BF0', e: '#1F73C9' }, yellow:{ f: '#FFC22E', e: '#E29400' },
+            purple:{ f: '#8B6CF0', e: '#6747D2' }, pink:  { f: '#FF5C8A', e: '#DB335F' },
+        },
+        dark: {
+            dark: true,
+            bg: 'radial-gradient(120% 80% at 50% -10%, #2A2150 0%, #1B1638 50%, #120F26 100%)',
+            ink: '#FBF7FF', ink2: '#A79FC9', faint: '#6E668F',
+            card: '#2A2350', cardSub: '#221C44', line: 'rgba(255,255,255,0.09)', cardEdge: '#15102E',
+            cardShadow: '0 4px 0 #15102E, 0 12px 24px rgba(0,0,0,0.4)',
+            navBg: 'rgba(36,30,68,0.94)', navEdge: 'rgba(255,255,255,0.08)',
+            okBg: '#1E4A38', noBg: '#4A1F35', midBg: '#4A3C1A',
+            flame: { f: '#FF7A45', e: '#C9461C' }, green: { f: '#2ED27E', e: '#19914F' },
+            blue:  { f: '#54A9FF', e: '#2E72CC' }, yellow:{ f: '#FFCE3D', e: '#D89C00' },
+            purple:{ f: '#A98BFF', e: '#7553E0' }, pink:  { f: '#FF6E9E', e: '#D43E72' },
+        },
+    };
+    if (window.PERIPLO_SKY) window.PERIPLO_SKY.tint(THEMES);   // fondo = cielo de la hora del libro (periplo-sky.js)
+    const GLBL = { fontFamily: FRED, fontWeight: 600, fontSize: 12, letterSpacing: '.13em', textTransform: 'uppercase' };
+
+    const safeGet = (k, d) => { try { return localStorage.getItem(k) || d; } catch (e) { return d; } };
+    const edgeColor = (bg) => { const m = String(bg).match(/#[0-9a-fA-F]{3,8}/g); return m ? m[m.length - 1] : bg; };
+    const paintChrome = (bg) => {
+        const borde = edgeColor(bg);
+        try {
+            document.documentElement.style.background = borde;
+            document.body.style.background = bg;
+            let meta = document.querySelector('meta[name="theme-color"]');
+            if (!meta) { meta = document.createElement('meta'); meta.name = 'theme-color'; document.head.appendChild(meta); }
+            meta.setAttribute('content', borde);
+        } catch (e) {}
+    };
+    const useTheme = () => {
+        const [themeKey, setThemeKey] = useState(() => safeGet('periplo-portal-theme', 'light'));
+        useEffect(() => {
+            const onTheme = e => setThemeKey(e.detail === 'dark' ? 'dark' : 'light');
+            window.addEventListener('periplo:theme', onTheme);
+            return () => window.removeEventListener('periplo:theme', onTheme);
+        }, []);
+        const t = THEMES[themeKey] || THEMES.light;
+        useEffect(() => { paintChrome(t.bg); }, [themeKey]);
+        return t;
+    };
+
+    // ── Banco y estado guardado ──────────────────────────────────────────
+    const urlParams = new URLSearchParams(window.location.search);
+    const STUDENT   = urlParams.get('student') === 'true';
+    const BANK      = window.MENTIRA_BANCOS;
+    const ROWS      = 5;
+    const SS_KEY    = 'periplo-mentira-v1';
+    // Sala por código (colección compartida con otros juegos; `game` evita
+    // que un código repetido meta al alumno al juego equivocado).
+    const ROOMS_PATH = 'artifacts/periplo-app-v1/rooms';
+    const GAME_TAG   = 'mentira';
+    const SS_ROOM    = 'mentira_room';
+    const ssGet = (k) => { try { return sessionStorage.getItem(k); } catch (e) { return null; } };
+    const ssSet = (k, v) => { try { sessionStorage.setItem(k, v); } catch (e) {} };
+    const ssDel = (k) => { try { sessionStorage.removeItem(k); } catch (e) {} };
+    const safeSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+    const genCode = () => Math.floor(1000 + Math.random() * 9000).toString();
+    const emptyRows = () => Array.from({ length: ROWS }, emptyRow);
+    const emptyRow  = () => ({ p: 0, neg: false, cat: null, verb: null, comp: null, lie: false });
+    const loadRows  = () => {
+        try { const r = JSON.parse(sessionStorage.getItem(SS_KEY)); if (Array.isArray(r) && r.length === ROWS) return r; } catch (e) {}
+        return Array.from({ length: ROWS }, emptyRow);
+    };
+    const verbOf = (row) => {
+        if (!row.cat || row.verb == null) return null;
+        const c = BANK.categories.find(c => c.id === row.cat);
+        return c ? c.verbs[row.verb] : null;
+    };
+    // Modo "de alguien de tu vida" (?modo=3p, Austin · he/she/it): cada frase trae su sujeto (row.who), sin pronombres:
+    // una persona (my mom… → he/she) o tú con alguien (My mom and I… → we). Con he/she el verbo se conjuga solo
+    // (works · has · goes · studies · doesn't + verbo) y "my" del complemento pasa a his / her; con we, a our.
+    const MODE_URL = urlParams.get('modo') === '3p' ? '3p' : null;
+    const PEOPLE = [
+        { en: 'My mom', es: 'mi mamá', g: 'she', e: '👩🏽' }, { en: 'My dad', es: 'mi papá', g: 'he', e: '👨🏽' },
+        { en: 'My sister', es: 'mi hermana', g: 'she', e: '👧🏽' }, { en: 'My brother', es: 'mi hermano', g: 'he', e: '👦🏽' },
+        { en: 'My wife', es: 'mi esposa', g: 'she', e: '💍' }, { en: 'My husband', es: 'mi esposo', g: 'he', e: '💍' },
+        { en: 'My daughter', es: 'mi hija', g: 'she', e: '👧🏽' }, { en: 'My son', es: 'mi hijo', g: 'he', e: '👦🏽' },
+        { en: 'My boss', es: 'mi jefa', g: 'she', e: '👩🏽‍💼' }, { en: 'My boss', es: 'mi jefe', g: 'he', e: '👨🏽‍💼' },
+        { en: 'My friend', es: 'mi amiga', g: 'she', e: '🙋🏽‍♀️' }, { en: 'My friend', es: 'mi amigo', g: 'he', e: '🙋🏽‍♂️' },
+        { en: 'My grandma', es: 'mi abuela', g: 'she', e: '👵🏽' }, { en: 'My grandpa', es: 'mi abuelo', g: 'he', e: '👴🏽' }
+    ];
+    const PEOPLE_WE = [
+        { en: 'My mom and I', es: 'mi mamá y yo', g: 'we', e: '👩🏽' }, { en: 'My dad and I', es: 'mi papá y yo', g: 'we', e: '👨🏽' },
+        { en: 'My sister and I', es: 'mi hermana y yo', g: 'we', e: '👧🏽' }, { en: 'My brother and I', es: 'mi hermano y yo', g: 'we', e: '👦🏽' },
+        { en: 'My wife and I', es: 'mi esposa y yo', g: 'we', e: '💍' }, { en: 'My husband and I', es: 'mi esposo y yo', g: 'we', e: '💍' },
+        { en: 'My kids and I', es: 'mis hijos y yo', g: 'we', e: '👨‍👩‍👧' }, { en: 'My friends and I', es: 'mis amigos y yo', g: 'we', e: '🙋🏽' },
+        { en: 'My family and I', es: 'mi familia y yo', g: 'we', e: '🏡' }, { en: 'My boss and I', es: 'mi jefe y yo', g: 'we', e: '💼' }
+    ];
+    const isSing = (who) => !!who && who.g !== 'we';
+    const third = (verb) => {
+        const [h, ...rest] = verb.split(' ');
+        const irr = { have: 'has', go: 'goes', do: 'does', be: 'is' };
+        const c = irr[h] || (/(s|sh|ch|x|z|o)$/.test(h) ? h + 'es' : /[^aeiou]y$/.test(h) ? h.slice(0, -1) + 'ies' : h + 's');
+        return [c, ...rest].join(' ');
+    };
+    const POSS = { she: ['her', 'Her'], he: ['his', 'His'], we: ['our', 'Our'] };
+    const possEn = (txt, who) => who && POSS[who.g] ? txt.replace(/\bmy\b/g, POSS[who.g][0]).replace(/\bMy\b/g, POSS[who.g][1]) : txt;
+    const possEs = (txt, who) => !who ? txt : who.g === 'we'
+        ? txt.replace(/\bmis\b/g, 'nuestros(as)').replace(/\bmi\b/g, 'nuestro(a)')
+        : txt.replace(/\bmis\b/g, 'sus').replace(/\bmi\b/g, 'su');
+    // who = el sujeto de la fila en el modo 3p (row.who); null = modo normal (I / We)
+    const whoOf = (row, mode) => mode === '3p' ? (row.who || null) : null;
+    const negOf = (who, mode) => mode !== '3p' ? "don't" : !who ? 'no' : isSing(who) ? "doesn't" : "don't";
+    const verbIn = (v, row, who) => isSing(who) && !row.neg ? third(v.en) : v.en;
+    // Complemento con versión para la negativa (4 elementos en el banco: some → any, algunos → ningún)
+    const compEn = (row) => row.comp ? (row.neg && row.comp.nen ? row.comp.nen : row.comp.en) : '';
+    const compEs = (row) => row.comp ? (row.neg && row.comp.nes ? row.comp.nes : row.comp.es) : '';
+    const sentence = (row, mode) => {
+        const v = verbOf(row), who = whoOf(row, mode);
+        const parts = [mode === '3p' ? (who ? who.en : '…') : BANK.pronouns[row.p].en];
+        if (row.neg) parts.push(negOf(who, mode));
+        if (v) parts.push(verbIn(v, row, who));
+        if (row.comp) parts.push(possEn(compEn(row), who));
+        return parts.join(' ') + (v && row.comp ? '.' : '');
+    };
+    const rowDone = (row, mode) => !!(verbOf(row) && row.comp && row.comp.en.trim() && (mode !== '3p' || row.who));
+
+    // ── Piezas de UI ─────────────────────────────────────────────────────
+    const Btn3D = ({ t, tone = 'purple', big, disabled, onClick, children, style }) => {
+        const ac = t[tone] || t.purple;
+        return (
+            <button onClick={onClick} disabled={disabled} className="g-btn"
+                style={{
+                    '--c2': ac.e, background: `linear-gradient(150deg, ${ac.f}, ${ac.e})`,
+                    border: 'none', cursor: 'pointer', color: '#fff',
+                    borderRadius: big ? 20 : 16, padding: big ? '16px 22px' : '12px 16px', minHeight: 48,
+                    fontFamily: FRED, fontWeight: 600, fontSize: big ? 19 : 15,
+                    display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 9, ...style
+                }}>{children}</button>
+        );
+    };
+    const RoundBtn = ({ t, onClick, label, children, style }) => (
+        <button onClick={onClick} aria-label={label} className="g-tile"
+            style={{
+                '--c2': t.cardEdge, width: 44, height: 44, borderRadius: 14, flexShrink: 0,
+                background: t.card, border: 'none', color: t.ink2, cursor: 'pointer',
+                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                fontFamily: FRED, fontWeight: 700, fontSize: 15, ...style
+            }}>{children}</button>
+    );
+    const Card = ({ t, children, style, className = '' }) => (
+        <div className={className} style={{ background: t.card, borderRadius: 24, padding: 18, boxShadow: t.cardShadow, ...style }}>{children}</div>
+    );
+    // En modo alumno la P no es botón: el alumno no puede llegar al hub.
+    const PBadge = ({ t, onClick }) => {
+        const style = {
+            '--c2': t.purple.e, width: 44, height: 44, flexShrink: 0, borderRadius: 14, border: 'none',
+            background: `linear-gradient(150deg, ${t.purple.f}, ${t.purple.e})`,
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            color: '#fff', fontFamily: FRED, fontWeight: 700, fontSize: 19
+        };
+        if (STUDENT) return <div style={style}>P</div>;
+        return <button onClick={onClick} aria-label="Volver" className="g-tile" style={{ ...style, cursor: 'pointer' }}>P</button>;
+    };
+    const Ico = ({ d, size = 22, sw = 2.6, color = 'currentColor' }) => (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color}
+             strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round"><path d={d}/></svg>
+    );
+    const P_PAUSE = 'M9 5v14M15 5v14';
+
+    // Encabezado estándar de los juegos: P · nombre/subtítulo · marcador · pausa.
+    const Header = ({ t, sub, marker }) => (
+        <header className="px-safe" style={{
+            flexShrink: 0, display: 'flex', alignItems: 'center', gap: 8,
+            paddingTop: 'max(12px, calc(env(safe-area-inset-top, 0px) + 20px))', paddingRight: 12, paddingBottom: 10, paddingLeft: 12,
+            background: t.navBg, borderBottom: `1px solid ${t.navEdge}`, backdropFilter: 'blur(8px)'
+        }}>
+            <PBadge t={t} onClick={() => { window.location.href = 'hub.html'; }}/>
+            <div style={{ flex: 1, minWidth: 0 }}>
+                <p style={{ fontFamily: FRED, fontWeight: 700, fontSize: 17, color: t.ink, lineHeight: 1.1, margin: 0 }}>¿Cuál es la mentira?</p>
+                {sub && <p style={{ fontFamily: NUN, fontWeight: 700, fontSize: 12, color: t.ink2, marginTop: 2, marginBottom: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{sub}</p>}
+            </div>
+            {marker}
+            <RoundBtn t={t} onClick={() => window.PeriploGamebar && window.PeriploGamebar.open()} label="Pausa">
+                <Ico d={P_PAUSE} size={20} sw={3} color={t.ink2}/>
+            </RoundBtn>
+        </header>
+    );
+    const Pill = ({ t, children, tone }) => (
+        <div style={{
+            height: 44, padding: '0 14px', borderRadius: 14, display: 'flex', alignItems: 'center', gap: 6,
+            background: tone ? `linear-gradient(150deg, ${t[tone].f}, ${t[tone].e})` : t.card,
+            color: tone ? '#fff' : t.ink, fontFamily: FRED, fontWeight: 700, fontSize: 15, flexShrink: 0
+        }}>{children}</div>
+    );
+    const Kbd = ({ t, children }) => (
+        <span style={{ display: 'inline-block', padding: '1px 7px', borderRadius: 6, background: t.cardSub, border: `1px solid ${t.line}`, fontFamily: NUN, fontWeight: 800, fontSize: 12, color: t.ink2 }}>{children}</span>
+    );
+
+    const Tab = ({ t, on, onClick, children, tone = 'purple', style, compact }) => (
+        <button onClick={onClick} className="g-tile"
+            style={{
+                '--c2': on ? t[tone].e : t.cardEdge, minHeight: 44, padding: compact ? '5px 6px' : '6px 12px', borderRadius: compact ? 11 : 13, border: 'none', cursor: 'pointer',
+                background: on ? `linear-gradient(150deg, ${t[tone].f}, ${t[tone].e})` : t.cardSub,
+                color: on ? '#fff' : t.ink, fontFamily: FRED, fontWeight: 600, fontSize: compact ? 13 : 15, minWidth: compact ? 0 : undefined,
+                display: 'inline-flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', lineHeight: 1.1, ...style
+            }}>{children}</button>
+    );
+    const Small = ({ children, color }) => <span style={{ fontFamily: NUN, fontWeight: 700, fontSize: 11, color, opacity: .85 }}>{children}</span>;
+    const Clip = ({ children }) => <span style={{ maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{children}</span>;
+
+    // ── Pantallas ────────────────────────────────────────────────────────
+    const RULES = [
+        { e: '✍️', t: 'En tu cel arma 5 frases sobre tu rutina y marca en secreto cuál o cuáles son mentira.' },
+        { e: '🗣️', t: 'Cuando te toque, lee tus frases en voz alta. Salen una por una en la pantalla del profe.' },
+        { e: '🤥', t: 'Los demás adivinan cuál es la mentira y preguntan. Al final se revela.' },
+    ];
+    const Waiting = ({ t, emoji, title, text, children }) => (
+        <Card t={t} className="pop-in" style={{ textAlign: 'center', padding: 28 }}>
+            <div style={{ fontSize: 46, marginBottom: 8 }}>{emoji}</div>
+            <p style={{ fontFamily: FRED, fontWeight: 700, fontSize: 24, color: t.ink, margin: 0, lineHeight: 1.15 }}>{title}</p>
+            {text && <p style={{ fontFamily: NUN, fontWeight: 700, fontSize: 15, color: t.ink2, margin: '8px 0 0' }}>{text}</p>}
+            {children}
+        </Card>
+    );
+    const Spinner = ({ t }) => (
+        <div style={{ minHeight: '100dvh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: t.bg }}>
+            <div className="animate-spin" style={{ width: 48, height: 48, borderRadius: '50%', border: `4px solid ${t.line}`, borderTopColor: t.purple.f }}/>
+        </div>
+    );
+
+    // Selector a pantalla completa (un solo scroll, nada anidado en la mitad baja).
+    const Picker = ({ t, row, idx, kind, onPick, onClose, mode }) => {
+        const who = whoOf(row, mode);
+        const [cat, setCat] = useState(row.cat || BANK.categories[0].id);
+        const [own, setOwn] = useState(row.comp && row.comp.own ? row.comp.en : '');
+        const [ownWho, setOwnWho] = useState(who && who.own ? who.base : '');
+        const [ownG, setOwnG] = useState(who && who.own ? who.g : 'she');
+        const pickOwnWho = () => {
+            const n = ownWho.trim(); if (!n) return;
+            const cap = n.charAt(0).toUpperCase() + n.slice(1);
+            onPick({ who: { en: ownG === 'we' ? cap + ' and I' : cap, es: ownG === 'we' ? n + ' y yo' : n, g: ownG, e: '✏️', own: true, base: n } });
+        };
+        const v = verbOf(row);
+        const category = BANK.categories.find(c => c.id === cat);
+        const tile = (key, en, es, on, onClick) => (
+            <button key={key} onClick={onClick} className="g-tile"
+                style={{ '--c2': on ? t.purple.e : t.cardEdge, border: 'none', cursor: 'pointer', borderRadius: 16, padding: '12px 10px', minHeight: 64,
+                         background: on ? `linear-gradient(150deg, ${t.purple.f}, ${t.purple.e})` : t.card, color: on ? '#fff' : t.ink,
+                         display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 3, textAlign: 'center' }}>
+                <span style={{ fontFamily: FRED, fontWeight: 700, fontSize: 17, lineHeight: 1.15 }}>{en}</span>
+                <span style={{ fontFamily: NUN, fontWeight: 700, fontSize: 12, opacity: .8 }}>{es}</span>
+            </button>
+        );
+        return (
+            <div style={{ position: 'fixed', inset: 0, zIndex: 50, background: t.bg, display: 'flex', flexDirection: 'column' }}>
+                <header className="px-safe" style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 10,
+                    paddingTop: 'max(12px, calc(env(safe-area-inset-top, 0px) + 20px))', paddingRight: 12, paddingBottom: 10, paddingLeft: 12,
+                    background: t.navBg, borderBottom: `1px solid ${t.navEdge}` }}>
+                    <RoundBtn t={t} onClick={onClose} label="Cerrar">✕</RoundBtn>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                        <p style={{ fontFamily: FRED, fontWeight: 700, fontSize: 17, color: t.ink, margin: 0 }}>{kind === 'who' ? 'Escoge el sujeto' : kind === 'verb' ? 'Escoge el verbo' : 'Escoge el complemento'}</p>
+                        <p style={{ fontFamily: NUN, fontWeight: 700, fontSize: 12, color: t.ink2, margin: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>Frase {idx + 1} · {sentence(row, mode)}</p>
+                    </div>
+                </header>
+                <div style={{ flex: 1, overflowY: 'auto', padding: 16 }}>
+                    <div style={{ maxWidth: 760, margin: '0 auto' }}>
+                        {kind === 'who' && (
+                            <>
+                                <p style={{ ...GLBL, color: t.ink2, margin: '0 0 8px' }}>👤 Una persona · he / she</p>
+                                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))', gap: 10 }}>
+                                    {PEOPLE.map((p, pi) => tile('p' + pi, p.e + ' ' + p.en, p.es, !!who && !who.own && who.es === p.es, () => onPick({ who: p })))}
+                                </div>
+                                <p style={{ ...GLBL, color: t.ink2, margin: '18px 0 8px' }}>👥 Tú y alguien más · we</p>
+                                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 10 }}>
+                                    {PEOPLE_WE.map((p, pi) => tile('w' + pi, p.e + ' ' + p.en, p.es, !!who && !who.own && who.es === p.es, () => onPick({ who: p })))}
+                                </div>
+                                <Card t={t} style={{ marginTop: 18, padding: 14 }}>
+                                    <p style={{ ...GLBL, color: t.ink2, margin: '0 0 8px' }}>✏️ Otra persona</p>
+                                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                                        <input value={ownWho} onChange={e => setOwnWho(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') pickOwnWho(); }} placeholder="Ana, my cousin…"
+                                            style={{ flex: '1 1 160px', minWidth: 0, fontSize: 16, padding: '10px 12px', borderRadius: 12, border: `1px solid ${t.line}`, background: t.cardSub, color: t.ink, fontFamily: FRED }}/>
+                                        <Tab t={t} on={ownG === 'she'} tone="pink" onClick={() => setOwnG('she')}>she<Small color={ownG === 'she' ? '#fff' : t.ink2}>ella</Small></Tab>
+                                        <Tab t={t} on={ownG === 'he'} tone="blue" onClick={() => setOwnG('he')}>he<Small color={ownG === 'he' ? '#fff' : t.ink2}>él</Small></Tab>
+                                        <Tab t={t} on={ownG === 'we'} tone="green" onClick={() => setOwnG('we')}>… and I<Small color={ownG === 'we' ? '#fff' : t.ink2}>y yo</Small></Tab>
+                                        <Btn3D t={t} tone="green" disabled={!ownWho.trim()} onClick={pickOwnWho}>OK</Btn3D>
+                                    </div>
+                                </Card>
+                            </>
+                        )}
+                        {kind === 'verb' && (
+                            <>
+                                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 14 }}>
+                                    {BANK.categories.map(c => (
+                                        <Tab key={c.id} t={t} on={c.id === cat} tone="flame" onClick={() => setCat(c.id)} style={{ flexDirection: 'row', gap: 6 }}>
+                                            <span>{c.emoji}</span>{c.name}
+                                        </Tab>
+                                    ))}
+                                </div>
+                                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))', gap: 10 }}>
+                                    {category.verbs.map((vb, vi) => tile(vi, isSing(who) ? third(vb.en) : vb.en, vb.es, row.cat === cat && row.verb === vi, () => onPick({ cat, verb: vi })))}
+                                </div>
+                            </>
+                        )}
+                        {kind === 'comp' && v && (
+                            <>
+                                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(170px, 1fr))', gap: 10 }}>
+                                    {v.comps.map(([en, es, nen, nes], ci) => tile(ci, possEn(row.neg && nen ? nen : en, who), possEs(row.neg && nes ? nes : es, who), row.comp && !row.comp.own && row.comp.en === en, () => onPick({ comp: nen ? { en, es, nen, nes } : { en, es } })))}
+                                </div>
+                                <Card t={t} style={{ marginTop: 18, padding: 14 }}>
+                                    <p style={{ ...GLBL, color: t.ink2, margin: '0 0 8px' }}>✏️ O escribe el tuyo</p>
+                                    <div style={{ display: 'flex', gap: 8 }}>
+                                        <input value={own} onChange={e => setOwn(e.target.value)} placeholder={`${v.en} …`}
+                                            onKeyDown={e => { if (e.key === 'Enter' && own.trim()) onPick({ comp: { en: own.trim(), es: '', own: true } }); }}
+                                            style={{ flex: 1, minWidth: 0, fontSize: 16, padding: '10px 12px', borderRadius: 12, border: `1px solid ${t.line}`, background: t.cardSub, color: t.ink, fontFamily: FRED }}/>
+                                        <Btn3D t={t} tone="green" disabled={!own.trim()} onClick={() => onPick({ comp: { en: own.trim(), es: '', own: true } })}>OK</Btn3D>
+                                    </div>
+                                </Card>
+                            </>
+                        )}
+                    </div>
+                </div>
+            </div>
+        );
+    };
+
+    const RowCard = ({ t, row, idx, onChange, onOpen, mode }) => {
+        const v = verbOf(row), who = whoOf(row, mode), p3 = mode === '3p';
+        const done = rowDone(row, mode);
+        return (
+            <Card t={t} style={{ padding: 14, outline: row.lie ? `3px solid ${t.pink.f}` : 'none' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
+                    <div style={{ width: 30, height: 30, borderRadius: 10, flexShrink: 0, background: done ? t.green.f : t.cardSub, color: done ? '#fff' : t.ink2,
+                                  display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: FRED, fontWeight: 700 }}>{idx + 1}</div>
+                    <p style={{ flex: 1, minWidth: 0, fontFamily: FRED, fontWeight: 700, fontSize: 19, color: v ? t.ink : t.faint, margin: 0, lineHeight: 1.2 }}>
+                        {v ? sentence(row, mode) : (who ? who.en + ' …' : 'Arma tu frase…')}
+                    </p>
+                    <Tab t={t} on={row.lie} tone="pink" onClick={() => onChange({ lie: !row.lie })} style={{ minWidth: 92 }}>
+                        {row.lie ? '🤥 Mentira' : '¿Mentira?'}
+                    </Tab>
+                </div>
+                <div style={{ display: 'flex', gap: p3 ? 6 : 8, flexWrap: p3 ? 'nowrap' : 'wrap' }}>
+                    {p3 && <Tab t={t} compact on={!!who} tone="purple" onClick={() => onOpen('who')} style={{ flex: '1 1 0' }}>
+                        <Clip>{who ? who.en : 'Sujeto ▾'}</Clip><Small color={who ? '#fff' : t.ink2}><Clip>{who ? who.es : 'quién'}</Clip></Small>
+                    </Tab>}
+                    {!p3 && <div style={{ display: 'flex', gap: 4 }}>
+                        {BANK.pronouns.map((p, pi) => (
+                            <Tab key={pi} t={t} on={row.p === pi} onClick={() => onChange({ p: pi })} style={{ minWidth: 52 }}>
+                                {p.en}<Small color={row.p === pi ? '#fff' : t.ink2}>{p.es}</Small>
+                            </Tab>
+                        ))}
+                    </div>}
+                    <Tab t={t} compact={p3} on={row.neg} tone="flame" onClick={() => onChange({ neg: !row.neg })} style={{ flex: '0 0 auto' }}>
+                        {negOf(who, mode)}<Small color={row.neg ? '#fff' : t.ink2}>no</Small>
+                    </Tab>
+                    <Tab t={t} compact={p3} on={!!v} tone="blue" onClick={() => onOpen('verb')} style={{ flex: p3 ? '1 1 0' : '1 1 110px' }}>
+                        <Clip>{v ? verbIn(v, row, who) : 'Verbo ▾'}</Clip><Small color={v ? '#fff' : t.ink2}><Clip>{v ? v.es : (p3 ? 'escoge' : 'toca para escoger')}</Clip></Small>
+                    </Tab>
+                    <Tab t={t} compact={p3} on={!!row.comp} tone="green" onClick={() => v && onOpen('comp')} style={{ flex: p3 ? '1.3 1 0' : '1 1 140px', opacity: v ? 1 : .5 }}>
+                        <Clip>{row.comp ? possEn(compEn(row), who) : (p3 ? 'Compl. ▾' : 'Complemento ▾')}</Clip><Small color={row.comp ? '#fff' : t.ink2}><Clip>{row.comp ? (possEs(compEs(row), who) || 'tuyo') : (v ? (p3 ? 'escoge' : 'toca para escoger') : 'primero el verbo')}</Clip></Small>
+                    </Tab>
+                </div>
+            </Card>
+        );
+    };
+
+    const Build = ({ t, rows, setRow, onDone, cta = '✅ Listo, mandar mis frases', note, mode }) => {
+        const [picker, setPicker] = useState(null); // { idx, kind }
+        const doneN = rows.filter(r => rowDone(r, mode)).length;
+        const lies = rows.filter(r => r.lie).length;
+        const ready = doneN === ROWS && lies > 0;
+        const nextHint = doneN < ROWS ? `Te faltan ${ROWS - doneN} frase${ROWS - doneN === 1 ? '' : 's'} por armar.`
+                       : lies === 0 ? 'Marca al menos una como 🤥 mentira.'
+                       : lies === ROWS ? 'Ojo: todas son mentira. ¿Seguro?' : '¡Listo! Mándalas al profe.';
+        return (
+            <>
+                <div style={{ flex: 1, overflowY: 'auto', padding: 14 }}>
+                    <div style={{ maxWidth: 760, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 12 }}>
+                        {note}
+                        {mode === '3p' && <p style={{ fontFamily: NUN, fontWeight: 800, fontSize: 13.5, color: t.ink2, margin: 0, textAlign: 'center' }}>Cada frase, de alguien de tu vida: escoge el sujeto, el verbo y el complemento. Con he / she el verbo lleva -s solito.</p>}
+                        {rows.map((r, i) => (
+                            <RowCard key={i} t={t} row={r} idx={i} mode={mode} onChange={(patch) => setRow(i, patch)} onOpen={(kind) => setPicker({ idx: i, kind })}/>
+                        ))}
+                    </div>
+                </div>
+                <div className="pb-safe px-safe" style={{ flexShrink: 0, padding: '10px 14px', background: t.navBg, borderTop: `1px solid ${t.navEdge}` }}>
+                    <div style={{ maxWidth: 760, margin: '0 auto' }}>
+                        <p style={{ fontFamily: NUN, fontWeight: 800, fontSize: 13, color: t.ink2, textAlign: 'center', margin: '0 0 8px' }}>{nextHint}</p>
+                        <Btn3D t={t} tone="flame" big disabled={!ready} onClick={() => onDone(toEntry(rows, mode))} style={{ width: '100%' }}>{cta}</Btn3D>
+                    </div>
+                </div>
+                {picker && (
+                    <Picker t={t} row={rows[picker.idx]} idx={picker.idx} kind={picker.kind} mode={mode}
+                        onClose={() => setPicker(null)}
+                        onPick={(patch) => {
+                            const idx = picker.idx;
+                            if (patch.who) {                                   // del sujeto pasa solo al verbo (si falta)
+                                setRow(idx, patch);
+                                setPicker(verbOf(rows[idx]) ? null : { idx, kind: 'verb' });
+                            } else if (patch.verb != null) {
+                                const r = rows[idx];
+                                const same = r.cat === patch.cat && r.verb === patch.verb;
+                                setRow(idx, { ...patch, comp: same ? r.comp : null });
+                                setPicker(same && r.comp ? null : { idx, kind: 'comp' }); // del verbo pasa solo al complemento
+                            } else { setRow(idx, patch); setPicker(null); }
+                        }}/>
+                )}
+            </>
+        );
+    };
+
+    // Copia el link de alumno (con el código) para mandarlo por WhatsApp.
+    const CopyLink = ({ t, link }) => {
+        const [ok, setOk] = useState(false);
+        const copy = async () => {
+            try { await navigator.clipboard.writeText(link); }
+            catch (e) { const i = document.createElement('textarea'); i.value = link; document.body.appendChild(i); i.select(); try { document.execCommand('copy'); } catch (x) {} i.remove(); }
+            setOk(true); setTimeout(() => setOk(false), 1800);
+        };
+        return <Btn3D t={t} tone={ok ? 'green' : 'blue'} onClick={copy} style={{ marginTop: 10 }}>{ok ? '✅ Link copiado' : '🔗 Copiar link para alumnos'}</Btn3D>;
+    };
+
+    // Lo que se manda a la sala: solo el texto y si es mentira.
+    const toEntry = (rows, mode) => rows.map(r => ({ text: sentence(r, mode), lie: !!r.lie }));
+    const Label = ({ t, children, color }) => <p style={{ ...GLBL, color: color || t.ink2, margin: '0 0 8px' }}>{children}</p>;
+
+    // Las 5 frases de un jugador. En la pantalla del host salen una por una;
+    // al que lee (mine) le salen todas, con la que toca marcada.
+    const Stage = ({ t, entry, shown, revealed, big, mine }) => (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: big ? 14 : 10 }}>
+            {entry.rows.map((r, i) => {
+                const on = mine || revealed || i < shown;
+                const current = !revealed && i === shown - 1;
+                return (
+                    <Card t={t} key={i} className={(i < shown || revealed) ? 'pop-in' : ''} style={{
+                        display: 'flex', alignItems: 'center', gap: 14, padding: big ? 22 : 14,
+                        background: revealed ? (r.lie ? t.noBg : t.okBg) : (i < shown ? t.card : t.cardSub),
+                        opacity: on ? 1 : .5, outline: current ? `3px solid ${t.flame.f}` : 'none' }}>
+                        <div style={{ width: big ? 46 : 34, height: big ? 46 : 34, borderRadius: 13, flexShrink: 0, background: current ? t.flame.f : t.cardSub, color: current ? '#fff' : t.ink2,
+                                      display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: FRED, fontWeight: 700, fontSize: big ? 22 : 17 }}>{i + 1}</div>
+                        <p style={{ flex: 1, fontFamily: FRED, fontWeight: 700, fontSize: big ? 32 : 20, color: on ? t.ink : t.faint, margin: 0, lineHeight: 1.2 }}>
+                            {on ? r.text : '· · ·'}
+                        </p>
+                        {revealed && <span style={{ fontSize: big ? 38 : 26 }}>{r.lie ? '🤥' : '✅'}</span>}
+                        {mine && !revealed && r.lie && <span style={{ fontFamily: NUN, fontWeight: 800, fontSize: 12, color: t.pink.f }}>🤥 mentira</span>}
+                    </Card>
+                );
+            })}
+        </div>
+    );
+
+    const Scroll = ({ children, max = 760 }) => (
+        <div style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
+            <div className="px-safe pb-safe" style={{ maxWidth: max, margin: '0 auto', padding: '16px 16px 32px' }}>{children}</div>
+        </div>
+    );
+
+    // Las frases de este device (alumno o profe), guardadas por si se recarga.
+    // Al cambiar de ronda se vacían: cada ronda, frases nuevas.
+    const useMyRows = (round) => {
+        const [rows, setRows] = useState(loadRows);
+        useEffect(() => { try { sessionStorage.setItem(SS_KEY, JSON.stringify(rows)); } catch (e) {} }, [rows]);
+        useEffect(() => {
+            if (round == null) return;
+            const prev = ssGet(SS_KEY + '-round');
+            if (prev != null && prev !== String(round)) setRows(emptyRows());
+            ssSet(SS_KEY + '-round', String(round));
+        }, [round]);
+        const setRow = (i, patch) => setRows(rs => rs.map((r, j) => j === i ? { ...r, ...patch } : r));
+        return [rows, setRow];
+    };
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // ALUMNO (su cel)
+    // ═══════════════════════════════════════════════════════════════════════
+    const StudentView = ({ t, room, me, act }) => {
+        const [rows, setRow] = useMyRows(room.round);
+        const stage = room.stage;
+        const entry = room.entries?.[me];
+        const done = (room.doneTurns || []).includes(me);
+        const nameOf = (u) => room.players?.[u]?.name || 'Alguien';
+
+        if (stage && stage.uid === me && entry) return (
+            <Scroll>
+                <Label t={t} color={t.flame.f}>¡Te toca! Lee la frase marcada</Label>
+                <p style={{ fontFamily: NUN, fontWeight: 700, fontSize: 14, color: t.ink2, margin: '0 0 12px' }}>
+                    {stage.revealed ? '¿Quién le atinó?' : stage.shown === 0 ? 'El profe va a mostrar la primera.' : 'Los demás adivinan cuál es mentira.'}
+                </p>
+                <Stage t={t} entry={entry} shown={stage.shown} revealed={stage.revealed} mine />
+            </Scroll>
+        );
+
+        if (!entry && !done) return (
+            <Build t={t} rows={rows} setRow={setRow} mode={room.mode} onDone={(e) => act.send(me, e)}
+                note={stage ? <Waiting t={t} emoji="👀" title={`Ahora lee ${nameOf(stage.uid)}`} text="Ve la pantalla del profe. Tus frases te esperan aquí abajo." /> : null}/>
+        );
+
+        if (stage && room.entries?.[stage.uid]) return (
+            <Scroll>
+                <Label t={t} color={t.purple.f}>{nameOf(stage.uid)} lee sus frases</Label>
+                <p style={{ fontFamily: NUN, fontWeight: 700, fontSize: 14, color: t.ink2, margin: '0 0 12px' }}>
+                    {stage.revealed ? '¿Le atinaste?' : '¿Cuál es la mentira? Pregúntale lo que quieras.'}
+                </p>
+                <Stage t={t} entry={room.entries[stage.uid]} shown={stage.shown} revealed={stage.revealed} />
+            </Scroll>
+        );
+
+        return (
+            <Scroll>
+                <Waiting t={t} emoji={done ? '👏' : '✅'} title={done ? 'Ya leíste tus frases' : 'Frases enviadas'}
+                    text={done ? 'Espera la siguiente ronda.' : 'Espera a que el profe te dé el turno.'}>
+                    {!done && <div style={{ marginTop: 16 }}><Btn3D t={t} tone="blue" onClick={() => act.unsend(me)}>✏️ Cambiar mis frases</Btn3D></div>}
+                </Waiting>
+                {entry && <div style={{ marginTop: 14 }}><Stage t={t} entry={entry} shown={0} revealed={false} mine /></div>}
+            </Scroll>
+        );
+    };
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // HOST (compu de Israel, la que se comparte)
+    // ═══════════════════════════════════════════════════════════════════════
+    const HostView = ({ t, room, code, me, act }) => {
+        const [building, setBuilding] = useState(false);
+        const [rows, setRow] = useMyRows(room.round);
+        const players = room.players || {};
+        const uids = Object.keys(players).sort((a, b) => (players[a].joinedAt || 0) - (players[b].joinedAt || 0));
+        const entries = room.entries || {};
+        const doneTurns = room.doneTurns || [];
+        const pending = uids.filter(u => entries[u] && !doneTurns.includes(u));
+        const stage = room.stage;
+        const nameOf = (u) => players[u]?.name || 'Alguien';
+        const nextUid = stage ? pending.find(u => u !== stage.uid) : pending[0];
+
+        // Un solo botón (o espacio / →) lleva todo el turno.
+        const primary = !stage ? null
+            : stage.shown < ROWS ? { tone: 'flame', txt: `▶ ${stage.shown === 0 ? 'Mostrar la primera' : 'Siguiente frase'} (${stage.shown}/${ROWS})`, go: act.next }
+            : !stage.revealed ? { tone: 'pink', txt: '👀 Revelar la mentira', go: act.reveal }
+            : nextUid ? { tone: 'purple', txt: `Sigue ${players[nextUid].emoji || ''} ${nameOf(nextUid)} ▶`, go: () => act.finish(nextUid) }
+            : { tone: 'green', txt: '✔ Terminar el turno', go: () => act.finish(null) };
+        const primaryRef = useRef(primary);
+        primaryRef.current = primary;
+        useEffect(() => {
+            const onKey = (e) => {
+                if (building || !primaryRef.current) return;
+                if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return;
+                if (e.key === ' ' || e.key === 'Enter' || e.key === 'ArrowRight') { e.preventDefault(); primaryRef.current.go(); }
+            };
+            window.addEventListener('keydown', onKey);
+            return () => window.removeEventListener('keydown', onKey);
+        }, [building]);
+
+        if (building) return (
+            <div style={{ position: 'fixed', inset: 0, zIndex: 40, background: t.bg, display: 'flex', flexDirection: 'column' }}>
+                <Header t={t} sub="Tus frases, profe" marker={<RoundBtn t={t} label="Cerrar" onClick={() => setBuilding(false)}>✕</RoundBtn>} />
+                <Build t={t} rows={rows} setRow={setRow} mode={room.mode}
+                    onDone={(e) => { act.hostPlay(me, e); setBuilding(false); }}
+                    note={<p style={{ fontFamily: NUN, fontWeight: 800, fontSize: 13, color: t.pink.f, textAlign: 'center', margin: 0 }}>Ojo: si estás compartiendo pantalla, tus mentiras se ven. Ármalas antes de compartir.</p>}/>
+            </div>
+        );
+
+        if (stage && entries[stage.uid]) return (
+            <>
+                <Scroll max={980}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 14 }}>
+                        <span style={{ fontSize: 40 }}>{players[stage.uid]?.emoji || '🙂'}</span>
+                        <div style={{ flex: 1 }}>
+                            <p style={{ fontFamily: FRED, fontWeight: 700, fontSize: 28, color: t.ink, margin: 0 }}>Frases de {nameOf(stage.uid)}</p>
+                            <p style={{ fontFamily: NUN, fontWeight: 700, fontSize: 15, color: t.ink2, margin: 0 }}>
+                                {stage.revealed ? '¿Quién le atinó?' : '¿Cuál es la mentira? Pregunten lo que quieran.'}
+                            </p>
+                        </div>
+                    </div>
+                    <Stage t={t} entry={entries[stage.uid]} shown={stage.shown} revealed={stage.revealed} big />
+                </Scroll>
+                <div className="pb-safe px-safe" style={{ flexShrink: 0, padding: '10px 14px', background: t.navBg, borderTop: `1px solid ${t.navEdge}` }}>
+                    <div style={{ maxWidth: 980, margin: '0 auto', display: 'flex', gap: 10, alignItems: 'center' }}>
+                        <Btn3D t={t} tone="blue" onClick={act.back} style={{ flexShrink: 0 }}>☰ Jugadores</Btn3D>
+                        <Btn3D t={t} tone={primary.tone} big onClick={primary.go} style={{ flex: 1 }}>{primary.txt}</Btn3D>
+                    </div>
+                    <p style={{ fontFamily: NUN, fontWeight: 700, fontSize: 12, color: t.faint, textAlign: 'center', margin: '6px 0 0' }}>También con la barra espaciadora.</p>
+                </div>
+            </>
+        );
+
+        const status = (u) => doneTurns.includes(u) ? { txt: '✔ Ya leyó', c: t.faint } : entries[u] ? { txt: '✅ Lista', c: t.green.f } : { txt: '✍️ Armando…', c: t.ink2 };
+        const link = `${location.origin}${location.pathname.replace(/[^/]*$/, '')}mentira.html?student=true&code=${code}`;
+        return (
+            <Scroll max={760}>
+                <Card t={t} style={{ textAlign: 'center', marginBottom: 14 }}>
+                    <Label t={t}>Código de la sala</Label>
+                    <p style={{ fontFamily: FRED, fontWeight: 700, fontSize: 54, letterSpacing: '.12em', color: t.ink, margin: 0, lineHeight: 1 }}>{code}</p>
+                    <CopyLink t={t} link={link}/>
+                </Card>
+                <Label t={t}>Ronda {room.round || 1} · jugadores ({uids.length})</Label>
+                {uids.length === 0 && <p style={{ fontFamily: NUN, fontWeight: 700, fontSize: 14, color: t.ink2 }}>Aún no entra nadie.</p>}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    {uids.map(u => {
+                        const s = status(u);
+                        const canGo = entries[u] && !doneTurns.includes(u);
+                        return (
+                            <Card t={t} key={u} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: 12 }}>
+                                <span style={{ fontSize: 28 }}>{players[u].emoji || '🙂'}</span>
+                                <div style={{ flex: 1, minWidth: 0 }}>
+                                    <p style={{ fontFamily: FRED, fontWeight: 700, fontSize: 18, color: t.ink, margin: 0 }}>{nameOf(u)}{u === me ? ' (tú)' : ''}</p>
+                                    <p style={{ fontFamily: NUN, fontWeight: 800, fontSize: 13, color: s.c, margin: 0 }}>{s.txt}</p>
+                                </div>
+                                {u === me && !doneTurns.includes(u) && <Btn3D t={t} tone="blue" onClick={() => setBuilding(true)}>✏️</Btn3D>}
+                                {canGo && <Btn3D t={t} tone="flame" onClick={() => act.present(u)}>▶ Que lea</Btn3D>}
+                                {u !== me && <button onClick={() => act.kick(u)} style={{ border: 'none', background: 'none', color: t.faint, cursor: 'pointer', fontSize: 13, fontFamily: FRED }}>Sacar</button>}
+                            </Card>
+                        );
+                    })}
+                </div>
+                <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 16 }}>
+                    {!players[me] && <Btn3D t={t} tone="purple" onClick={() => setBuilding(true)} style={{ flex: 1, minWidth: 200 }}>✍️ Yo también juego</Btn3D>}
+                    {doneTurns.length > 0 && <Btn3D t={t} tone="green" onClick={act.newRound} style={{ flex: 1, minWidth: 200 }}>🔄 Ronda nueva</Btn3D>}
+                </div>
+                {pending.length === 0 && uids.length > 0 && doneTurns.length === 0 && (
+                    <p style={{ fontFamily: NUN, fontWeight: 700, fontSize: 14, color: t.ink2, textAlign: 'center', marginTop: 14 }}>Cuando alguien mande sus frases, toca ▶ Que lea.</p>
+                )}
+            </Scroll>
+        );
+    };
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // SALA — suscripción y acciones
+    // ═══════════════════════════════════════════════════════════════════════
+    const Arena = ({ user, code, onMenu }) => {
+        const t = useTheme();
+        const [room, setRoom] = useState(null);
+        const roomRef = useRef(null);
+        roomRef.current = room;
+        const ref = doc(db, ROOMS_PATH, code);
+
+        useEffect(() => { ssSet(SS_ROOM, code); }, [code]);
+        useEffect(() => onSnapshot(ref, (snap) => {
+            if (!snap.exists()) { ssDel(SS_ROOM); alert('La sala se cerró.'); onMenu(); return; }
+            setRoom(snap.data());
+        }), [code]);
+
+        if (!room) return <Spinner t={t}/>;
+
+        const me = user.uid;
+        const isHost = room.hostUid === me;
+        const up = (patch) => updateDoc(ref, patch).catch(e => console.error(e));
+        const r = () => roomRef.current;
+        const act = {
+            send:     (u, rows) => up({ [`entries.${u}`]: { rows, at: Date.now() } }),
+            unsend:   (u) => up({ [`entries.${u}`]: deleteField() }),
+            hostPlay: (u, rows) => up({ ...(r().players?.[u] ? {} : { [`players.${u}`]: { name: 'Profe', emoji: '🧑‍🏫', joinedAt: Date.now() } }), [`entries.${u}`]: { rows, at: Date.now() } }),
+            kick:     (u) => up({ [`players.${u}`]: deleteField(), [`entries.${u}`]: deleteField() }),
+            present:  (u) => up({ stage: { uid: u, shown: 0, revealed: false } }),
+            next:     () => { const s = r().stage; if (s && s.shown < ROWS) up({ 'stage.shown': s.shown + 1 }); },
+            reveal:   () => up({ 'stage.shown': ROWS, 'stage.revealed': true }),
+            back:     () => up({ stage: null }),
+            finish:   (nextUid) => {
+                const s = r().stage;
+                const done = [...new Set([...(r().doneTurns || []), ...(s ? [s.uid] : [])])];
+                up({ doneTurns: done, stage: nextUid ? { uid: nextUid, shown: 0, revealed: false } : null });
+            },
+            newRound: () => up({ entries: {}, doneTurns: [], stage: null, round: (r().round || 1) + 1 }),
+        };
+
+        const inRoom = !!room.players?.[me];
+        const sub = (isHost ? `Ronda ${room.round || 1} · sala ${code}` : (inRoom ? `Ronda ${room.round || 1}` : 'Entrando…')) + (room.mode === '3p' ? ' · de alguien de tu vida' : '');
+        return (
+            <div style={{ height: '100dvh', display: 'flex', flexDirection: 'column', background: t.bg, color: t.ink }}>
+                <Header t={t} sub={sub} marker={isHost ? <Pill t={t}>🔑 {code}</Pill> : null}/>
+                {isHost
+                    ? <HostView t={t} room={room} code={code} me={me} act={act}/>
+                    : inRoom
+                        ? <StudentView t={t} room={room} me={me} act={act}/>
+                        : <Scroll><Waiting t={t} emoji="🚪" title="Ya no estás en la sala" text="Pídele al profe el código y vuelve a entrar."/></Scroll>}
+            </div>
+        );
+    };
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // APP
+    // ═══════════════════════════════════════════════════════════════════════
+    const App = () => {
+        const t = useTheme();
+        const [user, setUser] = useState(null);
+        const [code, setCode] = useState('');
+        const [busy, setBusy] = useState(false);
+        const [err, setErr] = useState('');
+        const [showRules, setShowRules] = useState(!STUDENT);
+
+        useEffect(() => onAuthStateChanged(auth, async (u) => {
+            if (u) setUser(u);
+            else { try { await signInAnonymously(auth); } catch (e) { console.error(e); setErr('No se pudo conectar.'); } }
+        }), []);
+
+        // Recarga a media clase: si este device ya estaba en la sala, regresa solo.
+        useEffect(() => {
+            const saved = ssGet(SS_ROOM);
+            if (!user || code || !saved) return;
+            (async () => {
+                try {
+                    const snap = await getDoc(doc(db, ROOMS_PATH, saved));
+                    const d = snap.exists() && snap.data();
+                    if (d && d.game === GAME_TAG && (d.hostUid === user.uid || d.players?.[user.uid])) setCode(saved);
+                    else ssDel(SS_ROOM);
+                } catch (e) {}
+            })();
+        }, [user]);
+
+        const createRoom = async () => {
+            if (!user) return;
+            setBusy(true); setErr('');
+            try {
+                let c = '';
+                for (let i = 0; i < 6; i++) {
+                    const cand = genCode();
+                    const s = await getDoc(doc(db, ROOMS_PATH, cand));
+                    if (!s.exists()) { c = cand; break; }
+                }
+                if (!c) { setErr('No se pudo apartar un código. Intenta otra vez.'); setBusy(false); return; }
+                await setDoc(doc(db, ROOMS_PATH, c), {
+                    game: GAME_TAG, hostUid: user.uid, players: {}, entries: {}, doneTurns: [], stage: null, round: 1, mode: MODE_URL, createdAt: Date.now()
+                });
+                setCode(c);
+            } catch (e) { console.error(e); setErr('No se pudo crear la sala.'); }
+            setBusy(false);
+        };
+
+        const joinRoom = async ({ code: c, name, emoji }) => {
+            c = (c || '').trim();
+            if (c.length < 4) { setErr('El código son 4 dígitos.'); return; }
+            if (!user) return;
+            setBusy(true); setErr('');
+            try {
+                const ref = doc(db, ROOMS_PATH, c);
+                const snap = await getDoc(ref);
+                if (!snap.exists()) { setErr('Ese código no existe.'); setBusy(false); return; }
+                if (snap.data().game !== GAME_TAG) { setErr('Ese código es de otro juego.'); setBusy(false); return; }
+                const nick = (name || 'Alumno').trim().slice(0, 14);
+                safeSet('periplo_student_name', nick);
+                if (emoji) safeSet('periplo_student_emoji', emoji);
+                await updateDoc(ref, { [`players.${user.uid}`]: { name: nick, emoji: emoji || '🙂', joinedAt: Date.now() } });
+                setCode(c);
+            } catch (e) { console.error(e); setErr('No se pudo entrar a la sala.'); }
+            setBusy(false);
+        };
+
+        if (!user) return err ? <p style={{ fontFamily: FRED, color: t.pink.f, textAlign: 'center', marginTop: 80 }}>{err}</p> : <Spinner t={t}/>;
+        if (code) return <Arena user={user} code={code} onMenu={() => { ssDel(SS_ROOM); setCode(''); }}/>;
+        if (STUDENT) return (
+            <JoinScreen emoji="🤥" title="¿Cuál es la mentira?" subtitle="Dos verdades… o más"
+                accent="pink" rules={RULES} busy={busy} error={err} onJoin={joinRoom}/>
+        );
+        if (showRules) return (
+            <WelcomeScreen emoji="🤥" title="Instrucciones de la dinámica" subtitle="¿Cuál es la mentira?"
+                accent="pink" rules={[...RULES, { e: '🖥️', t: 'Tú, en el host: compartes pantalla, das el turno y con un clic sale cada frase y luego la mentira. Si quieres, también juegas.' }]}
+                cta="Entendido, ¡A jugar!" onStart={() => setShowRules(false)}
+                onBack={() => { window.location.href = 'hub.html'; }}/>
+        );
+        return (
+            <div style={{ height: '100dvh', display: 'flex', flexDirection: 'column', background: t.bg, color: t.ink }}>
+                <Header t={t} sub={MODE_URL === '3p' ? 'Abre una sala · de alguien de tu vida (he / she)' : 'Abre una sala'} marker={<RoundBtn t={t} label="Cómo se juega" onClick={() => setShowRules(true)}>?</RoundBtn>}/>
+                <Scroll max={460}>
+                    <div style={{ textAlign: 'center', margin: '10px 0 22px' }}>
+                        <div style={{ fontSize: 56, lineHeight: 1 }}>🤥</div>
+                        <h1 style={{ fontFamily: FRED, fontWeight: 700, fontSize: 31, color: t.ink, margin: '8px 0 0' }}>¿Cuál es la mentira?</h1>
+                        <p style={{ ...GLBL, color: t.pink.f, marginTop: 6 }}>Los alumnos entran con <b>mentira.html?student=true</b></p>
+                    </div>
+                    <Btn3D t={t} tone="pink" big disabled={busy} onClick={createRoom} style={{ width: '100%' }}>{busy ? 'Abriendo…' : 'Crear sala'}</Btn3D>
+                    {err && <p style={{ fontFamily: NUN, fontWeight: 800, fontSize: 13, color: t.pink.f, textAlign: 'center', marginTop: 12 }}>{err}</p>}
+                </Scroll>
+            </div>
+        );
+    };
+
+    createRoot(document.getElementById('root')).render(<App/>);
+</script>
+<script>window.PERIPLO_GAMEBAR_NO_SOUND = true;</script>
+<script src="periplo-gamebar.js"></script>
+</body>
+</html>

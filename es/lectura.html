@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Reading</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+  /* Tokens: los dos temas llevan EXACTAMENTE las mismas llaves (una llave solo en light sale invisible en dark) */
+  :root { --ink: #2b2d42;
+          --nav-bg: rgba(255,255,255,0.92); --nav-edge: rgba(50,40,30,0.07); --h-ink: #33303B; --h-ink2: #8A8295;
+          --h-card: #FFFFFF; --h-card-edge: #EAD9BE; --p-f: #8B6CF0; --p-e: #6747D2;
+          --page-bg: #F6EEDF; --sheet: #FFFDF8; --sheet-edge: #EAD9BE; --text: #2b2d42; --past: #9a93a6;
+          --now-bg: #FFE9A8; --hint-bg: #FFD166; --who: #6747D2;
+          --dock-bg: #FFFFFF; --dock-edge: #E6DCCB; --opt-bg: #F1F4FF; --opt-edge: #2b2d42; --opt-ink: #2b2d42;
+          --ask-bg: #FFF4D6; --ask-ink: #6b4e00; --muted: #8A8295; }
+  :root[data-theme="dark"] { --ink: #2b2d42;
+          --nav-bg: rgba(36,30,68,0.94); --nav-edge: rgba(255,255,255,0.08); --h-ink: #FBF7FF; --h-ink2: #A79FC9;
+          --h-card: #2A2350; --h-card-edge: #15102E; --p-f: #A98BFF; --p-e: #7553E0;
+          --page-bg: #17132E; --sheet: #221C45; --sheet-edge: #15102E; --text: #FBF7FF; --past: #8d86b3;
+          --now-bg: #5a4a00; --hint-bg: #8a6a00; --who: #C7B4FF;
+          --dock-bg: #221C45; --dock-edge: #15102E; --opt-bg: #352C66; --opt-edge: #0d0a20; --opt-ink: #FBF7FF;
+          --ask-bg: #3b3200; --ask-ink: #ffe28a; --muted: #A79FC9; }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Fredoka', system-ui, sans-serif; color: var(--ink);
+               user-select: none; -webkit-user-select: none; }
+  body { display: flex; flex-direction: column; background: var(--page-bg); }
+
+  /* ── Encabezado estándar de renderer: [P] Nombre / subtítulo · marcador · ⏸ ── */
+  header { flex-shrink: 0; display: flex; align-items: center; gap: 8px; z-index: 5;
+           padding: max(12px, calc(env(safe-area-inset-top, 0px) + 20px)) 12px 10px 12px;
+           background: var(--nav-bg); border-bottom: 1px solid var(--nav-edge); backdrop-filter: blur(8px); }
+  .g-tile { transition: transform .08s ease, box-shadow .08s ease; box-shadow: 0 3px 0 var(--c2); }
+  .g-tile:active { transform: translateY(3px); box-shadow: 0 0 0 var(--c2); }
+  .pbadge { --c2: var(--p-e); width: 44px; height: 44px; flex-shrink: 0; border-radius: 14px; border: none;
+            background: linear-gradient(150deg, var(--p-f), var(--p-e)); cursor: pointer; display: flex; align-items: center;
+            justify-content: center; color: #fff; font-family: Fredoka, sans-serif; font-weight: 700; font-size: 19px; }
+  div.pbadge { cursor: default; }
+  .h-title { flex: 1; min-width: 0; }
+  .h-title p:first-child { font-family: Fredoka, sans-serif; font-weight: 700; font-size: 17px; color: var(--h-ink); line-height: 1.1; }
+  .h-title p:last-child { font-family: Nunito, sans-serif; font-weight: 700; font-size: 12px; color: var(--h-ink2); margin-top: 2px;
+                          white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .h-score { flex-shrink: 0; height: 44px; display: flex; align-items: center; gap: 4px; padding: 0 12px; border-radius: 14px;
+             background: var(--h-card); box-shadow: 0 3px 0 var(--h-card-edge); font-family: Fredoka, sans-serif; font-weight: 700; font-size: 18px; color: var(--h-ink); }
+  .h-score small { font-size: 13px; color: var(--h-ink2); font-weight: 600; }
+  .roundbtn { --c2: var(--h-card-edge); width: 44px; height: 44px; border-radius: 14px; flex-shrink: 0; background: var(--h-card);
+              border: none; color: var(--h-ink2); cursor: pointer; display: flex; align-items: center; justify-content: center; }
+
+  /* ── La hoja: el texto. Único scroll de la pantalla (arriba); el dock de abajo no scrollea (zona del pulgar) ── */
+  #page { flex: 1; min-height: 0; overflow-y: auto; padding: 14px 12px 20px; }
+  .sheet { max-width: 560px; margin: 0 auto; background: var(--sheet); border-radius: 22px; box-shadow: 0 4px 0 var(--sheet-edge);
+           padding: 18px 18px 8px; color: var(--text); }
+  .stitle { font-weight: 700; font-size: 22px; line-height: 1.15; margin-bottom: 2px; }
+  .sby { font-family: Nunito, sans-serif; font-weight: 800; font-size: 13px; color: var(--muted); margin-bottom: 14px; }
+  .para { margin-bottom: 16px; animation: paraIn .35s ease-out; }
+  .para.past { color: var(--past); }
+  .para .num { display: inline-flex; width: 22px; height: 22px; border-radius: 7px; align-items: center; justify-content: center;
+               font-size: 13px; font-weight: 700; background: var(--opt-bg); color: var(--h-ink2); margin-right: 6px; vertical-align: 2px; }
+  .ln { font-family: Nunito, sans-serif; font-weight: 700; font-size: 19px; line-height: 1.55; cursor: pointer; border-radius: 6px;
+        padding: 1px 2px; transition: background .2s; }
+  .ln.now { background: var(--now-bg); }
+  .ln.hint { background: var(--hint-bg); animation: hintPulse 1s ease-in-out 2; }
+  .dlg { display: block; margin: 4px 0 4px 6px; }
+  .dlg b { font-family: Fredoka, sans-serif; font-weight: 700; color: var(--who); margin-right: 4px; }
+  .para.past .dlg b { color: var(--past); }
+  .hidden-text { font-family: Nunito, sans-serif; font-weight: 800; font-size: 16px; color: var(--muted); padding: 14px; text-align: center;
+                 border: 3px dashed var(--sheet-edge); border-radius: 16px; }
+  @keyframes paraIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  @keyframes hintPulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(255,209,102,0); } 50% { box-shadow: 0 0 0 4px rgba(255,209,102,.7); } }
+
+  /* ── Dock: oír / pregunta ── */
+  #dock { flex-shrink: 0; background: var(--dock-bg); border-top: 2px solid var(--dock-edge);
+          padding: 10px 12px max(12px, env(safe-area-inset-bottom)); }
+  #dock.hidden { display: none; }
+  .dlabel { font-family: Nunito, sans-serif; font-weight: 800; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+  .ask { background: var(--ask-bg); color: var(--ask-ink); border-radius: 12px; padding: 8px 12px; font-weight: 600; font-size: 18px; margin-bottom: 8px; line-height: 1.2; }
+  .opts { display: flex; flex-direction: column; gap: 8px; max-width: 560px; margin: 0 auto; }
+  .opt { font-family: Fredoka, sans-serif; font-weight: 600; font-size: 18px; padding: 10px 14px; border-radius: 14px; cursor: pointer; text-align: left;
+         background: var(--opt-bg); color: var(--opt-ink); border: 3px solid var(--opt-edge); box-shadow: 0 4px 0 var(--opt-edge); min-height: 48px; }
+  .opt:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--opt-edge); }
+  .opt.bad { background: #ff8fa3; color: #2b2d42; opacity: .6; animation: shake .35s; pointer-events: none; }
+  .opt.good { background: #6ee7a8; color: #2b2d42; }
+  @keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+  .btnrow { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+  .bigbtn { font-family: Fredoka, sans-serif; font-weight: 700; font-size: 18px; border: 4px solid var(--ink); border-radius: 18px; cursor: pointer;
+            padding: 10px 18px; background: #6ee7a8; color: #2b2d42; box-shadow: 0 5px 0 var(--ink); display: inline-flex; align-items: center; gap: 8px; }
+  .bigbtn:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--ink); }
+  .bigbtn.alt { background: #fff; }
+  .bigbtn.glow { animation: glow 1s ease-in-out infinite; }
+  @keyframes glow { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+
+  #toast { position: fixed; top: calc(max(12px, calc(env(safe-area-inset-top, 0px) + 20px)) + 70px); left: 50%; transform: translate(-50%, -8px); z-index: 8;
+           width: max-content; max-width: calc(100% - 32px); font-size: 17px; font-weight: 700; padding: 5px 14px; border-radius: 14px; text-align: center;
+           border: 3px solid var(--ink); box-shadow: 0 3px 0 var(--ink); opacity: 0; transition: opacity .2s, transform .2s; pointer-events: none; background: #fff; color: #2b2d42; }
+  #toast.show { opacity: 1; transform: translate(-50%, 0); }
+  #toast.good { background: #6ee7a8; } #toast.bad { background: #ff8fa3; }
+
+  /* ── Paneles (instrucciones / final) ── */
+  .overlay { position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; padding: 16px;
+             background: rgba(43,45,66,.5); backdrop-filter: blur(3px); }
+  .overlay.hidden { display: none; }
+  .panel { width: 100%; max-width: 390px; max-height: calc(100dvh - 32px); overflow-y: auto; background: #fff; border: 4px solid var(--ink);
+           border-radius: 28px; box-shadow: 0 8px 0 var(--ink); padding: 22px 20px 20px; text-align: center; color: #2b2d42; }
+  .panel .big { font-size: 54px; line-height: 1; }
+  .panel h1 { font-size: 26px; margin: 8px 0 12px; line-height: 1.1; }
+  .rows { display: flex; flex-direction: column; gap: 8px; text-align: left; margin-bottom: 14px; }
+  .rows div { background: #f1f4ff; border-radius: 14px; padding: 8px 12px; font-weight: 500; font-size: 16px; display: flex; gap: 10px; align-items: center; }
+  .rows span { font-size: 24px; }
+  .endStars { font-family: Nunito, sans-serif; font-weight: 700; font-size: 13px; line-height: 1.45; margin: -2px 0 12px; opacity: .85; }
+  .endStars:empty { display: none; }
+  .endStars .stars { display: block; font-size: 30px; letter-spacing: 4px; margin-bottom: 4px; opacity: 1; }
+  .endStars .stars i { font-style: normal; filter: grayscale(1); opacity: .3; }
+  .lead { background: #e6fbef; border: 2px solid #2ec27e; border-radius: 14px; padding: 10px 12px; font-size: 16px; font-weight: 500; margin-bottom: 12px; }
+  .btn { width: 100%; border: 4px solid var(--ink); border-radius: 18px; background: #ff4d6d; color: #fff;
+         font-family: inherit; font-weight: 700; font-size: 20px; padding: 14px; box-shadow: 0 6px 0 var(--ink); cursor: pointer; }
+  .btn:active { transform: translateY(4px); box-shadow: 0 2px 0 var(--ink); }
+  .btn:disabled { opacity: .55; cursor: default; }
+  .btn.ghost { background: #fff; color: #2b2d42; font-size: 17px; padding: 11px; margin-top: 12px; box-shadow: 0 4px 0 var(--ink); }
+  #welcome #startBtn { position: sticky; bottom: 0; }
+  .studentExit { font-size: 13px; font-weight: 700; opacity: .6; margin-top: 12px; }
+</style>
+<script>
+  // Holy Guac: todas las salidas van al portal es/libro.html (lo lee también periplo-gamebar.js).
+  window.PERIPLO_HOME_URL = 'libro.html';
+</script>
+<!-- Pinta el <html> antes del primer cuadro: sin esto la safe area sale en blanco en iOS -->
+<script id="paint-chrome-boot">(function(){try{
+  var d = localStorage.getItem('periplo-portal-theme') === 'dark';
+  document.documentElement.setAttribute('data-theme', d ? 'dark' : 'light');
+  document.documentElement.style.background = d ? '#120F26' : '#F6DEB4';
+}catch(e){}})();</script>
+</head>
+<body>
+
+<header>
+  <div id="pbadgeSlot"></div>
+  <div class="h-title">
+    <p>Reading</p>
+    <p id="subtitle">📖 Read and listen</p>
+  </div>
+  <div class="h-score" aria-label="Paragraphs">📖 <span id="scoreN">0</span><small id="scoreT">/0</small></div>
+  <button class="roundbtn g-tile" id="pauseBtn" aria-label="Pause">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5v14M16 5v14"/></svg>
+  </button>
+</header>
+
+<div id="page"><div class="sheet" id="sheet"></div></div>
+<div id="dock" class="hidden"></div>
+<div id="toast"></div>
+
+<div class="overlay" id="welcome">
+  <div class="panel">
+    <div class="big">📖</div>
+    <h1 id="wTitle">How to play</h1>
+    <div class="rows" id="wRows"></div>
+    <button class="btn" id="startBtn" disabled>Loading…</button>
+  </div>
+</div>
+
+<div class="overlay hidden" id="endPanel">
+  <div class="panel">
+    <div class="big">🏆</div>
+    <h1>¡Lectura completa!</h1>
+    <p class="lead" id="endLead"></p>
+    <p class="endStars" id="endStars"></p>
+    <button class="btn" id="rereadBtn">📖 Read it all again</button>
+    <button class="btn ghost" id="againBtn">Play again</button>
+    <button class="btn ghost" id="exitBtn">🏠 Back to the portal</button>
+  </div>
+</div>
+
+<script src="../periplo-audio.js"></script>
+<script src="hg-voz.js"></script>
+<script src="hg-bancos.js"></script>
+<script type="module">
+/* ══════════════════════════════════════════════════════════════════
+   LECTURA · Holy Guac — copia de lectura.html AL REVÉS (Israel, 10-dic-2026):
+   la historia va en ESPAÑOL (la cuenta Israel, con su voz) y la pregunta de
+   comprensión y sus 3 opciones van en INGLÉS (el idioma de la alumna: así no
+   empareja letras del texto). Interfaz en inglés.
+   Modos (`mode`): readListen (se ve y suena solo, marcando la frase) · read · listen.
+   Banco = es/hg-bancos.js (HG_BANCOS[id], game 'lectura'):
+     { title, by?, mode, paragraphs: [{ lines: [{ es, who? }], q: { ask, options: [buena, otra, otra], hint: [índices de lines] } }] }
+   Sin Firestore ni libro de inglés. Terminar marca hg-progress[banco] con estrellas
+   (% a la primera: ≥90 % ⭐⭐⭐ · ≥70 % ⭐⭐ · terminar ⭐). Depuración: ?auto=1 contesta solo.
+   ══════════════════════════════════════════════════════════════════ */
+const params = new URLSearchParams(location.search);
+const QUIZ_ID = params.get('id') || 'er-1-lectura';
+const AUTO = params.get('auto') === '1';
+const HOME = () => window.PERIPLO_HOME_URL || 'libro.html';
+
+const MODES = {
+  readListen: { name: 'Read and listen', icon: '📖', rows: [['📖', 'Read the story in Spanish while Israel tells it. Tap a sentence to hear it again.']] },
+  read:       { name: 'Read', icon: '📖', rows: [['📖', 'Read the story in Spanish. To hear it, tap 🔊 or a sentence.']] },
+  listen:     { name: 'Listen', icon: '🎧', rows: [['🎧', 'Listen to the story in Spanish: the text appears when you answer.']] }
+};
+const B0 = (window.HG_BANCOS || {})[QUIZ_ID];
+const BANK = B0 && B0.game === 'lectura'
+  ? { title: B0.title || 'Reading', by: B0.by || '', mode: MODES[B0.mode] ? B0.mode : 'readListen',
+      paragraphs: (B0.paragraphs || []).filter(p => p && (p.lines || []).length && p.q && (p.q.options || []).length >= 2) }
+  : { title: 'Reading', by: '', mode: 'readListen', paragraphs: [] };
+
+const store = { get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } } };
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const wait = ms => new Promise(r => setTimeout(r, AUTO ? Math.min(ms, 80) : ms));
+const AUD = window.PERIPLO_AUDIO;
+
+/* ================= Encabezado y tema ================= */
+(function badge() {
+  const el = document.createElement('button');
+  el.className = 'pbadge g-tile'; el.textContent = 'P';
+  el.setAttribute('aria-label', 'Back to the portal'); el.onclick = () => { location.href = HOME(); };
+  $('pbadgeSlot').replaceWith(el);
+})();
+function applyTheme(k) {
+  const dark = k === 'dark';
+  document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+  document.documentElement.style.background = dark ? '#120F26' : '#F6DEB4';
+}
+applyTheme(store.get('periplo-portal-theme', 'light'));
+addEventListener('periplo:theme', e => applyTheme(e.detail));
+$('pauseBtn').onclick = () => window.PeriploGamebar && window.PeriploGamebar.open();
+let toastT;
+function toast(msg, kind = '') { const t = $('toast'); t.textContent = msg; t.className = 'show ' + kind; clearTimeout(toastT); toastT = setTimeout(() => t.className = kind, 1800); }
+
+/* ================= Audio con la frase marcada ================= */
+// Suena frase por frase con la voz de Israel en español (es/israel-voz.json) y marca la que va.
+let playTok = 0;
+function stopReading() { playTok++; try { AUD && AUD.stop(); } catch (e) {} document.querySelectorAll('.ln.now').forEach(x => x.classList.remove('now')); }
+function readLines(els, from = 0) {
+  return new Promise(resolve => {
+    stopReading(); const tok = playTok;
+    const step = i => {
+      document.querySelectorAll('.ln.now').forEach(x => x.classList.remove('now'));
+      if (tok !== playTok) return resolve(false);
+      if (i >= els.length) return resolve(true);
+      const el = els[i]; el.classList.add('now');
+      el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      if (!AUD || AUTO) { setTimeout(() => step(i + 1), AUTO ? 30 : 1200); return; }
+      AUD.speakSeq([window.HG_VOZ.item(el.dataset.es)], { onEnd: () => setTimeout(() => step(i + 1), 250) });
+    };
+    step(from);
+  });
+}
+
+/* ================= Pintar ================= */
+const sheet = $('sheet'), dock = $('dock');
+// En «listen» las frases no se ven: se leen igual con spans sueltos que no están en la página.
+const ghostLine = l => { const s = document.createElement('span'); s.className = 'ln'; s.dataset.es = l.es; return s; };
+let idx = 0, clean = 0, misses = 0;
+function lineHTML(l, k) {
+  const span = `<span class="ln" data-k="${k}" data-es="${esc(l.es)}">${esc(l.es)}</span>`;
+  return l.who ? `<span class="dlg"><b>${esc(l.who)}:</b>${span}</span>` : span + ' ';
+}
+function paraEl(p, i, hidden) {
+  const d = document.createElement('div'); d.className = 'para'; d.dataset.i = i; d.lang = 'es';
+  d.innerHTML = hidden ? `<div class="hidden-text">🎧 Listen to paragraph ${i + 1}</div>`
+                       : `<span class="num">${i + 1}</span>` + p.lines.map(lineHTML).join('');
+  d.querySelectorAll('.ln').forEach(el => { el.onclick = () => { stopReading(); el.classList.add('now'); readLines([el]); }; });
+  return d;
+}
+// Cámara: el párrafo en turno arriba de la hoja; se reacomoda cuando el dock cambia de alto.
+let curPara = null;
+function focusPara(el = curPara) {
+  if (!el) return; curPara = el;
+  requestAnimationFrame(() => { const pg = $('page');
+    const top = pg.scrollTop + el.getBoundingClientRect().top - pg.getBoundingClientRect().top - 10;
+    pg.scrollTo({ top: Math.max(0, top), behavior: 'smooth' }); });
+}
+try { new ResizeObserver(() => focusPara()).observe(document.getElementById('dock')); } catch (e) {}
+const setHeader = () => { $('scoreN').textContent = idx; $('scoreT').textContent = '/' + BANK.paragraphs.length; };
+
+async function showParagraph() {
+  const p = BANK.paragraphs[idx], hidden = BANK.mode === 'listen';
+  sheet.querySelectorAll('.para').forEach(x => x.classList.add('past'));
+  const el = paraEl(p, idx, hidden); sheet.appendChild(el);
+  focusPara(el);
+  const lineEls = hidden ? p.lines.map(ghostLine) : [...el.querySelectorAll('.ln')];
+  renderListenDock(lineEls);
+  if (BANK.mode !== 'read') await readLines(lineEls);
+  askQuestion(p, el);
+}
+// Mientras suena: oírlo otra vez. La pregunta sale sola al terminar.
+function renderListenDock(lineEls) {
+  dock.className = '';
+  dock.innerHTML = `<div class="dlabel">${BANK.mode === 'listen' ? 'Listen' : 'Read the paragraph'}</div>
+    <div class="btnrow"><button class="bigbtn alt" id="replay">🔊 ${BANK.mode === 'read' ? 'Hear it' : 'Again'}</button></div>`;
+  $('replay').onclick = () => readLines(lineEls);
+}
+function askQuestion(p, el) {
+  const q = p.q, opts = shuffle(q.options.map((t, k) => ({ t, ok: k === 0 })));
+  let fails = 0;
+  dock.className = '';
+  dock.innerHTML = `<div class="opts">
+      <div class="ask">${esc(q.ask)}</div>
+      ${opts.map((o, k) => `<button class="opt" data-k="${k}">${esc(o.t)}</button>`).join('')}
+      <div class="btnrow"><button class="bigbtn alt" id="replay" style="font-size:15px;padding:6px 14px">🔊 Hear the paragraph</button></div>
+    </div>`;
+  const lineEls = () => BANK.mode === 'listen' ? p.lines.map(ghostLine) : [...el.querySelectorAll('.ln')];
+  $('replay').onclick = () => readLines(lineEls());
+  dock.querySelectorAll('.opt').forEach(b => {
+    b.onclick = async () => {
+      const o = opts[+b.dataset.k];
+      if (!o.ok) {
+        fails++; misses++; b.classList.add('bad');
+        // Dónde está la respuesta: se marca en el texto (en "listen" se vuelve a oír esa frase).
+        const hint = (q.hint || []).filter(k => k >= 0 && k < p.lines.length);
+        if (BANK.mode === 'listen') { toast('Listen again 👂', 'bad'); readLines(hint.length ? hint.map(k => lineEls()[k]) : lineEls()); }
+        else {
+          el.querySelectorAll('.ln.hint').forEach(x => x.classList.remove('hint'));
+          hint.forEach(k => { const x = el.querySelector(`.ln[data-k="${k}"]`); if (x) { x.classList.add('hint'); x.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } });
+          toast(hint.length ? 'The answer is in the highlighted part 👆' : 'Read it again 👆', 'bad');
+        }
+        return;
+      }
+      stopReading();
+      dock.querySelectorAll('.opt').forEach(x => x.style.pointerEvents = 'none');
+      b.classList.add('good'); if (!fails) clean++;
+      toast(fails ? '¡Eso! 👍' : '¡Perfecto! 🎉', 'good');
+      if (BANK.mode === 'listen') { const fresh = paraEl(p, idx, false); el.replaceWith(fresh); }
+      idx++; setHeader();
+      await wait(1100);
+      if (idx < BANK.paragraphs.length) showParagraph(); else finish();
+    };
+  });
+  if (AUTO) setTimeout(() => { const k = opts.findIndex(o => o.ok); dock.querySelector(`.opt[data-k="${k}"]`).click(); }, 100);
+}
+
+/* ================= Final ================= */
+const pctStars = (c, t) => { const p = t ? c / t : 0; return p >= 0.9 ? 3 : p >= 0.7 ? 2 : 1; };
+function finish() {
+  curPara = null;
+  stopReading(); dock.className = 'hidden';
+  const n = BANK.paragraphs.length;
+  const st = pctStars(clean, n);
+  try { const pr = JSON.parse(localStorage.getItem('hg-progress') || '{}'); pr[QUIZ_ID] = { at: Date.now(), clean, total: n, stars: st }; localStorage.setItem('hg-progress', JSON.stringify(pr)); } catch (e) {}
+  $('endLead').textContent = `${clean} of ${n} answers right the first time. Challenge complete! 🏆`;
+  const why = st === 3 ? 'Almost everything right the first time!' : st === 2 ? 'For ⭐⭐⭐: answer 90% right the first time.' : 'For ⭐⭐: answer 70% right the first time.';
+  $('endStars').innerHTML = `<span class="stars">${'⭐'.repeat(st)}${'<i>⭐</i>'.repeat(3 - st)}</span>${esc(why)}`;
+  $('endPanel').classList.remove('hidden');
+}
+// Releer de corrido: la historia completa en una sola hoja, con un botón para oírla toda.
+function reread() {
+  $('endPanel').classList.add('hidden');
+  renderSheetHead();
+  BANK.paragraphs.forEach((p, i) => sheet.appendChild(paraEl(p, i, false)));
+  $('page').scrollTop = 0;
+  dock.className = '';
+  dock.innerHTML = `<div class="btnrow"><button class="bigbtn alt" id="playAll">🔊 Hear it all</button><button class="bigbtn" id="doneRead">Done ➜</button></div>`;
+  $('playAll').onclick = () => readLines([...sheet.querySelectorAll('.ln')]);
+  $('doneRead').onclick = () => { stopReading(); dock.className = 'hidden'; $('endPanel').classList.remove('hidden'); };
+}
+$('rereadBtn').onclick = reread;
+$('againBtn').onclick = () => { $('endPanel').classList.add('hidden'); start(); };
+$('exitBtn').onclick = () => { location.href = HOME(); };
+
+function renderSheetHead() {
+  sheet.innerHTML = `<p class="stitle">${esc(BANK.title)}</p>${BANK.by ? `<p class="sby">${esc(BANK.by)}</p>` : '<div style="height:12px"></div>'}`;
+}
+function start() {
+  idx = 0; clean = 0; misses = 0; setHeader();
+  renderSheetHead();
+  showParagraph();
+}
+
+/* ================= Bienvenida ================= */
+(async () => {
+  try { await window.HG_VOZ.ready; } catch (e) {}
+  if (!BANK.paragraphs.length) {
+    $('wTitle').textContent = 'This reading is not ready yet';
+    $('startBtn').textContent = '🏠 Back to the portal'; $('startBtn').disabled = false;
+    $('startBtn').onclick = () => { location.href = HOME(); };
+    return;
+  }
+  const m = MODES[BANK.mode];
+  $('subtitle').textContent = `${m.icon} ${BANK.title}`;
+  setHeader();
+  $('wRows').innerHTML = [...m.rows, ['❓', 'After each paragraph, a question in English: tap the answer.'], ['💡', 'If you miss, I highlight where the answer is.']]
+    .map(([e, t]) => `<div><span>${e}</span><p>${esc(t)}</p></div>`).join('');
+  $('startBtn').textContent = "Got it, let's read!";
+  $('startBtn').disabled = false;
+  // El toque abre el audio (iOS solo deja sonar tras un gesto)
+  $('startBtn').onclick = () => {
+    try { AUD && AUD.preload && AUD.preload(BANK.paragraphs.flatMap(p => p.lines.map(l => window.HG_VOZ.item(l.es)))); } catch (e) {}
+    $('welcome').classList.add('hidden'); start();
+  };
+  if (AUTO) setTimeout(() => $('startBtn').click(), 150);
+})();
+window.__lectura = () => ({ idx, clean, misses, mode: BANK.mode, bank: BANK.title });
+</script>
+<script src="../periplo-sound.js"></script>
+<script src="../periplo-gamebar.js"></script>
+</body>
+</html>

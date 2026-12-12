@@ -1,0 +1,1805 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Holy Cow! | Holy Guac</title>
+    <!-- ── Preconnect a los orígenes de Firebase ──────────────────────
+         Sin esto, el DNS + TLS de estos orígenes no arranca hasta el final de
+         la cascada (después de tailwind, de babel, y de que babel compile el
+         JSX). Para entonces el watchdog de Firestore —10s, y se declara offline
+         si no responde— ya lleva rato corriendo. Esto lo adelanta al <head>. -->
+    <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+    <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🐄</text></svg>">
+    <script src="../vendor/tailwind.js"></script>
+    <script>tailwind.config = { darkMode: 'class' }; document.documentElement.classList.add('dark');</script>
+    <script type="importmap">
+    {
+      "imports": {
+        "react": "../vendor/react.js",
+        "react/jsx-runtime": "../vendor/react.js",
+        "react-dom/client": "../vendor/react.js",
+        "lucide-react": "../vendor/lucide-react.js",
+        "firebase/app": "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js",
+        "firebase/firestore": "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js"
+      }
+    }
+    </script>
+    <script src="../vendor/babel.min.js"></script>
+    <script src="../vendor/confetti.browser.min.js"></script>
+    <script src="../periplo-sound.js"></script>
+    <script src="../periplo-audio.js"></script>
+    <script src="../periplo-grammar.js"></script>
+    <script src="../periplo-join.js"></script>
+    <script src="../periplo-config.js"></script>
+    <!-- Holy Guac: el banco y la voz de Israel viven en es/. -->
+    <script src="hg-voz.js"></script>
+    <script src="hg-bancos.js"></script>
+    <script>
+      // Holy Guac: todas las salidas van al portal es/libro.html (lo lee también periplo-gamebar.js).
+      window.PERIPLO_HOME_URL = 'libro.html';
+    </script>
+    <link rel="stylesheet" href="../periplo.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800;900&family=Fredoka:wght@400;500;600;700&family=Nunito:wght@400;600;700;800&display=swap');
+        body { font-family: 'Plus Jakarta Sans', sans-serif; background-color: #09090b; overscroll-behavior-y: none; -webkit-tap-highlight-color: transparent; }
+
+        /* Safe area lateral — el notch en horizontal se come los bordes */
+        .px-safe { padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
+
+        /* ── CIELO NOCTURNO ────────────────────────────────────────────────
+           Noche de rancho: resplandor verdoso arriba (donde vive la nave) y
+           tierra oscura abajo. Sin una sola imagen. */
+        .night {
+            background:
+                radial-gradient(70% 45% at 50% 8%, rgba(163,230,53,.13) 0%, transparent 62%),
+                radial-gradient(55% 40% at 84% 14%, rgba(226,232,240,.10) 0%, transparent 70%),
+                linear-gradient(#05060f 0%, #0a1024 38%, #101c33 70%, #16303a 100%);
+        }
+        @keyframes twinkle { 0%,100%{opacity:.25} 50%{opacity:1} }
+
+        /* ── LA NAVE ───────────────────────────────────────────────────────
+           Flota siempre. Cuando le pega la piedra pierde el eje y se sacude:
+           el `ufo-hit` PISA al `ufo-bob` a propósito (los dos escriben
+           transform, y el golpe tiene que ganar mientras dura). */
+        @keyframes ufoBob { 0%,100%{transform:translateY(0) rotate(0deg)} 50%{transform:translateY(-7px) rotate(1.2deg)} }
+        .ufo-bob { animation: ufoBob 3.4s ease-in-out infinite; }
+        @keyframes ufoHit {
+            0%   { transform: translate(0,0) rotate(0deg) }
+            12%  { transform: translate(-13px,4px) rotate(-15deg) }
+            28%  { transform: translate(11px,-6px) rotate(13deg) }
+            44%  { transform: translate(-9px,3px) rotate(-10deg) }
+            62%  { transform: translate(7px,-3px) rotate(7deg) }
+            80%  { transform: translate(-4px,1px) rotate(-3deg) }
+            100% { transform: translate(0,0) rotate(0deg) }
+        }
+        .ufo-hit { animation: ufoHit 1.1s cubic-bezier(.3,.1,.4,1) both; }
+        /* Se larga del pasto: sube, se encoge y se pierde en el cielo */
+        @keyframes ufoFlee {
+            0%   { transform: translate(0,0) scale(1) rotate(0deg); opacity: 1 }
+            22%  { transform: translate(-18px,10px) scale(1.04) rotate(-14deg); opacity: 1 }
+            100% { transform: translate(46vw,-78vh) scale(.06) rotate(240deg); opacity: 0 }
+        }
+        .ufo-flee { animation: ufoFlee 1.7s cubic-bezier(.5,0,.75,.2) both; }
+
+        /* Focos del casco: se encienden en cadena */
+        @keyframes lampBlink { 0%,100%{opacity:.25} 45%{opacity:1} }
+
+        /* ── EL RAYO ───────────────────────────────────────────────────────
+           Cono translúcido con líneas de barrido que suben. `screen` para que
+           se sume a lo que hay debajo en vez de taparlo. */
+        .beam {
+            clip-path: polygon(38% 0%, 62% 0%, 100% 100%, 0% 100%);
+            background:
+                repeating-linear-gradient(0deg, rgba(217,249,157,.30) 0 5px, transparent 5px 16px),
+                linear-gradient(180deg, rgba(190,242,100,.62) 0%, rgba(163,230,53,.30) 45%, rgba(132,204,22,.08) 100%);
+            mix-blend-mode: screen;
+            animation: beamScan .55s linear infinite;
+        }
+        @keyframes beamScan { from { background-position: 0 0, 0 0 } to { background-position: 0 -16px, 0 0 } }
+        @keyframes beamOff { from { opacity:.95; filter: brightness(1) } to { opacity:0; filter: brightness(2.4) } }
+        .beam-off { animation: beamOff .45s ease-out both; }
+
+        /* ── LA PIEDRA ─────────────────────────────────────────────────────
+           El wrapper ya está en la posición de la nave; esto solo la trae
+           volando desde el pasto, girando. */
+        @keyframes rockFly {
+            0%   { transform: translate(-46vw, 62vh) scale(.5) rotate(0deg); opacity: 0 }
+            14%  { opacity: 1 }
+            100% { transform: translate(0,0) scale(1) rotate(760deg); opacity: 1 }
+        }
+        .rock-fly { animation: rockFly .62s cubic-bezier(.35,.02,.6,1) both; }
+        @keyframes clang { from { transform: scale(.3); opacity:.9 } to { transform: scale(2.8); opacity: 0 } }
+        .clang { animation: clang .5s ease-out both; }
+
+        /* Fogonazo del casco al tragarse una vaca */
+        @keyframes hullFlash { 0%,100%{opacity:0} 20%{opacity:.95} 60%{opacity:.3} }
+        .hull-flash { animation: hullFlash .7s ease-out both; }
+
+        /* ── CHIPS ─────────────────────────────────────────────────────────*/
+        @keyframes chipWrong {
+            0%,100%{transform:translateX(0)} 20%{transform:translateX(-7px)} 45%{transform:translateX(6px)} 70%{transform:translateX(-3px)}
+        }
+        .chip-wrong { animation: chipWrong .38s ease both; }
+        @keyframes slotPop { 0%{transform:scale(.6);opacity:0} 62%{transform:scale(1.12)} 100%{transform:scale(1);opacity:1} }
+        .slot-pop { animation: slotPop .3s cubic-bezier(.2,.9,.3,1.4) both; }
+        @keyframes hintGlow { 0%,100%{box-shadow:0 0 0 0 rgba(250,204,21,.55)} 50%{box-shadow:0 0 0 7px rgba(250,204,21,0)} }
+        .hint-glow { animation: hintGlow 1.1s ease-out infinite; }
+
+        @keyframes dropIn { from { transform: translateY(-24px); opacity: 0 } to { transform: translateY(0); opacity: 1 } }
+        .drop-in { animation: dropIn .35s cubic-bezier(.2,.9,.3,1.25) both; }
+        /* Todo el panel se sacude al fallar: el error se siente, no solo se ve */
+        @keyframes panelShake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-5px)} 60%{transform:translateX(4px)} }
+        .panel-shake { animation: panelShake .3s ease both; }
+        @keyframes urgent { 0%,100%{transform:scale(1)} 50%{transform:scale(1.1)} }
+        .urgent { animation: urgent .75s ease-in-out infinite; }
+
+        /* ── Skin "mobile-game" — mismo que student_portal y darts ────────
+           Los colores NO viven aquí: vienen de THEMES por estilo inline, para
+           que claro/oscuro cambien en caliente. Aquí solo va el relieve. */
+        .g-btn { transition: transform .07s ease, box-shadow .07s ease;
+                 box-shadow: 0 5px 0 var(--c2), 0 8px 16px rgba(0,0,0,.16); }
+        .g-btn:hover  { filter: brightness(1.04); }
+        .g-btn:active { transform: translateY(5px); box-shadow: 0 0 0 var(--c2), 0 2px 5px rgba(0,0,0,.18); }
+        .g-btn:disabled { filter: grayscale(.5) opacity(.55); box-shadow: 0 5px 0 var(--c2); cursor: not-allowed; }
+
+        .g-tile { transition: transform .08s ease, box-shadow .08s ease;
+                  box-shadow: 0 3px 0 var(--c2); }
+        .g-tile:active   { transform: translateY(3px); box-shadow: 0 0 0 var(--c2); }
+        .g-tile:disabled { opacity: .45; box-shadow: 0 3px 0 var(--c2); cursor: not-allowed; }
+    </style>
+    <!-- Pinta el <html> antes de que React arranque: sin esto el primer
+         cuadro deja la safe area en blanco y en iOS se alcanza a ver. -->
+    <script id="paint-chrome-boot">(function(){try{
+        var d = localStorage.getItem('periplo-portal-theme') === 'dark';
+        document.documentElement.style.background = d ? '#120F26' : '#F6DEB4';
+    }catch(e){}})();</script>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel" data-type="module">
+    import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+    import { createRoot } from 'react-dom/client';
+    // OJO: vendor/lucide-react.js es un bundle CURADO. Solo importar iconos que ya
+    // se usen en otro renderer del repo, o el módulo truena y la pantalla queda negra.
+    import { RefreshCw, Volume2, VolumeX, Lightbulb, Timer, CheckCircle2 } from 'lucide-react';
+
+
+    const WelcomeScreen = window.PERIPLO_JOIN.createWelcomeScreen(React);   // instrucciones
+    const G = window.PERIPLO_GRAMMAR;   // normalize — comparar chip vs palabra esperada
+
+    const urlParams   = new URLSearchParams(window.location.search);
+    const QUIZ_ID     = urlParams.get('id')  || null;
+    const TEACHER_UID = urlParams.get('uid') || 'teacher_builder_001';
+    const STUDENT     = urlParams.get('student') === 'true';
+    // Desde el student_book: el reto (salvar al rebaño) queda en la cuenta del alumno y se regresa al libro
+    // Holy Guac (es/): copia de holycow.html. Ven el INGLÉS y arman el ESPAÑOL con fichas,
+    // más UNA ficha trampa por frase: el mismo verbo con otra terminación (la terminación
+    // dice quién). Banco: es/hg-bancos.js (HG_BANCOS[id], game 'holycow'). Interfaz en inglés.
+    // Ganar escribe hg-progress[banco] (lo lee es/libro.html para abrir lo que sigue).
+    const BP          = null;
+    const FROM_BOOK   = true;
+    const BANK_ID     = QUIZ_ID || 'ar-1-holycow';
+
+    // ── Frame del portal del alumno ──────────────────────────────────────
+    // Tokens y primitivos copiados tal cual de darts.html / student_portal.jsx.
+    // Solo visten el chrome (encabezado, HUD, tarjetas, botones): la escena de
+    // escena del rancho y sus animaciones no se tocan.
+    const FRED = "Fredoka, 'Plus Jakarta Sans', sans-serif";
+    const NUN  = "Nunito, 'Plus Jakarta Sans', sans-serif";
+
+    const THEMES = {
+        light: {
+            name: 'Day', dark: false,
+            bg: 'radial-gradient(120% 80% at 50% -10%, #FFF4DD 0%, #FCEAC9 55%, #F6DEB4 100%)',
+            ink: '#33303B', ink2: '#8A8295', faint: '#B6AEBC',
+            card: '#FFFFFF', cardSub: '#FBF4EA', line: 'rgba(50,40,30,0.08)',
+            cardEdge: '#EAD9BE',
+            cardShadow: '0 4px 0 #EAD9BE, 0 12px 22px rgba(150,110,50,0.12)',
+            softShadow: '0 8px 20px rgba(150,110,50,0.10)',
+            flame: { f: '#FF6A3D', e: '#D8431A' }, green: { f: '#22B26A', e: '#178A4F' },
+            blue:  { f: '#3B9BF0', e: '#1F73C9' }, yellow:{ f: '#FFC22E', e: '#E29400' },
+            purple:{ f: '#8B6CF0', e: '#6747D2' }, pink:  { f: '#FF5C8A', e: '#DB335F' },
+            navBg: 'rgba(255,255,255,0.92)', navEdge: 'rgba(50,40,30,0.07)',
+        },
+        dark: {
+            name: 'Night', dark: true,
+            bg: 'radial-gradient(120% 80% at 50% -10%, #2A2150 0%, #1B1638 50%, #120F26 100%)',
+            ink: '#FBF7FF', ink2: '#A79FC9', faint: '#6E668F',
+            card: '#2A2350', cardSub: '#221C44', line: 'rgba(255,255,255,0.09)',
+            cardEdge: '#15102E',
+            cardShadow: '0 4px 0 #15102E, 0 12px 24px rgba(0,0,0,0.4)',
+            softShadow: '0 10px 26px rgba(0,0,0,0.4)',
+            flame: { f: '#FF7A45', e: '#C9461C' }, green: { f: '#2ED27E', e: '#19914F' },
+            blue:  { f: '#54A9FF', e: '#2E72CC' }, yellow:{ f: '#FFCE3D', e: '#D89C00' },
+            purple:{ f: '#A98BFF', e: '#7553E0' }, pink:  { f: '#FF6E9E', e: '#D43E72' },
+            navBg: 'rgba(36,30,68,0.94)', navEdge: 'rgba(255,255,255,0.08)',
+        },
+    };
+    const GLBL = { fontFamily: FRED, fontWeight: 600, fontSize: 11, letterSpacing: '.13em', textTransform: 'uppercase' };
+
+    const safeGet = (k, d) => { try { return localStorage.getItem(k) || d; } catch (e) { return d; } };
+    const safeSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+
+    // El navegador pinta la safe area con el fondo del <html>, no con el del
+    // <body>. El color que toca el borde es la ultima parada del degradado.
+    const edgeColor = (bg) => {
+        const m = String(bg).match(/#[0-9a-fA-F]{3,8}/g);
+        return m ? m[m.length - 1] : bg;
+    };
+    const paintChrome = (bg) => {
+        const borde = edgeColor(bg);
+        try {
+            document.documentElement.style.background = borde;
+            document.body.style.background = bg;
+            let meta = document.querySelector('meta[name="theme-color"]');
+            if (!meta) { meta = document.createElement('meta'); meta.name = 'theme-color'; document.head.appendChild(meta); }
+            meta.setAttribute('content', borde);
+        } catch (e) {}
+    };
+
+    // El tema se comparte con el portal por localStorage: si el alumno lo puso
+    // en modo noche alla, el juego abre en modo noche.
+    const useTheme = () => {
+        const [themeKey, setThemeKey] = useState(() => safeGet('periplo-portal-theme', 'light'));
+        // El tema ya no se cambia desde el banner: vive en la hoja de Pausa
+        // (periplo-gamebar.js), la única superficie que TODOS los juegos comparten.
+        // Aquí solo se escucha lo que se decidió allá.
+        useEffect(() => {
+            const onTheme = e => setThemeKey(e.detail === 'dark' ? 'dark' : 'light');
+            window.addEventListener('periplo:theme', onTheme);
+            return () => window.removeEventListener('periplo:theme', onTheme);
+        }, []);
+        const t = THEMES[themeKey] || THEMES.light;
+        useEffect(() => { safeSet('periplo-portal-theme', themeKey); paintChrome(t.bg); }, [themeKey]);
+        return [t, setThemeKey];
+    };
+
+    // ── Primitivos visuales ──────────────────────────────────────────────
+    // Van FUERA del componente a proposito: definidos adentro, su identidad
+    // cambiaria en cada render y React remontaria el subarbol (el input perderia
+    // el foco y la abduccion se reiniciaria sola).
+    // Pantalla final, molde de Carriles y Chat: "Jugar de nuevo" en color
+    // arriba y "🏠 Volver al portal" debajo, mismo tamaño, en blanco.
+    const portalBtn = t => ({ width: '100%', background: t.card, color: t.ink, '--c': t.card, '--c2': t.cardEdge });
+
+    const Btn3D = ({ t, tone = 'green', big, disabled, onClick, children, style, className = '' }) => {
+        const ac = t[tone] || t.green;
+        return (
+            <button onClick={onClick} disabled={disabled} className={`g-btn ${className}`}
+                style={{
+                    '--c': ac.f, '--c2': ac.e,
+                    background: `linear-gradient(150deg, ${ac.f}, ${ac.e})`,
+                    border: 'none', cursor: 'pointer', color: '#fff',
+                    borderRadius: big ? 20 : 16, padding: big ? '16px 22px' : '12px 16px',
+                    fontFamily: FRED, fontWeight: 600, fontSize: big ? 19 : 15,
+                    display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 9,
+                    ...style
+                }}>{children}</button>
+        );
+    };
+
+    // Boton redondo del encabezado. 44px: el minimo que un dedo acierta.
+    const RoundBtn = ({ t, onClick, label, children, style }) => (
+        <button onClick={onClick} aria-label={label} className="g-tile"
+            style={{
+                '--c2': t.cardEdge, width: 44, height: 44, borderRadius: 14, flexShrink: 0,
+                background: t.card, border: 'none', color: t.ink2, cursor: 'pointer',
+                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                fontFamily: FRED, fontWeight: 700, fontSize: 15, ...style
+            }}>{children}</button>
+    );
+
+    // La P del encabezado: la salida rapida al portal.
+    const PBadge = ({ t, onClick }) => (
+        <button onClick={onClick} aria-label="Back to the portal" className="g-tile"
+            style={{
+                '--c2': t.purple.e, width: 44, height: 44, flexShrink: 0, borderRadius: 14, border: 'none',
+                background: `linear-gradient(150deg, ${t.purple.f}, ${t.purple.e})`, cursor: 'pointer',
+                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                color: '#fff', fontFamily: FRED, fontWeight: 700, fontSize: 19
+            }}>🥑</button>
+    );
+
+    const Ico = ({ d, size = 22, sw = 2.6, color = 'currentColor' }) => (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color}
+             strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round"><path d={d}/></svg>
+    );
+    const P_PAUSE = 'M8 5v14M16 5v14';
+    const P_SOUND = 'M4 9v6h4l5 4V5L8 9H4Zm12 .5a4 4 0 0 1 0 5m2.5-7.5a7 7 0 0 1 0 10';
+    const P_MUTE  = 'M4 9v6h4l5 4V5L8 9H4Zm11 1 5 5m0-5-5 5';
+    const P_REDO  = 'M3 12a9 9 0 1 0 3-6.7M3 4v5h5';
+
+    // ── Economía del reloj ───────────────────────────────────────────────
+    // Aquí la moneda de verdad no son las 🪙: es el TIEMPO. Todo castigo se
+    // cobra en segundos, y cada segundo que se va es la vaca subiendo por el
+    // rayo. Por eso no hay corazones — la vaca ES el corazón.
+    //
+    //   Palabra equivocada  −3 s   (puedes reintentar las veces que quieras)
+    //   Pista               −3 s   (aparece tras 2 fallos en la MISMA casilla)
+    //
+    // La pista cuesta EXACTAMENTE lo mismo que fallar: pedirla es cambiar un
+    // manotazo a ciegas por la respuesta, al mismo precio. Antes costaba más y
+    // llegaba al tercer fallo, pero eso se calibró contra relojes de 25–60 s;
+    // con 10–30 s, tres fallos (−9 s) ya te dejaban sin partida y la pista
+    // aparecía cuando ya no servía de nada.
+    const PENALTY_MS   = 3000;
+    const HINT_MS      = 3000;
+    const HINT_AFTER   = 2;      // fallos en la misma casilla antes de ofrecer pista
+
+    // Reloj por frase, proporcional al largo: una de 4 palabras y una de 9 no
+    // pueden valer lo mismo. El dashboard puede fijar uno plano con `seconds`.
+    // Son dos relojes sumados:
+    //   · Leer y entender  READ_PER_WORD por palabra — antes de mover la primera
+    //     ficha el alumno tiene que leer la frase completa, y eso crece con el
+    //     largo (una de 4 se capta de un vistazo, una de 10 no).
+    //   · Acomodar         PER_WORD por ficha — buscar y tocar cada una.
+    // Tope 35 s: con 30 el tiempo de lectura se lo comía el tope justo en las
+    // frases largas, que son las que lo necesitan. Se redondea al segundo para
+    // que el contador arranque en un número limpio.
+    const BASE_MS = 4000, READ_PER_WORD_MS = 600, PER_WORD_MS = 2000, MIN_MS = 10000, MAX_MS = 35000;
+    const timeFor = (n) => {
+        const ms = BASE_MS + n * READ_PER_WORD_MS + n * PER_WORD_MS;
+        return Math.min(MAX_MS, Math.max(MIN_MS, Math.ceil(ms / 1000) * 1000));
+    };
+
+    const COIN_OK      = 5;    // frase armada
+    const COIN_PERFECT = 10;   // sin un solo fallo y sin pista
+
+    // ── El rebaño ────────────────────────────────────────────────────────
+    // Las vacas SON las vidas. Cada frase que se te va del reloj es una vaca
+    // que la nave se lleva; sin rebaño, se acabó. `depth` 0 = cerquita
+    // (grande, abajo), 1 = al fondo (chica, más arriba).
+    const HERD = [
+        { id: 'c1', x: 13, depth: .72 },
+        { id: 'c2', x: 31, depth: .22 },
+        { id: 'c3', x: 50, depth: .95 },
+        { id: 'c4', x: 69, depth: .42 },
+        { id: 'c5', x: 87, depth: .08 },
+    ];
+    const UFO_BOTTOM  = 66;   // % del alto de la escena
+    const GROUND_BASE = 5;    // % donde pisa la vaca más cercana
+    const GROUND_SPAN = 15;   // % que sube el pasto hacia el fondo
+    const cowBase  = (c) => GROUND_BASE + c.depth * GROUND_SPAN;
+    const cowScale = (c) => 1 - c.depth * .32;
+
+    // ── Palabras ─────────────────────────────────────────────────────────
+    // El corte en fichas vive en periplo-grammar.js, no aquí: dashboard-holycow
+    // enseña la vista previa del rompecabezas con ESTA misma función. Dos copias
+    // = el teacher aprueba un banco viendo algo distinto de lo que se juega.
+    const parseWords = G.parseWords;
+
+    const shuffled = (arr) => {
+        const a = [...arr];
+        for (let i = a.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [a[i], a[j]] = [a[j], a[i]]; }
+        return a;
+    };
+    // Revuelve, pero NUNCA devuelve el orden original: un banco que ya viene
+    // ordenado es una frase regalada.
+    const makeChips = (words) => {
+        const base = words.map((w, i) => ({ id: `w${i}`, w }));
+        if (base.length < 2) return base;
+        for (let k = 0; k < 10; k++) {
+            const s = shuffled(base);
+            if (!s.every((c, i) => G.normalize(c.w) === G.normalize(words[i]))) return s;
+        }
+        return shuffled(base);
+    };
+
+    // ── Sonido (WebAudio, sin assets) ────────────────────────────────────
+    // UN SOLO AudioContext para toda la partida: los navegadores topan en ~6
+    // por pestaña y a partir de ahí el juego se queda mudo sin avisar.
+    let _actx = null;
+    const actx = () => {
+        try {
+            if (!_actx) _actx = new (window.AudioContext || window.webkitAudioContext)();
+            if (_actx.state === 'suspended') _actx.resume().catch(() => {});
+            return _actx;
+        } catch (e) { return null; }
+    };
+    // iOS solo deja crear/reanudar audio dentro de un gesto del usuario: se
+    // llama desde el botón de empezar y queda destrabado toda la sesión.
+    const unlockAudio = () => { actx(); };
+
+    // BUS MAESTRO — todo cuelga de aquí. Con el drone y la música corriendo en
+    // continuo ya no basta con no llamar a los efectos: hace falta un punto
+    // único donde bajarle a todo de golpe.
+    let _master = null;
+    const master = () => {
+        const c = actx(); if (!c) return null;
+        if (!_master) { _master = c.createGain(); _master.gain.value = .9; _master.connect(c.destination); }
+        return _master;
+    };
+
+    const shape = (g, t0, peak, attack, decay) => {
+        g.gain.setValueAtTime(0.0001, t0);
+        g.gain.exponentialRampToValueAtTime(Math.max(peak, .0002), t0 + attack);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + attack + decay);
+    };
+    const tone = (c, t0, { freq, type = 'sine', peak = .2, decay = .2, glideTo = null, dest = null }) => {
+        const o = c.createOscillator(), g = c.createGain();
+        o.type = type; o.frequency.setValueAtTime(freq, t0);
+        if (glideTo) o.frequency.exponentialRampToValueAtTime(glideTo, t0 + decay);
+        o.connect(g); g.connect(dest || master());
+        shape(g, t0, peak, .004, decay);
+        o.start(t0); o.stop(t0 + decay + .06);
+    };
+    const noiseHit = (c, t0, { freq, q, type, peak, decay, dur, dest = null }) => {
+        const len = Math.max(1, Math.floor(c.sampleRate * dur));
+        const buf = c.createBuffer(1, len, c.sampleRate);
+        const d = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+        const src = c.createBufferSource(); src.buffer = buf;
+        const f = c.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
+        const g = c.createGain();
+        src.connect(f); f.connect(g); g.connect(dest || master());
+        shape(g, t0, peak, .002, decay);
+        src.start(t0); src.stop(t0 + dur);
+    };
+    const beep = (freq, dur, type = 'sine', vol = .2) => { const c = actx(); if (!c) return; tone(c, c.currentTime, { freq, type, peak: vol, decay: dur }); };
+
+    // PALABRA COLOCADA — láser. Barrido descendente rapidísimo ("pew") con una
+    // chispa de aire encima. El tono base SUBE con la posición en la frase: armar
+    // la oración suena a escala que trepa, y eso solo pasa cuando vas ganando.
+    const playLaser = (step = 0) => {
+        const c = actx(); if (!c) return; const t = c.currentTime;
+        const base = 700 * Math.pow(2, Math.min(step, 11) / 12);
+        const o  = c.createOscillator(); o.type = 'sawtooth';
+        o.frequency.setValueAtTime(base * 2.7, t);
+        o.frequency.exponentialRampToValueAtTime(base * .5, t + .14);
+        const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = base * 1.6; bp.Q.value = 2.6;
+        const g  = c.createGain();
+        o.connect(bp); bp.connect(g); g.connect(master());
+        shape(g, t, .22, .002, .14);
+        o.start(t); o.stop(t + .22);
+        noiseHit(c, t, { freq: base * 3.2, q: 2.4, type: 'bandpass', peak: .09, decay: .05, dur: .07 });
+    };
+    // PALABRA EQUIVOCADA — zumbido feo y corto. Es −3 s, tiene que doler.
+    const playWrong = () => { const c = actx(); if (!c) return; const t = c.currentTime;
+        tone(c, t, { freq: 190, type: 'square', peak: .2, decay: .18, glideTo: 96 });
+        noiseHit(c, t, { freq: 320, q: .9, type: 'lowpass', peak: .2, decay: .1, dur: .14 });
+    };
+    // LA PIEDRA VOLANDO — silbido que sube mientras se acerca al casco.
+    const playThrow = () => { const c = actx(); if (!c) return; const t = c.currentTime;
+        const len = Math.floor(c.sampleRate * .5);
+        const buf = c.createBuffer(1, len, c.sampleRate);
+        const d = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+        const src = c.createBufferSource(); src.buffer = buf;
+        const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 5.5;
+        bp.frequency.setValueAtTime(380, t);
+        bp.frequency.exponentialRampToValueAtTime(2100, t + .45);   // se acerca = sube
+        const g = c.createGain();
+        src.connect(bp); bp.connect(g); g.connect(master());
+        shape(g, t, .16, .18, .3);
+        src.start(t); src.stop(t + .5);
+    };
+
+    // PIEDRA CONTRA EL CASCO — metal golpeado. Es el premio de la frase, así que
+    // suena en tres capas: el golpe seco, la campana inarmónica del casco (cinco
+    // parciales que NO son múltiplos enteros: eso es lo que hace "metal" y no
+    // "nota"), y la metralla que repiquetea después.
+    const playClang = () => { const c = actx(); if (!c) return; const t = c.currentTime;
+        noiseHit(c, t, { freq: 2600, q: 1.1, type: 'bandpass', peak: .34, decay: .09, dur: .18 });
+        [[740, .22, 1.1], [1109, .17, .9], [1687, .13, .72], [2412, .09, .55], [3390, .05, .4]]
+            .forEach(([f, p, d], i) => tone(c, t + .003 * i, { freq: f, type: 'sine', peak: p, decay: d }));
+        tone(c, t, { freq: 130, type: 'sine', peak: .24, decay: .22, glideTo: 62 });
+        // metralla: chispazos al azar que se apagan
+        for (let i = 0; i < 7; i++) {
+            const dt = .09 + Math.random() * .55;
+            noiseHit(c, t + dt, { freq: 1800 + Math.random() * 2600, q: 3, type: 'bandpass',
+                                  peak: .07 * (1 - dt), decay: .05, dur: .07 });
+        }
+    };
+
+    // LA NAVE SE QUEJA — el motor pierde el eje tras el golpe: dos sierras
+    // desafinadas cayendo y volviendo a subir. Es el "wooooo" del platillo.
+    const playWobble = () => { const c = actx(); if (!c) return; const t = c.currentTime;
+        [[420, .09], [426, .08]].forEach(([f, p]) => {
+            const o = c.createOscillator(); o.type = 'sawtooth';
+            o.frequency.setValueAtTime(f, t);
+            o.frequency.exponentialRampToValueAtTime(f * .45, t + .5);
+            o.frequency.exponentialRampToValueAtTime(f * .82, t + 1.05);
+            const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1300;
+            const g = c.createGain();
+            o.connect(lp); lp.connect(g); g.connect(master());
+            shape(g, t, p, .04, 1.05);
+            o.start(t); o.stop(t + 1.2);
+        });
+    };
+    // ZUMBIDO DEL RAYO — se enciende al fijar una vaca nueva.
+    const playBeam = () => { const c = actx(); if (!c) return; const t = c.currentTime;
+        tone(c, t, { freq: 120, type: 'sawtooth', peak: .13, decay: .55, glideTo: 340 });
+        tone(c, t + .05, { freq: 900, type: 'sine', peak: .07, decay: .4, glideTo: 1500 });
+    };
+    // ABDUCCIÓN — la nave se la tragó. Sirena descendente + succión.
+    const playAbduct = () => { const c = actx(); if (!c) return; const t = c.currentTime;
+        tone(c, t, { freq: 1200, type: 'sawtooth', peak: .16, decay: .8, glideTo: 110 });
+        tone(c, t + .1, { freq: 700, type: 'square', peak: .1, decay: .6, glideTo: 90 });
+        noiseHit(c, t + .55, { freq: 500, q: 1.4, type: 'bandpass', peak: .22, decay: .25, dur: .4 });
+    };
+    // MUUU — tres formantes graves con vibrato: no es un beep, se reconoce como
+    // animal. `pitch` (0.8–1.3) hace que no todas las vacas suenen igual, y `vol`
+    // separa a la que acabas de salvar (cerca) de las que mugen en el fondo.
+    const playMoo = (pitch = 1, vol = 1) => {
+        const c = actx(); if (!c) return; const t = c.currentTime;
+        const lfo = c.createOscillator(), lg = c.createGain();
+        lfo.frequency.value = 5 + Math.random() * 1.6; lg.gain.value = 7; lfo.connect(lg);
+        [[146, .22, .55], [292, .12, .5], [438, .05, .4]].forEach(([f0, p, d]) => {
+            const f = f0 * pitch;
+            const o = c.createOscillator(), g = c.createGain();
+            o.type = 'sawtooth'; o.frequency.setValueAtTime(f, t);
+            o.frequency.exponentialRampToValueAtTime(f * .78, t + d);
+            lg.connect(o.frequency);
+            const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 900 * pitch;
+            o.connect(lp); lp.connect(g); g.connect(master());
+            shape(g, t, p * vol, .07, d);
+            o.start(t); o.stop(t + d + .1);
+        });
+        lfo.start(t); lfo.stop(t + .8);
+    };
+    // Una vaca cualquiera del fondo. Se llama sola cada tantos segundos: el pasto
+    // tiene que sonar habitado, si no la escena es un dibujo bonito y mudo.
+    const playAmbientMoo = () => playMoo(.82 + Math.random() * .5, .34);
+
+    const playTick = () => beep(1180, .05, 'square', .12);
+    const playFlee = () => { const c = actx(); if (!c) return; const t = c.currentTime;
+        tone(c, t, { freq: 180, type: 'sawtooth', peak: .18, decay: 1.5, glideTo: 2400 });
+        tone(c, t, { freq: 90, type: 'sine', peak: .14, decay: 1.3, glideTo: 1200 });
+    };
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // DRONE DEL PLATILLO — sonido continuo, no un efecto
+    // ═══════════════════════════════════════════════════════════════════════
+    // Dos sierras DESAFINADAS entre sí (57 y 57.7 Hz): la diferencia produce un
+    // batimiento de ~0.7 Hz que es exactamente el "wob-wob" de nave. Encima, un
+    // LFO lentísimo barre el filtro para que el motor respire, y un sine agudo
+    // con vibrato hace el zumbido del rayo. Vive mientras el rayo esté encendido.
+    let _drone = null;
+    const startDrone = () => {
+        const c = actx(); if (!c || _drone) return;
+        const t = c.currentTime;
+        const out = c.createGain();
+        out.gain.setValueAtTime(.0001, t);
+        out.gain.exponentialRampToValueAtTime(.055, t + 1.1);
+        out.connect(master());
+
+        const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 420; lp.Q.value = 5;
+        const o1 = c.createOscillator(); o1.type = 'sawtooth'; o1.frequency.value = 57;
+        const o2 = c.createOscillator(); o2.type = 'sawtooth'; o2.frequency.value = 57.7;
+        o1.connect(lp); o2.connect(lp); lp.connect(out);
+
+        const lfo = c.createOscillator(); lfo.type = 'sine'; lfo.frequency.value = .22;
+        const lfoG = c.createGain(); lfoG.gain.value = 165;
+        lfo.connect(lfoG); lfoG.connect(lp.frequency);
+
+        const hi = c.createOscillator(); hi.type = 'sine'; hi.frequency.value = 1180;
+        const hiG = c.createGain(); hiG.gain.value = .013;
+        const hiLfo = c.createOscillator(); hiLfo.frequency.value = 6.4;
+        const hiLfoG = c.createGain(); hiLfoG.gain.value = 26;
+        hiLfo.connect(hiLfoG); hiLfoG.connect(hi.frequency);
+        hi.connect(hiG); hiG.connect(out);
+
+        const nodes = [o1, o2, lfo, hi, hiLfo];
+        nodes.forEach(n => { try { n.start(t); } catch (e) {} });
+        _drone = { out, nodes };
+    };
+    const stopDrone = () => {
+        const d = _drone; if (!d) return;
+        _drone = null;
+        const c = actx();
+        try {
+            const t = c.currentTime;
+            d.out.gain.cancelScheduledValues(t);
+            d.out.gain.setValueAtTime(Math.max(d.out.gain.value, .0001), t);
+            d.out.gain.exponentialRampToValueAtTime(.0001, t + .4);
+        } catch (e) {}
+        setTimeout(() => d.nodes.forEach(n => { try { n.stop(); } catch (e) {} }), 600);
+    };
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // MUSIQUITA — loop de 16 corcheas, pentatónica menor de La
+    // ═══════════════════════════════════════════════════════════════════════
+    // Pentatónica menor: no tiene un solo intervalo que choque, así que puede
+    // repetirse durante toda la partida sin cansar ni pelearse con los efectos.
+    // El scheduler es el patrón clásico de WebAudio: un setInterval GRUESO que
+    // solo agenda por adelantado, porque el reloj de JS se atora y el de audio
+    // no — si cada nota se disparara desde un setTimeout, el ritmo cojearía en
+    // cuanto React repintara.
+    const MUSIC_BPM = 96;
+    const ROOT = 55;                                   // La1
+    // El hi-hat va en TODAS las corcheas (acentuado en los tiempos fuertes): es
+    // lo que hace que el loop tenga pulso en vez de sonar a notas sueltas. El
+    // lead entra a contratiempo en varios pasos para que no caiga todo junto
+    // con el bajo — con los tres patrones alineados, el loop se sentía plano.
+    const BASS_PAT = [0, null, null, null,   0, null, null, null,   3, null, null, null,   5, null, 3, null];
+    const LEAD_PAT = [12, null, 15, 19,   null, 15, 12, null,   15, null, 12, 10,   null, 12, 15, 19];
+    const HAT_PAT  = [1, 0, 1, 0,   1, 0, 1, 0,   1, 0, 1, 0,   1, 0, 1, 1];
+
+    const musicStep = (c, bus, i, t) => {
+        const b = BASS_PAT[i];
+        if (b != null) {
+            const o = c.createOscillator(); o.type = 'triangle';
+            o.frequency.value = ROOT * Math.pow(2, b / 12);
+            const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 320;
+            const g = c.createGain();
+            o.connect(lp); lp.connect(g); g.connect(bus);
+            shape(g, t, .5, .012, .42);
+            o.start(t); o.stop(t + .55);
+        }
+        const l = LEAD_PAT[i];
+        if (l != null) {
+            const o = c.createOscillator(); o.type = 'square';
+            o.frequency.value = ROOT * 4 * Math.pow(2, l / 12);
+            const lp = c.createBiquadFilter(); lp.type = 'lowpass';
+            lp.frequency.setValueAtTime(2800, t);
+            lp.frequency.exponentialRampToValueAtTime(650, t + .22);   // pluck
+            const g = c.createGain();
+            o.connect(lp); lp.connect(g); g.connect(bus);
+            shape(g, t, .16, .005, .2);
+            o.start(t); o.stop(t + .3);
+        }
+        const h = HAT_PAT[i];
+        if (h != null) noiseHit(c, t, { freq: 7600, q: .8, type: 'highpass',
+                                        peak: h ? .05 : .022, decay: .03, dur: .05, dest: bus });
+    };
+
+    // Volumen de la música: el normal y el de "susurro" mientras habla la voz.
+    // Son los dos únicos números que hay que mover si la mezcla no convence.
+    // Referencia de Israel: si la voz es un 10, la música es un 3-4.
+    const MUSIC_FULL = .20;
+    const MUSIC_DUCK = .035;
+
+    let _music = null;
+    let _ducked = false;
+    const startMusic = () => {
+        const c = actx(); if (!c || _music) return;
+        const t = c.currentTime;
+        _ducked = false;
+        const bus = c.createGain();
+        bus.gain.setValueAtTime(.0001, t);
+        bus.gain.exponentialRampToValueAtTime(MUSIC_FULL, t + 2.5);   // entra sin avisar
+        bus.connect(master());
+        const SPB = 60 / MUSIC_BPM / 2;                        // corcheas
+        const st = { bus, step: 0, next: t + .15, timer: null };
+        const tick = () => {
+            const now = c.currentTime;
+            while (st.next < now + .25) {                       // ventana de anticipación
+                musicStep(c, bus, st.step, st.next);
+                st.next += SPB;
+                st.step = (st.step + 1) % 16;
+            }
+        };
+        st.timer = setInterval(tick, 30);
+        tick();
+        _music = st;
+    };
+    const stopMusic = () => {
+        const m = _music; if (!m) return;
+        _music = null;
+        clearInterval(m.timer);
+        const c = actx();
+        try {
+            const t = c.currentTime;
+            m.bus.gain.cancelScheduledValues(t);
+            m.bus.gain.setValueAtTime(Math.max(m.bus.gain.value, .0001), t);
+            m.bus.gain.exponentialRampToValueAtTime(.0001, t + .6);
+        } catch (e) {}
+    };
+    // DUCKING — la música se hace a un lado cuando habla la voz y vuelve sola.
+    // Antes sonaban encimadas: la frase en inglés (que es LO que hay que oír)
+    // competía con la música al mismo volumen justo en el momento del acierto.
+    // Baja rápido (180 ms, para no comerse la primera sílaba) y sube lento
+    // (500 ms, para que el regreso no se sienta como un brinco).
+    const duckMusic = (on) => {
+        const m = _music, c = actx();
+        if (!m || !c || _ducked === on) return;
+        _ducked = on;
+        try {
+            const t = c.currentTime;
+            m.bus.gain.cancelScheduledValues(t);
+            m.bus.gain.setValueAtTime(Math.max(m.bus.gain.value, .0001), t);
+            m.bus.gain.exponentialRampToValueAtTime(on ? MUSIC_DUCK : MUSIC_FULL, t + (on ? .18 : .5));
+        } catch (e) {}
+    };
+
+    const stopAllAudio = () => { stopDrone(); stopMusic(); };
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // MOCK — se usa sin ?id=. En producción el banco lo arma dashboard-holycow.
+    // ═══════════════════════════════════════════════════════════════════════
+    const MOCK = {
+        title: 'Present Simple & conectores',
+        phrases: [
+            // OJO con el español de estas frases: NUNCA lleva pronombre sujeto.
+            // Las fichas ya dicen quién es ("She"), así que escribir "Ella quiere
+            // comer" sería regalar en español lo que se está enseñando en inglés.
+            { es: "Quiere comer",                                       en: ["She wants to eat"] },
+            { es: "Mi mamá cocina muy bien",                            en: ["My mom cooks very well"] },
+            // Dos acomodos buenos con las mismas fichas: el adverbial se mueve de
+            // punta a punta. El juego acepta cualquiera de los dos.
+            { es: "Nunca toma café por la noche",                      en: ["He never drinks coffee at night", "At night he never drinks coffee"] },
+            { es: "No me gusta el clima frío",                          en: ["I don't like cold weather"] },
+            { es: "¿Dónde trabaja tu hermano?",                         en: ["Where does your brother work?"] },
+            { es: "Siempre llego temprano a la oficina",                en: ["I always arrive early at the office"] },
+            { es: "Quiere comer porque tiene mucha hambre",             en: ["She wants to eat because she is very hungry"] },
+            { es: "¿Puedes ayudarme con esta tarea?",                   en: ["Can you help me with this homework?"] },
+            { es: "No vamos al cine los lunes",                        en: ["We don't go to the cinema on Mondays", "On Mondays we don't go to the cinema"] },
+            { es: "Deberías descansar porque estás muy cansado",        en: ["You should rest because you are very tired"] },
+            { es: "¿Cuántos hermanos tienes?",                          en: ["How many brothers do you have?"] },
+            { es: "Están estudiando porque tienen un examen importante", en: ["They are studying because they have an important exam"] },
+        ]
+    };
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // ARTE — todo SVG y CSS, cero assets externos
+    // ═══════════════════════════════════════════════════════════════════════
+
+    // ── La vaca ──────────────────────────────────────────────────────────
+    // De perfil, mirando a la izquierda. Tiene que leerse a 30px: por eso las
+    // manchas son pocas y grandes, y el hocico rosa es lo primero que se ve.
+    const Cow = React.memo(({ size = 52, scared = false }) => (
+        <svg width={size} height={size * .8} viewBox="0 0 68 54" className="block overflow-visible"
+             style={{ filter: 'drop-shadow(0 3px 4px rgba(0,0,0,.55))' }}>
+            {/* patas traseras (más oscuras: quedan del otro lado del cuerpo) */}
+            <g fill="#d6d3d1">
+                <rect x="46" y="32" width="5.5" height="17" rx="2" />
+                <rect x="26" y="32" width="5.5" height="17" rx="2" />
+            </g>
+            <g fill="#1c1917">
+                <rect x="46" y="45" width="5.5" height="4.5" rx="1.6" />
+                <rect x="26" y="45" width="5.5" height="4.5" rx="1.6" />
+            </g>
+            {/* cola */}
+            <path d="M57 20 Q65 26 62 38" stroke="#1c1917" strokeWidth="2.4" fill="none" strokeLinecap="round" />
+            <ellipse cx="62" cy="40" rx="2.6" ry="3.4" fill="#1c1917" />
+            {/* cuerpo */}
+            <rect x="16" y="13" width="43" height="24" rx="12" fill="#fafaf9" />
+            {/* manchas */}
+            <ellipse cx="36" cy="21" rx="9" ry="6.5" fill="#1c1917" />
+            <ellipse cx="52" cy="30" rx="6" ry="4.6" fill="#1c1917" />
+            <ellipse cx="24" cy="31" rx="4.5" ry="3.4" fill="#1c1917" />
+            {/* ubre */}
+            <ellipse cx="32" cy="37" rx="5.5" ry="3.6" fill="#fb7185" />
+            {/* patas delanteras */}
+            <g fill="#fafaf9">
+                <rect x="38" y="32" width="6" height="18" rx="2.2" />
+                <rect x="19" y="32" width="6" height="18" rx="2.2" />
+            </g>
+            <g fill="#1c1917">
+                <rect x="38" y="46" width="6" height="4.5" rx="1.6" />
+                <rect x="19" y="46" width="6" height="4.5" rx="1.6" />
+            </g>
+            {/* oreja + cuernito */}
+            <ellipse cx="19" cy="12" rx="4.6" ry="2.8" fill="#e7e5e4" transform="rotate(-32 19 12)" />
+            <path d="M12 9 Q10 4 13.5 3.5 Q13 7 15 9 Z" fill="#e7dcc0" />
+            {/* cabeza */}
+            <ellipse cx="14" cy="20" rx="10" ry="9" fill="#fafaf9" />
+            <ellipse cx="10" cy="14" rx="4.4" ry="3.4" fill="#1c1917" />
+            {/* hocico */}
+            <ellipse cx="7.5" cy="26" rx="7" ry="5.2" fill="#fb7185" />
+            <ellipse cx="5" cy="25.5" rx="1.3" ry="1.7" fill="#9f1239" />
+            <ellipse cx="10" cy="26.2" rx="1.3" ry="1.7" fill="#9f1239" />
+            {/* ojo — se abre de par en par cuando la están jalando */}
+            {scared ? (
+                <>
+                    <ellipse cx="15" cy="18" rx="3.1" ry="3.4" fill="#fff" />
+                    <circle cx="15" cy="18.6" r="1.7" fill="#0c0a09" />
+                </>
+            ) : (
+                <circle cx="15" cy="18" r="2" fill="#0c0a09" />
+            )}
+        </svg>
+    ));
+
+    // ── El platillo ──────────────────────────────────────────────────────
+    const Ufo = React.memo(({ size = 190, flash = false }) => (
+        <svg width={size} height={size * .46} viewBox="0 0 200 92" className="block overflow-visible">
+            <defs>
+                <linearGradient id="hcHull" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%"   stopColor="#e2e8f0" />
+                    <stop offset="42%"  stopColor="#94a3b8" />
+                    <stop offset="70%"  stopColor="#475569" />
+                    <stop offset="100%" stopColor="#1e293b" />
+                </linearGradient>
+                <radialGradient id="hcDome" cx="34%" cy="24%" r="76%">
+                    <stop offset="0%"   stopColor="#ecfeff" stopOpacity=".95" />
+                    <stop offset="45%"  stopColor="#67e8f9" stopOpacity=".7" />
+                    <stop offset="100%" stopColor="#0e7490" stopOpacity=".85" />
+                </radialGradient>
+                <radialGradient id="hcEmit" cx="50%" cy="35%" r="70%">
+                    <stop offset="0%"   stopColor="#f7fee7" />
+                    <stop offset="55%"  stopColor="#bef264" />
+                    <stop offset="100%" stopColor="#65a30d" stopOpacity=".2" />
+                </radialGradient>
+            </defs>
+
+            {/* halo del casco */}
+            <ellipse cx="100" cy="46" rx="98" ry="26" fill="#a3e635" opacity=".12" />
+
+            {/* cúpula */}
+            <path d="M63 42 A38 32 0 0 1 137 42 Z" fill="url(#hcDome)" />
+            <path d="M74 38 A26 22 0 0 1 96 24" stroke="#fff" strokeOpacity=".65" strokeWidth="3" fill="none" strokeLinecap="round" />
+            {/* silueta del tripulante — se nota poquito, y por eso da gracia */}
+            <ellipse cx="100" cy="33" rx="8" ry="9" fill="#365314" opacity=".55" />
+            <circle cx="97" cy="31" r="1.7" fill="#d9f99d" opacity=".9" />
+            <circle cx="103.5" cy="31" r="1.7" fill="#d9f99d" opacity=".9" />
+
+            {/* casco */}
+            <ellipse cx="100" cy="46" rx="94" ry="15" fill="url(#hcHull)" />
+            <ellipse cx="100" cy="42.5" rx="88" ry="9.5" fill="#cbd5e1" opacity=".55" />
+            <ellipse cx="100" cy="41" rx="60" ry="5" fill="#f1f5f9" opacity=".35" />
+
+            {/* focos */}
+            {[22, 44, 70, 100, 130, 156, 178].map((x, i) => (
+                <circle key={x} cx={x} cy="51" r="4.2" fill="#bef264"
+                        style={{ animation: `lampBlink 1.15s ease-in-out ${i * .13}s infinite` }} />
+            ))}
+
+            {/* emisor del rayo */}
+            <ellipse cx="100" cy="59" rx="20" ry="7.5" fill="url(#hcEmit)" />
+            <ellipse cx="100" cy="59" rx="34" ry="11" fill="#a3e635" opacity=".2" />
+
+            {/* fogonazo al tragarse una vaca */}
+            {flash && <ellipse className="hull-flash" cx="100" cy="46" rx="98" ry="30" fill="#f7fee7" />}
+        </svg>
+    ));
+
+    // ── La piedra ────────────────────────────────────────────────────────
+    const Rock = () => (
+        <svg width="30" height="28" viewBox="0 0 30 28" className="block"
+             style={{ filter: 'drop-shadow(0 2px 3px rgba(0,0,0,.7))' }}>
+            <path d="M5 12 L11 3 L22 4 L28 13 L23 24 L10 25 Z" fill="#78716c" />
+            <path d="M11 3 L22 4 L18 13 Z" fill="#a8a29e" />
+            <path d="M18 13 L23 24 L10 25 Z" fill="#57534e" />
+        </svg>
+    );
+
+    // ── Fondo del rancho ─────────────────────────────────────────────────
+    const Backdrop = React.memo(({ stars }) => (
+        <>
+            {stars.map(s => (
+                <div key={s.k} className="absolute rounded-full bg-white pointer-events-none"
+                     style={{ left: `${s.x}%`, top: `${s.y}%`, width: s.r, height: s.r, opacity: .5,
+                              animation: `twinkle ${s.d}s ease-in-out ${s.g}s infinite` }} />
+            ))}
+
+            {/* luna */}
+            <div className="absolute right-[8%] top-[9%] w-11 h-11 rounded-full pointer-events-none"
+                 style={{ background: 'radial-gradient(circle at 36% 32%, #fefce8 0%, #fde68a 62%, #d6c48a 100%)',
+                          boxShadow: '0 0 42px 12px rgba(254,249,195,.18)' }} />
+
+            {/* cerros al fondo */}
+            <svg className="absolute bottom-[15%] left-0 w-full h-[22%] pointer-events-none" viewBox="0 0 400 100" preserveAspectRatio="none">
+                <path d="M0 100 L44 52 L92 74 L138 40 L190 72 L242 46 L296 76 L348 54 L400 78 L400 100 Z" fill="#0b1a2b" opacity=".85" />
+                <path d="M0 100 L38 76 L86 88 L140 66 L196 86 L252 70 L310 90 L362 74 L400 88 L400 100 Z" fill="#071320" />
+            </svg>
+
+            {/* granero, para que el pasto tenga dueño */}
+            <svg className="absolute left-[2%] bottom-[16%] w-[15%] max-w-[86px] pointer-events-none" viewBox="0 0 60 46">
+                <path d="M4 20 L30 4 L56 20 L56 44 L4 44 Z" fill="#3f1d1d" />
+                <path d="M4 20 L30 4 L56 20 L50 20 L30 9 L10 20 Z" fill="#7f1d1d" />
+                <rect x="24" y="30" width="12" height="14" fill="#111827" />
+                <rect x="12" y="26" width="7" height="6" fill="#fbbf24" opacity=".75" />
+                <rect x="41" y="26" width="7" height="6" fill="#fbbf24" opacity=".55" />
+            </svg>
+
+            {/* pasto */}
+            <div className="absolute bottom-0 left-0 right-0 pointer-events-none"
+                 style={{ height: '22%',
+                          background: 'linear-gradient(180deg, #14532d 0%, #052e16 42%, #021409 100%)',
+                          boxShadow: 'inset 0 3px 0 rgba(74,222,128,.22)' }} />
+            {/* cerca */}
+            <div className="absolute left-0 right-0 pointer-events-none flex justify-between px-1" style={{ bottom: '19%' }}>
+                {Array.from({ length: 16 }, (_, i) => (
+                    <div key={i} className="w-[3px] h-4 rounded-sm bg-stone-800/80" />
+                ))}
+            </div>
+        </>
+    ));
+
+    // ═══════════════════════════════════════════════════════════════════════
+    function HolyCowApp() {
+        const [bank, setBank]           = useState(null);
+        const [loading, setLoading]     = useState(true);
+        const [deck, setDeck]           = useState([]);
+        const [gameState, setGameState] = useState('welcome'); // welcome | playing | victory | defeat
+        // Sub-fase DENTRO de la partida. El reloj SOLO corre en 'ordering': las
+        // demás son cinemáticas y sería trampa cobrar tiempo mientras el alumno
+        // no puede hacer nada.
+        const [phase, setPhase]         = useState('ordering'); // ordering | solved | lost | finale
+
+        const [idx, setIdx]             = useState(0);
+        const [chips, setChips]         = useState([]);   // [{id,w}] revueltos
+        const [placed, setPlaced]       = useState([]);   // ids consumidos, EN ORDEN
+        const [msLeft, setMsLeft]       = useState(0);
+        const [msTotal, setMsTotal]     = useState(1);
+
+        const [cows, setCows]           = useState(HERD.map(c => ({ ...c, alive: true })));
+        const [targetId, setTargetId]   = useState(HERD[0].id);
+        const [beamOn, setBeamOn]       = useState(true);
+        const [absorbing, setAbsorbing] = useState(false);
+        const [hullFlash, setHullFlash] = useState(false);
+        const [rock, setRock]           = useState(false);
+        const [ufoHit, setUfoHit]       = useState(false);
+
+        const [wrongAt, setWrongAt]     = useState(0);    // fallos en la casilla actual
+        const [hintId, setHintId]       = useState(null);
+        const [hinted, setHinted]       = useState(false);
+        const [mistakes, setMistakes]   = useState(0);
+        const [badChip, setBadChip]     = useState(null);
+        const [panelHit, setPanelHit]   = useState(false);
+
+        const [coins, setCoins]         = useState(0);
+        const [perfects, setPerfects]   = useState(0);
+        const [results, setResults]     = useState([]);   // true = frase armada
+        // El sonido dejó de ser un interruptor de este juego: es la preferencia
+        // global que se prende y apaga desde la hoja de Pausa (periplo-sound.js).
+        // Aquí solo se refleja, para que los efectos sigan consultando `muted`.
+        const [muted, setMuted]         = useState(() => !!(window.PERIPLO_SOUND && window.PERIPLO_SOUND.isMuted()));
+        useEffect(() => window.PERIPLO_SOUND && window.PERIPLO_SOUND.subscribe(setMuted), []);
+        const [paused, setPaused]       = useState(false);
+        const [viewportH, setViewportH] = useState(null);
+        const [t, setThemeKey]          = useTheme();   // tema compartido con el portal
+
+        const timers = useRef([]);
+        const clearTimers = () => { timers.current.forEach(clearTimeout); timers.current = []; };
+        const later = (fn, ms) => { timers.current.push(setTimeout(fn, ms)); };
+        useEffect(() => () => clearTimers(), []);
+
+        // Espejo del rebaño. Las cinemáticas corren dentro de setTimeout y ahí el
+        // `cows` que capturó el closure ya puede estar viejo; leerlo del ref es la
+        // única forma de saber qué vacas siguen vivas SIN meter efectos dentro de
+        // un updater de setState (React puede ejecutar un updater dos veces).
+        const cowsRef = useRef(cows);
+        useEffect(() => { cowsRef.current = cows; }, [cows]);
+
+        // La P del encabezado. El alumno NUNCA llega al hub del teacher, pero sí
+        // vuelve a SU portal: desde que la badge es botón (frame del portal), dejarla
+        // muerta en modo alumno era un botón que se ve tocable y no hace nada.
+        // Mismo comportamiento que darts.
+        const goBack = () => {
+            if (FROM_BOOK) { window.location.href = window.PERIPLO_HOME_URL || 'student_book.html'; return; }
+            if (STUDENT) {
+                const S = window.PeriploSolo;
+                // Si venía de una misión del Patio, exit() la cierra SIN contarla como
+                // jugada. Solo se llama cuando de verdad va a navegar.
+                if (S && S.exit && ((S.isActive && S.isActive()) || (S.isStudent && S.isStudent()))) { S.exit(); return; }
+                window.location.href = 'student_portal.html';
+                return;
+            }
+            window.location.href = 'libro.html';
+        };
+
+        // Campo de estrellas: se calcula UNA vez. Dentro del render, cada
+        // repintado del reloj (10 por segundo) las movería de lugar.
+        const stars = useMemo(() => Array.from({ length: 46 }, (_, k) => ({
+            k, x: Math.random() * 100, y: Math.random() * 62,
+            r: Math.random() < .78 ? 1.5 : 2.5,
+            d: 2 + Math.random() * 3.5, g: Math.random() * 4
+        })), []);
+
+        // ── Carga del banco ──────────────────────────────────────────────
+        useEffect(() => {
+            const load = async () => {
+                try {
+                    // Holy Guac: el banco viene de es/hg-bancos.js. Dentro del motor se conserva su forma
+                    // original: `es` = lo que se lee en el letrero (aquí, el inglés) y `en` = las
+                    // respuestas (aquí, el español). `trap` = la ficha trampa.
+                    const d = (window.HG_BANCOS || {})[BANK_ID] || {};
+                    await window.HG_VOZ.ready;
+                    const phrases = (d.phrases || []).map(p => ({ es: p.en, en: [p.es], trap: p.trap }));
+                    setBank({ title: d.title || 'Holy Cow!', phrases, seconds: d.seconds || 0, play: d.play || 0 });
+                } catch (e) { console.error(e); setBank(MOCK); }
+                setLoading(false);
+            };
+            load();
+        }, []);
+
+        // Alto visible real. Aquí no hay teclado (todo se juega a toques), pero
+        // la barra del navegador móvil sí se mueve y 100vh la ignora.
+        useEffect(() => {
+            const vv = window.visualViewport;
+            if (!vv) return;
+            const onResize = () => setViewportH(vv.height);
+            vv.addEventListener('resize', onResize);
+            vv.addEventListener('scroll', onResize);
+            onResize();
+            return () => { vv.removeEventListener('resize', onResize); vv.removeEventListener('scroll', onResize); };
+        }, []);
+
+        // ── Datos derivados de la frase en turno ─────────────────────────
+        // `orders` son TODOS los órdenes que el teacher marcó como correctos —
+        // todos con las mismas fichas. El primero es el canónico: de él salen
+        // las fichas y con él se lee la frase si se pierde la vaca.
+        const item   = deck[idx] || null;
+        const orders = useMemo(() => G.validOrders(item?.en || []), [item]);
+        const answer = orders[0] || '';
+        const { words, tail } = useMemo(() => parseWords(answer), [answer]);
+        const orderWords = useMemo(() => orders.map(o => parseWords(o).words), [orders]);
+
+        // Lo que ya se colocó, en palabras (no en ids): es contra esto que se
+        // decide qué órdenes siguen en pie.
+        const placedWords = useMemo(
+            () => placed.map(id => (chips.find(c => c.id === id) || {}).w || ''),
+            [placed, chips]);
+
+        // Órdenes que TODAVÍA cuadran con lo colocado. Empieza siendo la lista
+        // completa y se va podando con cada ficha: al colocar "Yesterday" se
+        // caen los órdenes que no empiezan así, y a partir de ahí solo se
+        // acepta lo que siga a esa apertura.
+        const live = useMemo(() => orderWords.filter(o =>
+            o.length === words.length &&
+            placedWords.every((w, i) => G.normalize(o[i]) === G.normalize(w))
+        ), [orderWords, placedWords, words.length]);
+
+        // Las fichas que valen AHORA. Con un solo orden es una sola; con varios,
+        // todas las que abren un orden vivo distinto.
+        const acceptable = useMemo(
+            () => new Set(live.map(o => G.normalize(o[placedWords.length] || '')).filter(Boolean)),
+            [live, placedWords.length]);
+
+        const remaining = useMemo(() => chips.filter(c => !placed.includes(c.id)), [chips, placed]);
+        const aliveCows = useMemo(() => cows.filter(c => c.alive), [cows]);
+        const target = cows.find(c => c.id === targetId) || null;
+
+        // Altura de la vaca en el rayo. En 'ordering' la manda el reloj; en las
+        // cinemáticas la fija la fase, con su propia duración de transición.
+        const rawLift = msTotal > 0 ? Math.min(1, Math.max(0, 1 - msLeft / msTotal)) : 0;
+        const lift    = phase === 'ordering' ? rawLift : (phase === 'lost' ? 1 : 0);
+        const liftMs  = phase === 'ordering' ? 240 : (phase === 'lost' ? 200 : 950);
+
+        const speak = useCallback((text, audioUrl) => {
+            // Sin `muted`: ese es el canal de ambiente. La voz tiene el suyo y
+            // periplo-audio.js ya lo respeta — si filtráramos aquí, apagar la
+            // música callaría también la pronunciación.
+            if (!text && !audioUrl) return;
+            window.PERIPLO_AUDIO?.speak(text, 'es-MX', window.HG_VOZ.url('es', text));
+        }, [muted]);
+
+        // ── Ciclo de partida ─────────────────────────────────────────────
+        // Arranca una frase: reparte los chips y pone el reloj en marcha. NO
+        // toca la nave ni el rebaño — de eso se encargan las cinemáticas.
+        const armPhrase = useCallback((i, pool) => {
+            const src = pool || deck;
+            const it  = src[i];
+            if (!it) return;
+            // Las fichas SIEMPRE salen del orden canónico. Los alternativos son
+            // permutaciones suyas, así que reparten exactamente las mismas.
+            const { words: ws } = parseWords(G.validOrders(it.en || [])[0] || '');
+            const total = bank?.seconds ? bank.seconds * 1000 : timeFor(ws.length);
+            // Ficha trampa: entra en un lugar al azar; nunca es aceptable, así que tocarla cuenta como fallo.
+            const cs = makeChips(ws);
+            if (it.trap) cs.splice((Math.random() * (cs.length + 1)) | 0, 0, { id: 'trap', w: it.trap });
+            setChips(cs);
+            setPlaced([]); setWrongAt(0); setHintId(null); setHinted(false); setMistakes(0);
+            setMsTotal(total); setMsLeft(total);
+            setPhase('ordering');
+        }, [deck, bank]);
+
+        const startGame = useCallback(() => {
+            clearTimers();
+            unlockAudio();
+            // ORDEN DEL TEACHER, no aleatorio — igual que fortress y darts. El
+            // dashboard deja subir y bajar cada frase para graduar la dificultad;
+            // barajar aquí tiraría esa decisión a la basura.
+            let pool = (bank?.phrases || []).filter(p => ((p.en || [])[0] || '').trim());
+            if (bank?.play && pool.length > bank.play) {
+                const keep = new Set([...pool.keys()].sort(() => Math.random() - .5).slice(0, bank.play));
+                pool = pool.filter((_, i) => keep.has(i));
+            }
+            const herd = HERD.map(c => ({ ...c, alive: true }));
+            setDeck(pool);
+            setCows(herd);
+            setTargetId(herd[(Math.random() * herd.length) | 0].id);
+            setBeamOn(true); setAbsorbing(false); setHullFlash(false); setRock(false); setUfoHit(false);
+            setIdx(0); setCoins(0); setPerfects(0); setResults([]);
+            setGameState('playing');
+            armPhrase(0, pool);
+            if (!muted) later(playBeam, 260);
+        }, [bank, armPhrase, muted]);
+
+        // "Reiniciar" de la hoja de Pausa rehace la partida con el mazo ya cargado,
+        // en vez de recargar la página entera.
+        useEffect(() => { window.PeriploGamebar && window.PeriploGamebar.onRestart(startGame); }, [startGame]);
+
+        // Elige a quién le toca. Prefiere una vaca DISTINTA: ver a la nave
+        // encarnizarse con la misma vaca dos veces seguidas mata el chiste.
+        const pickTarget = useCallback((herd, avoidId) => {
+            const alive = herd.filter(c => c.alive);
+            if (!alive.length) return null;
+            const options = alive.filter(c => c.id !== avoidId);
+            const from = options.length ? options : alive;
+            return from[(Math.random() * from.length) | 0].id;
+        }, []);
+
+        // ── Pausa de verdad ──────────────────────────────────────────────
+        // periplo-gamebar.js ya avisa cuando abre y cierra su hoja
+        // (`periplo:pause` / `periplo:resume`), pero nadie la escuchaba: el botón
+        // solo tapaba la pantalla mientras el reloj seguía corriendo y la vaca
+        // seguía subiendo detrás del velo. En un juego contrarreloj eso no es una
+        // pausa, es un castigo por pausar.
+        useEffect(() => {
+            const onPause  = () => setPaused(true);
+            const onResume = () => setPaused(false);
+            window.addEventListener('periplo:pause', onPause);
+            window.addEventListener('periplo:resume', onResume);
+            return () => {
+                window.removeEventListener('periplo:pause', onPause);
+                window.removeEventListener('periplo:resume', onResume);
+            };
+        }, []);
+
+        // ── Capa sonora continua ─────────────────────────────────────────
+        // El drone existe mientras el rayo esté encendido: es el sonido del rayo,
+        // no de la nave. Al pegarle la piedra el rayo se apaga y el zumbido se va
+        // con él — el silencio de esos dos segundos es parte del premio.
+        useEffect(() => {
+            if (gameState === 'playing' && beamOn && !muted && !paused) startDrone();
+            else stopDrone();
+        }, [gameState, beamOn, muted, paused]);
+
+        // La música acompaña toda la partida, cinemáticas incluidas.
+        useEffect(() => {
+            if (gameState === 'playing' && !muted && !paused) startMusic();
+            else stopMusic();
+        }, [gameState, muted, paused]);
+
+        // …y se aparta sola cuando habla la voz. periplo-audio.js avisa en cada
+        // cambio (mp3 o TTS, da igual), así que no hay que acordarse de duckear
+        // en cada sitio donde se llama speak() — incluida la lista del final.
+        useEffect(() => {
+            if (!window.PERIPLO_AUDIO?.subscribe) return;
+            return window.PERIPLO_AUDIO.subscribe(s => duckMusic(!!s.playing));
+        }, []);
+
+        // Y se corta todo al desmontar: un drone sobreviviendo a la pantalla es
+        // un zumbido fantasma que solo se quita recargando.
+        useEffect(() => () => stopAllAudio(), []);
+
+        // Muus del rebaño, cada 7–17 s. Se reagenda solo con un timeout encadenado
+        // (no un interval) para que cada espera sea distinta: un mugido cada 12 s
+        // exactos suena a metrónomo, no a pasto.
+        useEffect(() => {
+            if (gameState !== 'playing' || muted || paused) return;
+            let id = null;
+            const arm = () => { id = setTimeout(() => { playAmbientMoo(); arm(); }, 7000 + Math.random() * 10000); };
+            arm();
+            return () => clearTimeout(id);
+        }, [gameState, muted, paused]);
+
+        // ── Reloj ────────────────────────────────────────────────────────
+        // 100 ms: fino para que la vaca suba en continuo (la transición de 240 ms
+        // rellena el hueco) y barato para el móvil.
+        useEffect(() => {
+            if (gameState !== 'playing' || phase !== 'ordering' || paused) return;
+            const t = setInterval(() => setMsLeft(v => Math.max(0, v - 100)), 100);
+            return () => clearInterval(t);
+        }, [gameState, phase, paused]);
+
+        // Tic-tac de los últimos 5 segundos. Va aparte del intervalo porque el
+        // reloj también baja de golpe con los castigos, y el tic tiene que sonar
+        // por SEGUNDO cruzado, no por tick.
+        const lastSec = useRef(null);
+        useEffect(() => {
+            if (gameState !== 'playing' || phase !== 'ordering') { lastSec.current = null; return; }
+            const s = Math.ceil(msLeft / 1000);
+            if (lastSec.current !== null && s !== lastSec.current && s <= 5 && s > 0 && !muted) playTick();
+            lastSec.current = s;
+        }, [msLeft, phase, gameState, muted]);
+
+        // ── Se largó la nave ─────────────────────────────────────────────
+        const finale = useCallback(() => {
+            setPhase('finale');
+            setBeamOn(false);
+            if (!muted) playFlee();
+            later(() => {
+                setGameState('victory');   // markReto va en el efecto de 'victory', con las estrellas
+                try { window.confetti && window.confetti({ particleCount: 150, spread: 84, origin: { y: .6 } }); } catch (e) {}
+            }, 1750);
+        }, [muted]);
+
+        // ── SE ACABÓ EL TIEMPO — la nave se lleva la vaca ────────────────
+        // Es el ÚNICO momento en que se revela la frase: se arma sola en las
+        // casillas y se lee en voz alta. Perder la vaca sin ver la respuesta
+        // sería castigo sin lección.
+        const onTimeout = useCallback(() => {
+            setPhase('lost');
+            setPlaced(chips.filter(c => c.id !== 'trap').map(c => c.id));   // las casillas se llenan solas
+            setResults(r => [...r, false]);
+            if (!muted) playAbduct();
+            later(() => speak(answer, item?.audioUrl), 300);
+            later(() => setAbsorbing(true), 500);
+            later(() => {
+                // El rebaño se calcula AQUÍ, fuera del updater, y de ahí sale
+                // tanto el nuevo estado como la decisión de si quedó alguien.
+                const next = cowsRef.current.map(c => c.id === targetId ? { ...c, alive: false } : c);
+                const left = next.filter(c => c.alive);
+                cowsRef.current = next;
+                setCows(next);
+                setHullFlash(true);
+                later(() => {
+                    setHullFlash(false); setAbsorbing(false);
+                    if (!left.length) { setGameState('defeat'); return; }
+                    setTargetId(pickTarget(next, targetId));
+                    setBeamOn(true);
+                    if (!muted) playBeam();
+                    const nxt = idx + 1;
+                    if (nxt >= deck.length) { later(finale, 500); return; }
+                    later(() => { setIdx(nxt); armPhrase(nxt); }, 800);
+                }, 700);
+            }, 1150);
+        }, [chips, muted, answer, item, targetId, idx, deck.length, pickTarget, armPhrase, speak, finale]);
+
+        useEffect(() => {
+            if (gameState === 'playing' && phase === 'ordering' && msLeft <= 0 && msTotal > 0) onTimeout();
+        }, [msLeft, phase, gameState, msTotal, onTimeout]);
+
+        // Estrellas (ver la ficha): % de frases perfectas (sin error ni pista) → ≥90 % ⭐⭐⭐ ·
+        // ≥70 % ⭐⭐ · ganar ⭐. Perder el rebaño no marca la casilla.
+        const starsN = BP ? BP.pctStars(perfects, deck.length) : 1;
+        useEffect(() => {
+            if (gameState !== 'victory') return;
+            try { const p = JSON.parse(localStorage.getItem('hg-progress') || '{}'); p[BANK_ID] = { at: Date.now(), perfect: perfects, total: deck.length }; localStorage.setItem('hg-progress', JSON.stringify(p)); } catch (e) {}
+        }, [gameState]);
+
+        // ── FRASE ARMADA — pedrada a la nave ─────────────────────────────
+        // La piedra NO derriba: la nave se tambalea, suelta el rayo, la vaca cae
+        // de vuelta al pasto y el marciano se va a buscar otra. Derribarla de un
+        // golpe acabaría el juego en la primera frase.
+        const onSolve = useCallback((mistakesNow, hintedNow, builtWords) => {
+            setPhase('solved');
+            const perfect = mistakesNow === 0 && !hintedNow;
+            setCoins(c => c + (perfect ? COIN_PERFECT : COIN_OK));
+            if (perfect) setPerfects(p => p + 1);
+            setResults(r => [...r, true]);
+
+            // Se lee lo que ARMÓ. Si eligió un orden alternativo, leerle el
+            // canónico sonaría a corrección — y no se equivocó en nada.
+            // El mp3 pregenerado solo sirve si dio con el canónico; si no,
+            // TTS, que sí puede decir la frase que acaba de construir.
+            const src   = (builtWords && builtWords.length) ? builtWords : words;
+            const match = orderWords.find(o => o.length === src.length
+                && o.every((w, i) => G.normalize(w) === G.normalize(src[i])));
+            const built = (match || src).join(' ') + (tail || '');
+            speak(built, G.normalize(built) === G.normalize(answer) ? item?.audioUrl : null);
+
+            later(() => { setRock(true); if (!muted) playThrow(); }, 180);
+            later(() => {
+                setRock(false); setUfoHit(true); setBeamOn(false);
+                if (!muted) { playClang(); playWobble(); }
+            }, 800);
+            // La vaca ya tocó pasto: muge ella (cerca y fuerte) y le contesta
+            // otra del rebaño. Dos vacas felices se oyen mejor que una.
+            later(() => { if (!muted) playMoo(1, 1); }, 1350);
+            later(() => { if (!muted) playMoo(.86 + Math.random() * .35, .45); }, 1760);
+            later(() => {
+                setUfoHit(false);
+                const nxt = idx + 1;
+                if (nxt >= deck.length) { finale(); return; }
+                setTargetId(pickTarget(cowsRef.current, targetId));
+                setBeamOn(true);
+                if (!muted) playBeam();
+                later(() => { setIdx(nxt); armPhrase(nxt); }, 850);
+            }, 1950);
+        }, [answer, words, tail, orderWords, item, muted, idx, deck.length, targetId, pickTarget, armPhrase, finale, speak]);
+
+        // ── Cobrar segundos ──────────────────────────────────────────────
+        const penalize = useCallback((ms) => setMsLeft(v => Math.max(0, v - ms)), []);
+
+        // ── Toque de chip ────────────────────────────────────────────────
+        // Al acertar se consume el chip TOCADO, pero la casilla pinta la palabra
+        // canónica (`words[i]`). Con palabras repetidas ("the … the") da igual
+        // cuál de las dos se tocó: la tira siempre queda bien escrita.
+        const tapChip = useCallback((chip) => {
+            if (phase !== 'ordering' || paused || !acceptable.size) return;
+            if (acceptable.has(G.normalize(chip.w))) {
+                const step = placed.length;
+                const next = [...placed, chip.id];
+                setPlaced(next);
+                setWrongAt(0); setHintId(null);
+                if (!muted) playLaser(step);
+                // Sin retraso: onSolve pone la fase en 'solved' y ESO es lo que
+                // para el reloj. Con los 260 ms de pausa que había aquí, una
+                // frase terminada en el último segundo seguía corriendo tiempo y
+                // el timeout se disparaba encima — la vaca se la llevaban DESPUÉS
+                // de haberla salvado. La cinemática ya tiene sus propios retrasos.
+                if (next.length >= words.length) {
+                    // Se le pasa lo que ARMÓ, no el canónico: si eligió otro de
+                    // los órdenes válidos, es esa frase la que hay que leerle.
+                    onSolve(mistakes, hinted, next.map(id => (chips.find(c => c.id === id) || {}).w || ''));
+                }
+            } else {
+                const n = wrongAt + 1;
+                setWrongAt(n);
+                setMistakes(m => m + 1);
+                setBadChip(chip.id);
+                setPanelHit(false);
+                requestAnimationFrame(() => setPanelHit(true));
+                later(() => { setBadChip(null); setPanelHit(false); }, 420);
+                if (!muted) playWrong();
+                penalize(PENALTY_MS);
+            }
+        }, [phase, paused, acceptable, placed, chips, words.length, muted, mistakes, hinted, wrongAt, penalize, onSolve]);
+
+        // Pista: enciende UNA ficha que sirva. Si hay varios órdenes vivos
+        // cualquiera de las válidas cumple — no hay por qué preferir una.
+        const askHint = useCallback(() => {
+            if (phase !== 'ordering' || paused || hintId || !acceptable.size) return;
+            const c = remaining.find(x => acceptable.has(G.normalize(x.w)));
+            if (!c) return;
+            setHintId(c.id); setHinted(true);
+            penalize(HINT_MS);
+        }, [phase, paused, hintId, acceptable, remaining, penalize]);
+
+        // ── Pantallas ────────────────────────────────────────────────────
+        if (loading) return (
+            <div className="min-h-screen-safe w-screen flex items-center justify-center" style={{ background: t.bg }}>
+                <div className="w-12 h-12 rounded-full animate-spin"
+                     style={{ border: `4px solid ${t.line}`, borderTopColor: t.green.f }} />
+            </div>
+        );
+        if (gameState === 'welcome') return (
+            <WelcomeScreen
+                emoji="🐄" title="Holy Cow!" subtitle="Build it and save the herd" accent="green"
+                meta={`${bank?.play && (bank?.phrases || []).length > bank.play ? bank.play : (bank?.phrases || []).length} phrases · ${HERD.length} cows`}
+                rules={[
+                    { e: '🛸', t: <>A UFO is abducting your cows. The cow <b>rises</b> while the clock runs.</> },
+                    { e: '🧩', t: <>Read the English and <b>tap the Spanish words in order</b>. One word is a trap: <b>same verb, wrong ending</b>.</> },
+                    { e: '💥', t: <>Wrong word: <b>−{PENALTY_MS / 1000} s</b>. The cow jumps up.</> },
+                    { e: '🪨', t: <>Phrase done = <b>rock throw</b>. The UFO drops the cow and looks for another one.</> },
+                    { e: '💡', t: <>After {HINT_AFTER} misses you get a <b>hint</b>: it lights up the right word (−{HINT_MS / 1000} s).</> },
+                ]}
+                cta={(bank?.phrases || []).length ? "Let's save the cows!" : 'This bank is empty'}
+                ctaDisabled={!(bank?.phrases || []).length}
+                onStart={startGame} />
+        );
+
+        if (gameState === 'victory' || gameState === 'defeat') {
+            const win = gameState === 'victory';
+            const saved = cows.filter(c => c.alive).length;
+            const done  = results.filter(Boolean).length;
+            return (
+                <div className="w-screen flex flex-col px-safe fade-in overflow-hidden"
+                     style={{ height: viewportH ? `${viewportH}px` : '100dvh', background: t.bg }}>
+                    {/* justify-start, NO justify-center: con la lista de frases el contenido
+                        pasa de alto de pantalla, y un flex column centrado dentro de un
+                        contenedor con scroll recorta lo de ARRIBA sin dejarlo alcanzable. */}
+                    <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar flex flex-col items-center justify-start text-center px-6 py-6"
+                         style={{ paddingTop: 'max(24px, calc(env(safe-area-inset-top, 0px) + 20px))' }}>
+                        <div style={{ fontSize: 52, lineHeight: 1, marginBottom: 8 }}>{win ? '🐄' : '🛸'}</div>
+                        <h2 style={{ fontFamily: FRED, fontWeight: 700, fontSize: 26, color: win ? t.ink : t.flame.f, marginBottom: 6, lineHeight: 1.1 }}>
+                            {win ? 'The UFO is gone!' : 'They took the herd'}
+                        </h2>
+                        <p style={{ fontFamily: NUN, fontWeight: 600, fontSize: 13.5, color: t.ink2, maxWidth: 300, marginBottom: 22, lineHeight: 1.5 }}>
+                            {win
+                                ? `${saved} ${saved === 1 ? 'cow is' : 'cows are'} still grazing thanks to your Spanish. Holy cow.`
+                                : 'Not a single cow left. The ranch can take another try.'}
+                        </p>
+                        <div className="grid grid-cols-2 gap-2 w-full max-w-[280px]">
+                            {[
+                                { label: 'Phrases',    value: <>{done}<span style={{ color: t.faint, fontSize: 14 }}>/{deck.length}</span></>, color: t.ink },
+                                { label: 'Perfect', value: perfects, color: t.green.f },
+                                { label: 'Cows',     value: <>{saved}<span style={{ color: t.faint, fontSize: 14 }}>/{HERD.length}</span></>, color: t.green.f },
+                                { label: 'Coins',   value: coins, color: t.yellow.f },
+                            ].map(s => (
+                                <div key={s.label} style={{ background: t.card, borderRadius: 18, padding: '12px 8px', boxShadow: `0 3px 0 ${t.cardEdge}`, minWidth: 0 }}>
+                                    <p style={{ ...GLBL, fontSize: 9, color: t.faint, marginBottom: 3 }}>{s.label}</p>
+                                    <p style={{ fontFamily: FRED, fontWeight: 700, fontSize: 20, color: s.color }}>{s.value}</p>
+                                </div>
+                            ))}
+                        </div>
+
+                        {win && BP && (
+                            <div style={{ marginTop: 16, maxWidth: 300 }}>
+                                <p aria-label={`${starsN} de 3 estrellas`} style={{ fontSize: 30, lineHeight: 1, letterSpacing: 4 }}>
+                                    {[0, 1, 2].map(i => <span key={i} style={{ opacity: i < starsN ? 1 : .2, filter: i < starsN ? 'none' : 'grayscale(1)' }}>⭐</span>)}
+                                </p>
+                                <p style={{ fontFamily: NUN, fontWeight: 700, fontSize: 12.5, color: t.ink2, marginTop: 6, lineHeight: 1.45 }}>
+                                    {BP.pctWhy(starsN, n => `arma ${n} frases perfectas: sin error y sin pista`)}
+                                </p>
+                            </div>
+                        )}
+
+                        {/* Repaso final: todas las frases ya armadas, con su 🔊. Durante la
+                            partida el alumno las oye UNA vez y con el plato volador encima;
+                            aquí las puede repetir con calma las veces que quiera. */}
+                        {deck.length > 0 && (
+                            <div className="w-full max-w-[340px]" style={{ marginTop: 22 }}>
+                                <p style={{ ...GLBL, fontSize: 9, color: t.faint, marginBottom: 8, textAlign: 'left' }}>
+                                    Your phrases · listen again
+                                </p>
+                                <div className="flex flex-col gap-2">
+                                    {deck.map((d, i) => {
+                                        const phrase = G.validOrders(d.en || [])[0] || '';
+                                        if (!phrase) return null;
+                                        // results solo tiene entrada de lo que alcanzó a jugarse:
+                                        // undefined = nunca le tocó (se acabó el rebaño antes).
+                                        const mark = results[i] === true ? '✅' : results[i] === false ? '❌' : '·';
+                                        return (
+                                            <div key={d.id || i}
+                                                 style={{ background: t.card, borderRadius: 14, padding: '8px 10px',
+                                                          boxShadow: `0 2px 0 ${t.cardEdge}`, display: 'flex',
+                                                          alignItems: 'center', gap: 8 }}>
+                                                <span style={{ fontSize: 12, flexShrink: 0, width: 16, textAlign: 'center', color: t.faint }}>{mark}</span>
+                                                <p style={{ flex: 1, minWidth: 0, textAlign: 'left', fontFamily: NUN, fontWeight: 700,
+                                                            fontSize: 12.5, color: t.ink, lineHeight: 1.35, wordBreak: 'break-word' }}>
+                                                    {phrase}
+                                                </p>
+                                                <RoundBtn t={t} label="Listen"
+                                                          onClick={() => window.PERIPLO_AUDIO?.speak(phrase, 'es-MX', window.HG_VOZ.url('es', phrase))}
+                                                          style={{ width: 32, height: 32, borderRadius: 10, background: t.cardSub, color: t.yellow.f }}>
+                                                    <Volume2 size={14}/>
+                                                </RoundBtn>
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            </div>
+                        )}
+                    </div>
+
+                    <div className="shrink-0 w-full max-w-xs mx-auto px-4 pt-3 flex flex-col gap-2.5"
+                         style={{ paddingBottom: 'max(16px, env(safe-area-inset-bottom))' }}>
+                        <Btn3D t={t} tone={win ? 'green' : 'flame'} big onClick={startGame} style={{ width: '100%' }}>
+                            {win ? 'Play again' : 'Try again'}
+                        </Btn3D>
+                        {FROM_BOOK && (
+                            <Btn3D t={t} big onClick={goBack} style={portalBtn(t)}>
+                                🏠 Back to the portal
+                            </Btn3D>
+                        )}
+                        {/* Solo se reclama recompensa si el rebaño sobrevivió. */}
+                        {win && STUDENT && !FROM_BOOK && window.PeriploSolo && (
+                            <Btn3D t={t} tone="green" big onClick={() => window.PeriploSolo.complete()} style={window.PeriploSolo.isActive() ? { width: '100%' } : portalBtn(t)}>
+                                {window.PeriploSolo.isActive() ? '🎉 Reclamar recompensa' : '🏠 Volver al portal'}
+                            </Btn3D>
+                        )}
+                        {FROM_BOOK ? null : !STUDENT ? (
+                            <button onClick={goBack} style={{ width: '100%', border: 'none', background: 'transparent', cursor: 'pointer', padding: 10, fontFamily: NUN, fontWeight: 800, fontSize: 13, color: t.ink2 }}>
+                                Salir al hub
+                            </button>
+                        ) : !win && window.PeriploSolo ? (
+                            <button onClick={() => window.PeriploSolo.exit()} style={{ width: '100%', border: 'none', background: 'transparent', cursor: 'pointer', padding: 10, fontFamily: NUN, fontWeight: 800, fontSize: 13, color: t.ink2 }}>
+                                Volver al portal
+                            </button>
+                        ) : (
+                            <p style={{ textAlign: 'center', fontFamily: NUN, fontWeight: 700, fontSize: 11.5, color: t.ink2, paddingBottom: 4, lineHeight: 1.45 }}>
+                                Para salir, solo cierra esta pestaña de tu navegador.
+                            </p>
+                        )}
+                    </div>
+                </div>
+            );
+        }
+        // ─────────────────────────── PARTIDA ─────────────────────────────
+        if (!item) return null;
+        const secLeft  = Math.ceil(msLeft / 1000);
+        const urgent   = phase === 'ordering' && !paused && secLeft <= 5;
+        const progress = (idx / Math.max(1, deck.length)) * 100;
+        const targetBase = target ? cowBase(target) : GROUND_BASE;
+        const beamH   = Math.max(6, UFO_BOTTOM - 5 - targetBase);
+        const showHint = phase === 'ordering' && wrongAt >= HINT_AFTER && !hintId;
+
+        return (
+            <div className="w-screen flex flex-col overflow-hidden px-safe"
+                 style={{ height: viewportH ? `${viewportH}px` : '100dvh', background: t.bg }}>
+
+                {/* ── ENCABEZADO — único elemento con el inset de la isla ── */}
+                <header style={{
+                    flexShrink: 0, display: 'flex', alignItems: 'center', gap: 8,
+                    paddingTop: 'max(12px, calc(env(safe-area-inset-top, 0px) + 20px))', paddingRight: 12, paddingBottom: 10, paddingLeft: 12,
+                    background: t.navBg, borderBottom: `1px solid ${t.navEdge}`, backdropFilter: 'blur(8px)'
+                }}>
+                    <PBadge t={t} onClick={goBack}/>
+
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                        <p style={{ fontFamily: FRED, fontWeight: 700, fontSize: 17, color: t.ink, lineHeight: 1.1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            Holy Cow!
+                        </p>
+                        <p style={{ fontFamily: NUN, fontWeight: 700, fontSize: 12, color: t.ink2, marginTop: 2 }}>
+                            Build it and save the herd
+                        </p>
+                    </div>
+
+                    <div style={{
+                        flexShrink: 0, height: 44, display: 'flex', alignItems: 'center', gap: 5, padding: '0 12px',
+                        borderRadius: 14, background: t.card, boxShadow: `0 3px 0 ${t.cardEdge}`,
+                        fontFamily: FRED, fontWeight: 700, fontSize: 16, color: t.ink
+                    }}>🪙 {coins}</div>
+
+
+
+                    <RoundBtn t={t} onClick={() => window.PeriploGamebar && window.PeriploGamebar.open()} label="Pause">
+                        <Ico d={P_PAUSE} size={20} sw={3} color={t.ink2}/>
+                    </RoundBtn>
+                </header>
+
+                {/* ── HUD: rebaño · frase · reloj · sonido ── */}
+                <div style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 10, padding: '8px 14px 6px', background: t.navBg }}>
+                    <div className="flex items-center gap-1 shrink-0" aria-label="Cows left">
+                        {cows.map(c => (
+                            <span key={c.id} className={`text-sm leading-none transition-all duration-500 ${c.alive ? '' : 'grayscale opacity-25 scale-90'}`}>
+                                {c.alive ? '🐄' : '💀'}
+                            </span>
+                        ))}
+                    </div>
+                    <span style={{ ...GLBL, fontSize: 10, color: t.faint, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        Phrase <span style={{ color: t.ink2 }}>{idx + 1}/{deck.length}</span>
+                    </span>
+                    <span className={urgent ? 'urgent' : ''}
+                          style={{ display: 'flex', alignItems: 'center', gap: 4, flexShrink: 0,
+                                   fontFamily: FRED, fontWeight: 700, fontSize: 15,
+                                   color: urgent ? t.flame.f : phase === 'ordering' ? t.green.f : t.faint,
+                                   transition: 'color .3s ease' }}>
+                        <Timer size={14}/> {secLeft}
+                    </span>
+                    <span style={{ marginLeft: 'auto', display: 'flex', gap: 6 }}>
+
+                    </span>
+                </div>
+
+                {/* DOS barras, no una encimada: arriba cuántas frases llevas (avanza),
+                    abajo cuánto tiempo te queda (se vacía). Superpuestas eran
+                    indistinguibles justo cuando más rápido hay que leerlas. */}
+                <div style={{ flexShrink: 0, height: 8, margin: '0 14px 5px', borderRadius: 999, background: t.cardSub, overflow: 'hidden' }}>
+                    <div style={{ height: '100%', width: `${progress}%`, borderRadius: 999, background: `linear-gradient(90deg, ${t.green.f}, ${t.green.e})`, transition: 'width .5s' }}/>
+                </div>
+                <div style={{ flexShrink: 0, height: 6, margin: '0 14px 8px', borderRadius: 999, background: t.cardSub, overflow: 'hidden' }}>
+                    <div style={{ height: '100%', borderRadius: 999,
+                                  width: `${phase === 'ordering' ? Math.max(0, msLeft / msTotal) * 100 : 0}%`,
+                                  background: urgent ? t.flame.f : t.yellow.f,
+                                  transition: 'width 120ms linear, background-color .3s ease' }}/>
+                </div>
+
+                {/* ── CUERPO ── */}
+                <div className="flex-1 min-h-0 flex flex-col lg:flex-row">
+
+                    {/* ═══ EL PASTO ═══ */}
+                    <div className="night relative flex-[1.15] min-h-0 lg:min-h-full lg:flex-1 overflow-hidden
+                                    border-b lg:border-b-0 lg:border-r" style={{ borderColor: t.line }}>
+                        <Backdrop stars={stars} />
+
+                        {/* EL RAYO — anclado al suelo bajo la vaca en turno */}
+                        {target && (
+                            <div className={`absolute z-10 pointer-events-none ${beamOn ? 'beam' : 'beam beam-off'}`}
+                                 style={{
+                                     left: `${target.x}%`, bottom: `${targetBase}%`, height: `${beamH}%`,
+                                     width: 'min(30vw, 190px)', transform: 'translateX(-50%)',
+                                     transition: 'left .95s cubic-bezier(.4,0,.2,1), bottom .95s ease, height .95s ease'
+                                 }} />
+                        )}
+                        {/* charco de luz donde aterriza el rayo */}
+                        {target && beamOn && (
+                            <div className="absolute z-10 pointer-events-none rounded-[50%] bg-lime-300/25 blur-md"
+                                 style={{ left: `${target.x}%`, bottom: `calc(${targetBase}% - 6px)`,
+                                          width: 'min(32vw, 200px)', height: 22, transform: 'translateX(-50%)',
+                                          transition: 'left .95s cubic-bezier(.4,0,.2,1)' }} />
+                        )}
+
+                        {/* EL REBAÑO — se pinta de atrás hacia adelante para que las
+                            vacas cercanas tapen a las del fondo. */}
+                        {[...cows].sort((a, b) => b.depth - a.depth).map(c => {
+                            if (!c.alive) return null;
+                            const isTarget = c.id === targetId;
+                            const base = cowBase(c);
+                            const bottom = isTarget ? base + lift * (UFO_BOTTOM - 6 - base) : base;
+                            const s = cowScale(c) * (isTarget && absorbing ? .05 : 1);
+                            // Girar sobre su eje mientras la jalan: nada delata mejor
+                            // la ingravidez que perder el "arriba".
+                            const spin = isTarget ? lift * 170 : 0;
+                            const sway = isTarget ? Math.sin(lift * 11) * 7 : 0;
+                            return (
+                                <div key={c.id} className="absolute z-20 pointer-events-none"
+                                     style={{
+                                         left: `${c.x}%`, bottom: `${bottom}%`,
+                                         transform: `translate(calc(-50% + ${sway}px), 0) scale(${s}) rotate(${spin}deg)`,
+                                         transformOrigin: '50% 60%',
+                                         opacity: isTarget && absorbing ? 0 : 1,
+                                         transition: `bottom ${liftMs}ms ${phase === 'ordering' ? 'linear' : 'cubic-bezier(.34,1.4,.5,1)'},`
+                                                   + ` transform ${absorbing ? 550 : liftMs}ms ease-out, opacity 550ms ease-out`
+                                     }}>
+                                    <Cow size={54} scared={isTarget && lift > .12} />
+                                </div>
+                            );
+                        })}
+
+                        {/* LA NAVE — se desliza sobre la vaca que eligió.
+                            El div de AFUERA solo posiciona (y su translateX(-50%) es
+                            lo que la centra); el de ADENTRO lleva la animación. Las
+                            animaciones CSS ganan sobre el style inline en el mismo
+                            nodo, así que meter las dos juntas descentraba la nave
+                            media pantalla en cuanto empezaba a flotar. */}
+                        {target && (
+                            <div className="absolute z-30"
+                                 style={{ left: `${target.x}%`, bottom: `${UFO_BOTTOM}%`, transform: 'translateX(-50%)',
+                                          transition: 'left .95s cubic-bezier(.4,0,.2,1)' }}>
+                                <div className={phase === 'finale' ? 'ufo-flee' : ufoHit ? 'ufo-hit' : 'ufo-bob'}>
+                                    <Ufo size={175} flash={hullFlash} />
+                                </div>
+
+                                {/* LA PIEDRA — el wrapper ya está en la nave; la
+                                    animación la trae volando desde el pasto. */}
+                                {rock && (
+                                    <div className="absolute left-1/2 top-1/2 pointer-events-none" style={{ transform: 'translate(-50%,-50%)' }}>
+                                        <div className="rock-fly"><Rock /></div>
+                                    </div>
+                                )}
+                                {ufoHit && (
+                                    <span className="clang absolute left-1/2 top-1/2 w-12 h-12 -ml-6 -mt-6 rounded-full border-[3px] border-lime-200/80 pointer-events-none" />
+                                )}
+                            </div>
+                        )}
+
+                        {/* Cartel de la cinemática */}
+                        {phase !== 'ordering' && (
+                            <div key={phase} className="absolute top-3 inset-x-0 z-40 px-4 flex justify-center pointer-events-none drop-in">
+                                <div className={`max-w-[92%] px-4 py-2.5 rounded-2xl border backdrop-blur-md shadow-xl text-center
+                                    ${phase === 'lost' ? 'bg-red-950/90 border-red-500/50'
+                                    : phase === 'finale' ? 'bg-lime-950/90 border-lime-400/50'
+                                                         : 'bg-emerald-950/85 border-emerald-500/45'}`}>
+                                    <p className={`font-black text-[13px] sm:text-sm leading-snug
+                                        ${phase === 'lost' ? 'text-red-300' : phase === 'finale' ? 'text-lime-300' : 'text-emerald-300'}`}>
+                                        {phase === 'lost'   && '🛸 They took a cow!'}
+                                        {phase === 'solved' && '🪨 Got it! The cow is back on the grass'}
+                                        {phase === 'finale' && '🎉 The UFO flees the ranch!'}
+                                    </p>
+                                </div>
+                            </div>
+                        )}
+
+                        {/* Viñeta */}
+                        <div className="absolute inset-0 pointer-events-none"
+                             style={{ boxShadow: 'inset 0 -60px 80px -40px rgba(0,0,0,.75), inset 0 40px 60px -40px rgba(0,0,0,.55)' }} />
+                    </div>
+
+                    {/* ═══ EL BANCO DE PALABRAS ═══ */}
+                    <div className={`min-h-0 overflow-y-auto custom-scrollbar lg:flex-1
+                                     px-3 sm:px-4 py-3 pb-safe
+                                     flex flex-col gap-2.5 lg:justify-center lg:max-w-xl lg:mx-auto lg:w-full
+                                     ${panelHit ? 'panel-shake' : ''}`}
+                         style={{ background: t.cardSub }}>
+
+                        {/* LETRERO DE RANCHO — la frase en español, en madera. Es la
+                            pieza de arte del juego: se queda igual en los dos temas. */}
+                        <div>
+                            <p style={{ ...GLBL, fontSize: 9, color: t.faint, marginBottom: 6 }}>Build this phrase in Spanish</p>
+                            <div className="relative rounded-lg overflow-hidden shadow-[0_8px_22px_-8px_rgba(0,0,0,.5)] border-y-2 border-amber-950">
+                                <div className="px-4 py-3.5 text-center"
+                                     style={{
+                                         background: 'linear-gradient(180deg,#a16207 0%,#854d0e 48%,#713f12 100%)',
+                                         backgroundImage: 'repeating-linear-gradient(90deg, rgba(0,0,0,.10) 0 3px, transparent 3px 11px),'
+                                                        + ' linear-gradient(180deg,#a16207 0%,#854d0e 48%,#713f12 100%)',
+                                         boxShadow: 'inset 0 0 24px rgba(0,0,0,.45)'
+                                     }}>
+                                    <p className="text-amber-50 leading-tight break-words drop-shadow-[0_2px_2px_rgba(0,0,0,.6)]"
+                                       style={{ fontFamily: FRED, fontWeight: 700, fontSize: 'clamp(17px, 4.6vw, 26px)' }}>
+                                        {item.es}
+                                    </p>
+                                </div>
+                                {/* clavos del letrero */}
+                                <span className="absolute left-2 top-2 w-1.5 h-1.5 rounded-full bg-stone-400/70" />
+                                <span className="absolute right-2 top-2 w-1.5 h-1.5 rounded-full bg-stone-400/70" />
+                                <span className="absolute left-2 bottom-2 w-1.5 h-1.5 rounded-full bg-stone-400/70" />
+                                <span className="absolute right-2 bottom-2 w-1.5 h-1.5 rounded-full bg-stone-400/70" />
+                            </div>
+                        </div>
+
+                        {/* LA TIRA — casillas vacías todas del MISMO ancho: si cada
+                            hueco midiera lo que su palabra, la tira estaría cantando
+                            la respuesta antes de tocar un chip. */}
+                        <div className="flex flex-wrap items-center justify-center gap-1.5 min-h-[46px] py-1">
+                            {words.map((_, i) => {
+                                const filled  = i < placed.length;
+                                const current = phase === 'ordering' && i === placed.length;
+                                // Al perder la vaca la tira se llena sola con el orden
+                                // CANÓNICO. Mientras se juega, con el orden vivo: si el
+                                // alumno mandó "yesterday" al final, la casilla lo pinta
+                                // en minúscula aunque la ficha venga con mayúscula.
+                                const w = phase === 'lost'
+                                    ? words[i]
+                                    : ((live[0] || [])[i] ?? placedWords[i] ?? '');
+                                const ac = phase === 'lost' ? t.yellow : t.green;
+                                return (
+                                    <span key={i}
+                                        className={`inline-flex items-center justify-center rounded-xl px-2.5 h-9 transition-colors
+                                            ${filled ? 'slot-pop' : current ? 'animate-pulse min-w-[42px]' : 'min-w-[42px]'}`}
+                                        style={filled
+                                            ? { fontFamily: FRED, fontWeight: 700, fontSize: 15, color: '#fff',
+                                                background: `linear-gradient(150deg, ${ac.f}, ${ac.e})`, boxShadow: `0 2px 0 ${ac.e}` }
+                                            : { border: `2px dashed ${current ? t.green.f : t.cardEdge}`,
+                                                background: current ? t.card : 'transparent' }}>
+                                        {filled ? w : ''}
+                                    </span>
+                                );
+                            })}
+                            {tail && <span style={{ fontFamily: FRED, fontWeight: 700, fontSize: 18, color: t.ink2, alignSelf: 'center' }}>{tail}</span>}
+                        </div>
+
+                        {/* CHIPS — el chip usado NO se filtra fuera del render: se
+                            queda ocupando su lugar en fantasma. Reacomodar la
+                            cuadrícula a cada toque obliga a volver a leerla entera. */}
+                        <div className="flex flex-wrap items-center justify-center gap-2">
+                            {chips.map(c => {
+                                const used = placed.includes(c.id);
+                                const bad  = badChip === c.id;
+                                const hint = hintId === c.id;
+                                // El hundido al tocar lo da `g-tile` (skin del portal) via --c2:
+                                // el skin viejo lo hacia con border-bottom, y aqui el chip ya no
+                                // lleva borde. Las animaciones de fallo y pista no cambian.
+                                const st = used
+                                    ? { '--c2': 'transparent', background: t.cardSub, color: t.faint, boxShadow: 'none', cursor: 'default' }
+                                    : bad
+                                        ? { '--c2': t.flame.e, background: `linear-gradient(150deg, ${t.flame.f}, ${t.flame.e})`, color: '#fff' }
+                                        : hint
+                                            ? { '--c2': t.yellow.e, background: `linear-gradient(150deg, ${t.yellow.f}, ${t.yellow.e})`, color: '#fff' }
+                                            : { '--c2': t.cardEdge, background: t.card, color: t.ink };
+                                return (
+                                    <button key={c.id}
+                                        onClick={() => tapChip(c)}
+                                        disabled={used || phase !== 'ordering' || paused}
+                                        className={`g-tile rounded-xl px-3.5 py-2 ${bad ? 'chip-wrong' : ''} ${hint ? 'hint-glow' : ''}`}
+                                        style={{ border: 'none', fontFamily: FRED, fontWeight: 600, fontSize: 15, ...st }}>
+                                        {used ? '·' : c.w}
+                                    </button>
+                                );
+                            })}
+                        </div>
+
+                        {/* PISTA — solo tras atorarse de verdad. Secundaria a
+                            propósito: está para quien ya no puede, no para el que va
+                            bien y quiere ir más rápido. */}
+                        {showHint && (
+                            <button onClick={askHint} className="fade-in g-tile"
+                                style={{
+                                    '--c2': t.cardEdge, width: '100%', padding: '11px 14px', borderRadius: 16,
+                                    background: t.card, border: 'none', cursor: 'pointer', color: t.yellow.f,
+                                    fontFamily: FRED, fontWeight: 600, fontSize: 13,
+                                    display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7
+                                }}>
+                                <Lightbulb size={14}/> What's next? — Hint (−{HINT_MS / 1000} s)
+                            </button>
+                        )}
+
+                        {/* Al perder la vaca, la frase se arma sola arriba y aquí se
+                            escucha. Es el único lugar donde se revela la respuesta. */}
+                        {phase === 'lost' && (
+                            <div className="fade-in flex items-center justify-between gap-3"
+                                 style={{ background: t.card, borderRadius: 18, padding: '10px 16px', boxShadow: `0 3px 0 ${t.cardEdge}` }}>
+                                <div className="min-w-0">
+                                    <p style={{ ...GLBL, fontSize: 9, color: t.yellow.f }}>It was</p>
+                                    <p style={{ fontFamily: FRED, fontWeight: 700, fontSize: 15, color: t.ink, lineHeight: 1.35 }}>{answer}</p>
+                                    {/* Si la frase admitía otro acomodo, hay que decirlo:
+                                        el alumno pudo haber ido por ahí y merece saber
+                                        que también era bueno. */}
+                                    {orders.length > 1 && (
+                                        <p style={{ fontFamily: NUN, fontWeight: 600, fontSize: 11.5, color: t.ink2, marginTop: 4, lineHeight: 1.4 }}>
+                                            Also right: {orders.slice(1, 3).join(' · ')}
+                                        </p>
+                                    )}
+                                </div>
+                                <RoundBtn t={t} onClick={() => window.PERIPLO_AUDIO?.speak(answer, 'es-MX', window.HG_VOZ.url('es', answer))} label="Listen"
+                                          style={{ width: 38, height: 38, borderRadius: 12, background: t.cardSub, color: t.yellow.f }}>
+                                    <Volume2 size={16}/>
+                                </RoundBtn>
+                            </div>
+                        )}
+
+                        {phase === 'solved' && (
+                            <div className="fade-in flex items-center justify-center gap-2 py-1"
+                                 style={{ fontFamily: FRED, fontWeight: 700, fontSize: 15, color: t.green.f }}>
+                                <CheckCircle2 size={17}/> {mistakes === 0 && !hinted ? `Perfect! +${COIN_PERFECT} 🪙` : `Done! +${COIN_OK} 🪙`}
+                            </div>
+                        )}
+                    </div>
+                </div>
+            </div>
+        );
+    }
+
+    createRoot(document.getElementById('root')).render(<HolyCowApp />);
+</script>
+<script src="../periplo-gamebar.js"></script>
+</body>
+</html>

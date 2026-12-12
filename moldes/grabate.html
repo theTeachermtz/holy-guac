@@ -1,0 +1,718 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Grábate</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+  /* Tema del portal: las MISMAS llaves en claro y oscuro (una que falte pinta invisible). */
+  :root { --bg: #F6DEB4; --ink: #33303B; --ink2: #8A8295; --card: #FFFFFF; --edge: #EAD9BE;
+          --nav-bg: rgba(255,255,255,0.92); --nav-edge: rgba(50,40,30,0.07);
+          --p-f: #8B6CF0; --p-e: #6747D2; --teal: #1FB5A0; --teal-e: #148A79; --rec: #EF476F; --rec-e: #C22D52;
+          --hit: #2EC27E; --warn: #F4B400; --miss: #EF476F; --soft: #FFF6E6; --lit: #FFE7A8; }
+  :root[data-theme="dark"] { --bg: #120F26; --ink: #FBF7FF; --ink2: #A79FC9; --card: #2A2350; --edge: #15102E;
+          --nav-bg: rgba(36,30,68,0.94); --nav-edge: rgba(255,255,255,0.08);
+          --p-f: #A98BFF; --p-e: #7553E0; --teal: #2CCDB6; --teal-e: #1B9483; --rec: #FF6B8E; --rec-e: #D2466A;
+          --hit: #43D693; --warn: #FFC93C; --miss: #FF6B8E; --soft: #221C44; --lit: #4A3F8C; }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: var(--bg); color: var(--ink);
+               font-family: 'Fredoka', system-ui, sans-serif; user-select: none; -webkit-user-select: none; }
+  body { display: flex; flex-direction: column; }
+  button { font-family: inherit; }
+
+  /* ── Encabezado estándar de renderer ── */
+  header { flex-shrink: 0; display: flex; align-items: center; gap: 8px; z-index: 5;
+           padding: max(12px, calc(env(safe-area-inset-top, 0px) + 20px)) 12px 10px 12px;
+           background: var(--nav-bg); border-bottom: 1px solid var(--nav-edge); backdrop-filter: blur(8px); }
+  .g-tile { transition: transform .08s ease, box-shadow .08s ease; box-shadow: 0 3px 0 var(--c2); }
+  .g-tile:active { transform: translateY(3px); box-shadow: 0 0 0 var(--c2); }
+  .pbadge { --c2: var(--p-e); width: 44px; height: 44px; flex-shrink: 0; border-radius: 14px; border: none;
+            background: linear-gradient(150deg, var(--p-f), var(--p-e)); cursor: pointer; display: flex; align-items: center;
+            justify-content: center; color: #fff; font-weight: 700; font-size: 19px; }
+  div.pbadge { cursor: default; }
+  .h-title { flex: 1; min-width: 0; }
+  .h-title p:first-child { font-weight: 700; font-size: 17px; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .h-title p:last-child { font-family: Nunito, sans-serif; font-weight: 700; font-size: 12px; color: var(--ink2); margin-top: 2px;
+                          white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .h-score { flex-shrink: 0; height: 44px; display: flex; align-items: center; gap: 5px; padding: 0 12px; border-radius: 14px;
+             background: var(--card); box-shadow: 0 3px 0 var(--edge); font-weight: 700; font-size: 15px; }
+  .roundbtn { --c2: var(--edge); width: 44px; height: 44px; border-radius: 14px; flex-shrink: 0; background: var(--card);
+              border: none; color: var(--ink2); cursor: pointer; display: flex; align-items: center; justify-content: center; }
+
+  /* ── Escenario ── */
+  #main { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 14px 16px 0; max-width: 560px; width: 100%; margin: 0 auto; }
+  #lead { text-align: center; font-weight: 600; font-size: 17px; color: var(--ink2); min-height: 26px; margin: 4px 0 12px; }
+  #lead b { color: var(--ink); }
+  #board { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; gap: 10px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .word { position: relative; background: var(--card); border-radius: 20px; box-shadow: 0 4px 0 var(--edge); padding: 18px 8px 14px;
+          text-align: center; border: 3px solid transparent; transition: transform .2s, background .2s, border-color .2s; cursor: pointer; }
+  .word .w { font-weight: 700; font-size: clamp(28px, 9vw, 40px); line-height: 1; }
+  .word .f { font-family: Nunito, sans-serif; font-weight: 700; font-size: 12px; color: var(--ink2); margin-top: 6px; }
+  .word.lit { background: var(--lit); transform: scale(1.05); }
+  .word.hit { border-color: var(--hit); } .word.warn { border-color: var(--warn); } .word.miss { border-color: var(--miss); }
+  .word.weak { animation: weak 1.2s ease-in-out 2; }
+  @keyframes weak { 50% { transform: scale(1.06); } }
+  .chip { position: absolute; top: -10px; right: -6px; min-width: 38px; height: 26px; padding: 0 8px; border-radius: 999px; color: #fff;
+          font-weight: 700; font-size: 14px; display: flex; align-items: center; justify-content: center; }
+  .chip.hit { background: var(--hit); } .chip.warn { background: var(--warn); color: #3a2a00; } .chip.miss { background: var(--miss); }
+  .twister { background: var(--card); border-radius: 22px; box-shadow: 0 4px 0 var(--edge); padding: 22px 18px; text-align: center;
+             font-weight: 700; font-size: clamp(24px, 7vw, 32px); line-height: 1.45; }
+  .twister span { display: inline-block; padding: 0 3px; border-radius: 8px; border-bottom: 3px solid transparent; }
+  .twister span.t { color: var(--p-e); }
+  :root[data-theme="dark"] .twister span.t { color: var(--p-f); }
+  .twister span.hit { border-color: var(--hit); } .twister span.warn { border-color: var(--warn); background: rgba(244,180,0,.15); }
+  .twister span.miss { border-color: var(--miss); background: rgba(239,71,111,.15); }
+  #tip { background: var(--soft); border-radius: 16px; padding: 12px 14px; font-family: Nunito, sans-serif; font-weight: 700; font-size: 15px;
+         line-height: 1.4; text-align: center; }
+  #tip:empty { display: none; }
+  #tip b { font-family: Fredoka, sans-serif; }
+
+  /* ── Zona del pulgar: solo botones grandes, nada que se deslice ── */
+  #dock { flex-shrink: 0; display: flex; flex-direction: column; align-items: center; gap: 10px;
+          padding: 14px 0 max(16px, env(safe-area-inset-bottom)); }
+  .row { display: flex; gap: 10px; width: 100%; justify-content: center; }
+  .btn { --c2: var(--teal-e); border: none; cursor: pointer; border-radius: 18px; padding: 15px 18px; font-weight: 600; font-size: 17px;
+         color: #fff; background: linear-gradient(150deg, var(--teal), var(--teal-e)); box-shadow: 0 4px 0 var(--c2); flex: 1; max-width: 260px;
+         display: inline-flex; align-items: center; justify-content: center; gap: 8px; transition: transform .08s, box-shadow .08s; }
+  .btn:active { transform: translateY(4px); box-shadow: 0 0 0 var(--c2); }
+  .btn.alt { --c2: var(--edge); background: var(--card); color: var(--ink); }
+  .btn:disabled { opacity: .45; pointer-events: none; }
+  .mic { --c2: var(--rec-e); width: 92px; height: 92px; border-radius: 50%; border: none; cursor: pointer; font-size: 38px;
+         background: linear-gradient(150deg, var(--rec), var(--rec-e)); box-shadow: 0 5px 0 var(--c2); position: relative; }
+  .mic:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--c2); }
+  .mic.rec::after { content: ''; position: absolute; inset: -8px; border-radius: 50%; border: 4px solid var(--rec); animation: ring 1.1s ease-out infinite; }
+  @keyframes ring { from { transform: scale(.9); opacity: .9; } to { transform: scale(1.35); opacity: 0; } }
+  .mic.busy { opacity: .6; pointer-events: none; animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .hint { font-family: Nunito, sans-serif; font-weight: 800; font-size: 14px; color: var(--ink2); min-height: 20px; text-align: center; }
+
+  /* ── Pantallas encima (bienvenida, final) ── */
+  .overlay { position: fixed; inset: 0; z-index: 20; background: var(--bg); display: flex; flex-direction: column; }
+  .overlay.hidden { display: none; }
+  .ov-body { flex: 1; overflow-y: auto; display: flex; align-items: center; justify-content: center; padding: 16px; }
+  .panel { width: 100%; max-width: 420px; background: var(--card); border-radius: 28px; box-shadow: 0 6px 0 var(--edge); padding: 22px; text-align: center; }
+  .panel .big { font-size: 44px; }
+  .panel h1 { font-weight: 700; font-size: 24px; margin: 6px 0 2px; }
+  .panel .sub { font-family: Nunito, sans-serif; font-weight: 700; font-size: 13px; color: var(--ink2); margin-bottom: 14px; }
+  .rows { display: flex; flex-direction: column; gap: 8px; text-align: left; }
+  .rows div { background: var(--soft); border-radius: 14px; padding: 10px 12px; display: flex; gap: 10px; align-items: center;
+              font-family: Nunito, sans-serif; font-weight: 700; font-size: 15px; line-height: 1.35; }
+  .rows span { font-size: 22px; flex-shrink: 0; }
+  .ov-foot { flex-shrink: 0; padding: 12px 16px max(16px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  .ov-foot .btn { max-width: 400px; width: 100%; }
+  .sumlist { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; text-align: left; }
+  .sumlist div { display: flex; justify-content: space-between; gap: 10px; background: var(--soft); border-radius: 12px; padding: 8px 12px;
+                 font-family: Nunito, sans-serif; font-weight: 700; font-size: 14px; }
+  .note { font-family: Nunito, sans-serif; font-weight: 700; font-size: 13px; color: var(--ink2); }
+</style>
+<script>
+  // Abierto desde el libro (?from=book): las salidas regresan al libro (lo lee periplo-gamebar.js).
+  (function () {
+    var q = new URLSearchParams(location.search);
+    if (q.get('from') !== 'book') return;
+    var back = new URLSearchParams();
+    ['demo', 'mock'].forEach(function (k) { if (q.get(k) === '1') back.set(k, '1'); });
+    window.PERIPLO_HOME_URL = 'student_book.html' + (back.toString() ? '?' + back.toString() : '');
+  })();
+</script>
+<!-- Pinta el <html> antes del primer cuadro: sin esto la safe area sale en blanco en iOS -->
+<script id="paint-chrome-boot">(function(){try{
+  var d = localStorage.getItem('periplo-portal-theme') === 'dark';
+  document.documentElement.setAttribute('data-theme', d ? 'dark' : 'light');
+  document.documentElement.style.background = d ? '#120F26' : '#F6DEB4';
+}catch(e){}})();</script>
+</head>
+<body>
+
+<header>
+  <div id="pbadgeSlot"></div>
+  <div class="h-title">
+    <p>Grábate</p>
+    <p id="subtitle">Pronunciación</p>
+  </div>
+  <div class="h-score" id="score" aria-label="Ronda">🎙️ <span id="roundN">0</span><span style="opacity:.5">/<span id="roundT">0</span></span></div>
+  <button class="roundbtn g-tile" id="pauseBtn" aria-label="Pausa">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5v14M16 5v14"/></svg>
+  </button>
+</header>
+
+<div id="main">
+  <p id="lead"></p>
+  <div id="board"></div>
+</div>
+<div id="dock"></div>
+
+<div class="overlay" id="welcome">
+  <div class="ov-body">
+    <div class="panel">
+      <div class="big">🎙️</div>
+      <h1>Instrucciones de la dinámica</h1>
+      <p class="sub" id="wSub">Grábate</p>
+      <div class="rows" id="wRows"></div>
+    </div>
+  </div>
+  <div class="ov-foot"><button class="btn" id="startBtn">Entendido, ¡a grabar!</button></div>
+</div>
+
+<div class="overlay hidden" id="over">
+  <div class="ov-body">
+    <div class="panel">
+      <div class="big" id="endIcon">🏆</div>
+      <h1 id="endTitle">¡Reto superado!</h1>
+      <p class="sub" id="endMsg"></p>
+      <div class="sumlist" id="endList"></div>
+    </div>
+  </div>
+  <div class="ov-foot">
+    <button class="btn" id="bookBtn" hidden>🏠 Volver al portal</button>
+    <button class="btn" id="againBtn">Otra vez</button>
+    <p class="note" id="studentExit" hidden>Para salir, solo cierra esta pestaña de tu navegador.</p>
+  </div>
+</div>
+
+<script src="periplo-config.js"></script>
+<script src="periplo-phonics.js"></script>
+<script src="periplo-combustible-store.js"></script>
+<script src="periplo-book-progress.js"></script>
+<script>window.PERIPLO_USES_MIC = true;</script>
+<script src="periplo-audio.js"></script>
+<script type="module">
+/* ══════════════════════════════════════════════════════════════════
+   GRÁBATE — el reto de cada misión de pronunciación (paso 7, producir).
+   Ficha: motores/grabate.md.
+   La voz modelo dice 4 palabras del subtema; el alumno se graba diciéndolas
+   y Azure Pronunciation Assessment (función `transcribe`, la misma de Chat)
+   califica cada palabra Y el sonido del tema dentro de ella (en 1.1, la /æ/ de
+   cat o la /eɪ/ de cake). Se marca la más débil y se dice qué mejorar.
+   Bien = otra ronda de 4. Si no, puede repetirla 1 o 2 veces según cuántas
+   le salieron mal (ver retriesFor); si empeora, ya no se repite.
+   Después de las palabras, los trabalenguas del subtema (twisters en
+   periplo-phonics.js): cada cara sola y al final las dos mezcladas.
+   Sin récord ni nivel que suba. ?ph=1.1 · ?auto=1 califica solo (pruebas) ·
+   ?stt=self fuerza el modo sin Azure (escuchas tu grabación y tú decides).
+   ══════════════════════════════════════════════════════════════════ */
+const params = new URLSearchParams(location.search);
+const STUDENT = params.get('student') === 'true';
+const AUTO = params.get('auto') === '1';
+const PH = params.get('ph') || '1.1';
+const SUB = window.PERIPLO_PHONICS.getSubtopic(PH);
+const FB = 'https://www.gstatic.com/firebasejs/10.7.1/';
+const AUD = window.PERIPLO_AUDIO;
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+const WORD_ROUNDS = 5;                 // aprobado por Israel (18-nov): 5 de palabras + los trabalenguas (3 en 1.1)
+const PER_ROUND = 4;
+// Intentos por ronda (Israel, 19-nov). "Mal" = toda palabra que no salió verde (roja o amarilla).
+// 1er intento: todo verde → Siguiente · 1 mal → 1 "Otra vez" más · 2+ mal → 2 más.
+// En cada repetición: si sale PEOR (más mal que la anterior) ya no hay más (aviso de ruido/IA);
+// si mejora o queda igual, gasta uno de los que le quedaban. Nunca más de 3 en total.
+// Por qué: repetir casi nunca arreglaba la mala y sí descomponía otras; hasta una nativa sacó
+// 79 en "clock". Mejor no frustrar y decirles que la herramienta también falla.
+const retriesFor = bad => bad >= 2 ? 2 : bad === 1 ? 1 : 0;
+const PRON_OK = 75, PRON_BAD = 60;     // mismos cortes que Chat (por palabra, 0–100) · verde bajó de 80 a 75 (19-nov: una nativa sacó 79 en "clock")
+const SOUND_BAD = 45;                  // el sonido del tema: solo si cae aquí (sonó a la otra cara) manda el color
+const DEBUG = new URLSearchParams(location.search).get('debug') === '1';   // ?debug=1: debajo de cada palabra, los sonidos que oyó Azure
+const REC_MAX = { words: 8000, twister: 9000 };
+
+// IPA de cada cara (periplo-phonics.js) → fonema de Azure, para medir justo el sonido del tema.
+const IPA_AZ = { 'æ': 'ae', 'eɪ': 'ey', 'ɪ': 'ih', 'aɪ': 'ay', 'ɑ': 'aa', 'oʊ': 'ow', 'ʌ': 'ah', 'juː / uː': 'uw', 'uː': 'uw', 'ɛ': 'eh', 'iː': 'iy', 'i': 'iy', 'ɑr': 'aa', 'ɔr': 'ao', 'ɝ': 'er', 'ɛr': 'eh', 'ɪr': 'ih' };
+// Fonema de Azure → [cómo suena, palabra de ejemplo] (mismo diccionario que Chat).
+const SOUNDS = {
+  aa: ['a', 'hot'], ae: ['a abierta', 'cat'], ah: ['a corta', 'cup'], ao: ['o abierta', 'talk'], aw: ['au', 'now'],
+  ax: ['a débil', 'about'], ay: ['ai', 'my'], b: ['b', 'bed'], ch: ['ch', 'chair'], d: ['d', 'day'],
+  dh: ['th suave', 'the'], eh: ['e', 'bed'], er: ['er', 'her'], ey: ['ei', 'day'], f: ['f', 'five'],
+  g: ['g', 'go'], h: ['j suave', 'help'], ih: ['i corta', 'sit'], iy: ['i larga', 'see'], jh: ['dy', 'job'],
+  k: ['k', 'can'], l: ['l', 'like'], m: ['m', 'my'], n: ['n', 'no'], ng: ['ng', 'sing'],
+  ow: ['ou', 'go'], oy: ['oi', 'boy'], p: ['p', 'play'], r: ['r inglesa', 'red'], s: ['s', 'see'],
+  sh: ['sh', 'she'], t: ['t', 'two'], th: ['th fuerte', 'think'], uh: ['u corta', 'book'], uw: ['u larga', 'you'],
+  v: ['v con los dientes', 'very'], w: ['u rápida', 'we'], y: ['y', 'yes'], z: ['s zumbada', 'zoo'], zh: ['sh zumbada', 'usually']
+};
+
+/* ================= Encabezado, tema, pausa ================= */
+(function badge() {
+  const el = document.createElement(STUDENT ? 'div' : 'button');
+  el.className = 'pbadge' + (STUDENT ? '' : ' g-tile'); el.textContent = 'P';
+  if (!STUDENT) { el.setAttribute('aria-label', 'Volver'); el.onclick = () => { location.href = window.PERIPLO_HOME_URL || 'hub.html'; }; }
+  $('pbadgeSlot').replaceWith(el);
+})();
+function applyTheme(k) {
+  const dark = k === 'dark';
+  document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+  document.documentElement.style.background = dark ? '#120F26' : '#F6DEB4';
+}
+addEventListener('periplo:theme', e => applyTheme(e.detail));
+$('pauseBtn').onclick = () => window.PeriploGamebar && window.PeriploGamebar.open();
+let paused = false;
+addEventListener('periplo:pause', () => { paused = true; try { AUD.stop(); } catch (e) {} cutModel(); if (recState) stopRecording(true); });
+addEventListener('periplo:resume', () => { paused = false; });
+const untilResumed = async () => { while (paused) await sleep(150); };
+
+/* ================= Contenido del subtema ================= */
+const FACES = SUB.faces;
+const faceOf = {};
+FACES.forEach((f, i) => f.words.forEach(w => { faceOf[w.toLowerCase()] = i; }));
+(SUB.pairs || []).forEach(p => p.forEach((w, k) => { if (faceOf[w.toLowerCase()] == null) faceOf[w.toLowerCase()] = k; }));
+// Trabalenguas: cuentan las palabras con la letra del tema (1.1 → "a"), sin las funcionales;
+// su cara se saca de los sonidos que regresa Azure (Kate, Jake, gave no están en las listas).
+const FUNC = new Set(['a', 'an', 'the', 'of', 'on', 'at', 'in', 'to', 'and', 'is', 'are', 'was']);
+const LETTER = ((SUB.title.match(/^(?:La|El)\s+([A-Za-z])\b/) || [])[1] || "").toLowerCase();
+const isTarget = w => { const n = String(w).toLowerCase().replace(/[^a-z]/g, ''); return !!n && !FUNC.has(n) && (!LETTER || n.includes(LETTER)); };
+const faceFromPh = az => { if (!az) return null; const i = FACES.findIndex((f, k) => targetPh(k) && (az.ph || []).some(x => x.p === targetPh(k))); return i < 0 ? null : i; };
+const faceName = i => (FACES[i] ? FACES[i].label.replace(/^(La|El)\s+/i, '') : '');
+const targetPh = i => FACES[i] ? IPA_AZ[FACES[i].ipa] || null : null;
+// "Sin que rimen": dos palabras riman si comparten la terminación desde su última vocal (hat/cat, cake/lake).
+const rime = w => { const m = w.toLowerCase().match(/[aeiouy]+[^aeiouy]*e?$/); return m ? m[0] : w; };
+const used = new Set();
+function pickWords() {
+  const out = [], rimes = new Set();
+  // Repartidas entre las caras (2 y 2 en 1.1), al azar cuál va primero.
+  const order = shuffle(FACES.map((_, i) => i));
+  for (let k = 0; out.length < PER_ROUND && k < 40; k++) {
+    const fi = order[k % order.length];
+    const pool = shuffle(FACES[fi].words.filter(w => !out.includes(w) && !rimes.has(rime(w))));
+    const w = pool.find(x => !used.has(x)) || pool[0];
+    if (w) { out.push(w); rimes.add(rime(w)); }
+  }
+  out.forEach(w => used.add(w));
+  return shuffle(out);
+}
+const ROUNDS = [
+  ...Array.from({ length: WORD_ROUNDS }, () => ({ kind: 'words' })),
+  ...(SUB.twisters || []).slice(0, 3).map(t => ({ kind: 'twister', text: t.text, face: t.face }))
+];
+
+/* ================= Grabación y calificación ================= */
+let app0 = null;
+const app = async () => {
+  if (!app0) { const m = await import(FB + 'firebase-app.js'); app0 = m.getApps().length ? m.getApp() : m.initializeApp(window.PERIPLO_FIREBASE_CONFIG); }
+  return app0;
+};
+let authReady = null;
+// Esperar a que Firebase recupere la sesión: sin authStateReady, currentUser sale null al abrir la página y la sesión
+// anónima pisaba la del alumno (el libro ya no lo encontraba, lo mandaba al login y no guardaba el reto; Israel, 25-nov-2026).
+function ensureAuth() {
+  if (!authReady) authReady = (async () => { const a = await import(FB + 'firebase-auth.js'); const auth = a.getAuth(await app()); await auth.authStateReady(); if (!auth.currentUser) await a.signInAnonymously(auth); })();
+  return authReady;
+}
+const blobToB64 = b => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1] || ''); r.onerror = rej; r.readAsDataURL(b); });
+// Azure pide WAV PCM 16 kHz mono (igual que Chat).
+async function toWav16k(blob) {
+  const C = window.AudioContext || window.webkitAudioContext;
+  const ctx = new C();
+  let audio;
+  try { audio = await ctx.decodeAudioData(await blob.arrayBuffer()); } finally { try { ctx.close(); } catch (e) {} }
+  const off = new OfflineAudioContext(1, Math.max(1, Math.ceil(audio.duration * 16000)), 16000);
+  const src = off.createBufferSource(); src.buffer = audio; src.connect(off.destination); src.start();
+  const pcm = (await off.startRendering()).getChannelData(0);
+  const buf = new ArrayBuffer(44 + pcm.length * 2), v = new DataView(buf);
+  const str = (o, t) => { for (let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
+  str(0, 'RIFF'); v.setUint32(4, 36 + pcm.length * 2, true); str(8, 'WAVE'); str(12, 'fmt ');
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 16000, true);
+  v.setUint32(28, 32000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); str(36, 'data'); v.setUint32(40, pcm.length * 2, true);
+  for (let i = 0; i < pcm.length; i++) { const x = Math.max(-1, Math.min(1, pcm[i])); v.setInt16(44 + i * 2, x < 0 ? x * 0x8000 : x * 0x7FFF, true); }
+  return new Blob([buf], { type: 'audio/wav' });
+}
+async function assess(blob, ref) {
+  await ensureAuth();
+  const wav = await toWav16k(blob);
+  const f = await import(FB + 'firebase-functions.js');
+  const call = f.httpsCallable(f.getFunctions(await app(), 'us-central1'), 'transcribe');
+  const r = await call({ audio: await blobToB64(wav), mime: 'audio/wav', expected: [ref] });
+  return r.data || {};
+}
+const canRecord = () => !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
+let mode = params.get('stt') === 'self' || !canRecord() ? 'self' : 'azure';   // azure → self (si falla, se degrada solo)
+let recState = null;
+const stage = (name, e) => { try { e.stage = name; } catch (x) {} return e; };
+async function openMic() {
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (e) { throw stage('micro', e); }
+  // En iPhone, recién salido de reproducir la voz modelo, a veces el micro llega ya "terminado": se pide otra vez.
+  if (!stream.getAudioTracks().some(t => t.readyState === 'live')) {
+    stream.getTracks().forEach(t => t.stop()); await sleep(300);
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (e) { throw stage('micro2', e); }
+  }
+  return stream;
+}
+// Grabadora normal (MediaRecorder). Si truena (Chrome en iPhone: InvalidStateError), se usa la de respaldo.
+async function recWithMediaRecorder(stream, onBlob) {
+  const mime = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm'].find(m => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m)) || '';
+  let rec;
+  try { rec = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined); } catch (e) { rec = new MediaRecorder(stream); }
+  const chunks = [];
+  rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+  rec.onstop = () => onBlob(new Blob(chunks, { type: rec.mimeType || mime || 'audio/webm' }));
+  await new Promise((res, rej) => { rec.onstart = res; rec.onerror = ev => rej(stage('start', ev.error || new Error('MediaRecorder'))); try { rec.start(); } catch (e) { rej(stage('start', e)); } setTimeout(res, 600); });
+  return () => { if (rec.state !== 'inactive') rec.stop(); };
+}
+// Grabadora de respaldo: lee el audio crudo con Web Audio y arma el WAV a mano (no usa MediaRecorder).
+async function recWithWebAudio(stream, onBlob) {
+  const C = window.AudioContext || window.webkitAudioContext;
+  const ctx = new C();
+  if (ctx.state === 'suspended') { try { await ctx.resume(); } catch (e) {} }
+  const src = ctx.createMediaStreamSource(stream);
+  const node = ctx.createScriptProcessor(4096, 1, 1);
+  const parts = [];
+  node.onaudioprocess = e => parts.push(new Float32Array(e.inputBuffer.getChannelData(0)));
+  src.connect(node); node.connect(ctx.destination);
+  return () => {
+    try { src.disconnect(); node.disconnect(); } catch (e) {}
+    const rate = ctx.sampleRate; try { ctx.close(); } catch (e) {}
+    const n = parts.reduce((s, p) => s + p.length, 0), pcm = new Float32Array(n);
+    let o = 0; parts.forEach(p => { pcm.set(p, o); o += p.length; });
+    onBlob(pcmToWav(pcm, rate));
+  };
+}
+function pcmToWav(pcm, rate) {
+  const buf = new ArrayBuffer(44 + pcm.length * 2), v = new DataView(buf);
+  const str = (o, t) => { for (let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
+  str(0, 'RIFF'); v.setUint32(4, 36 + pcm.length * 2, true); str(8, 'WAVE'); str(12, 'fmt ');
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, rate, true);
+  v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); str(36, 'data'); v.setUint32(40, pcm.length * 2, true);
+  for (let i = 0; i < pcm.length; i++) { const x = Math.max(-1, Math.min(1, pcm[i])); v.setInt16(44 + i * 2, x < 0 ? x * 0x8000 : x * 0x7FFF, true); }
+  return new Blob([buf], { type: 'audio/wav' });
+}
+let useWebAudio = new URLSearchParams(location.search).get('rec') === 'webaudio';  // ?rec=webaudio fuerza el respaldo (para probar en compu)   // se queda en respaldo el resto de la partida si MediaRecorder ya falló una vez
+async function startRecording(maxMs, onDone) {
+  let stream = await openMic();
+  let cancelled = false;
+  const finish = blob => { stream.getTracks().forEach(t => t.stop()); if (!cancelled) onDone(blob); };
+  let stop;
+  if (!useWebAudio) {
+    try { stop = await recWithMediaRecorder(stream, finish); }
+    catch (e) {
+      console.warn('grabate: MediaRecorder falló, uso el respaldo', e);
+      useWebAudio = true;
+      stream.getTracks().forEach(t => t.stop());
+      stream = await openMic();
+    }
+  }
+  if (!stop) { try { stop = await recWithWebAudio(stream, finish); } catch (e) { stream.getTracks().forEach(t => t.stop()); throw stage('respaldo', e); } }
+  // Se espera a que el micro de verdad esté grabando (+ un respiro) antes de decir "¡ya!":
+  // si el alumno arranca antes, la primera palabra llega cortada y Azure la califica bajísimo.
+  await sleep(250);
+  recState = { stop, timer: setTimeout(() => stopRecording(), maxMs), cancel: () => { cancelled = true; } };
+}
+function stopRecording(cancel) {
+  if (!recState) return;
+  clearTimeout(recState.timer);
+  if (cancel) recState.cancel();
+  const stop = recState.stop; recState = null;
+  // Medio segundo de cola: quien toca ⏹️ justo al terminar la última palabra se la cortaba.
+  if (cancel) stop(); else setTimeout(stop, 500);
+}
+// Por qué no se pudo grabar, en palabras del alumno (antes todo decía "dale permiso").
+function micError(e) {
+  const n = e && e.name;
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  if (n === 'NotAllowedError' || n === 'SecurityError') return ios
+    ? 'El micrófono está bloqueado 🎤<br><small>En el iPhone/iPad: <b>Ajustes › Chrome</b> (o <b>Safari</b>) <b>› Micrófono</b> → permitir, y recarga la página.</small>'
+    : 'El micrófono está bloqueado 🎤<br><small>Toca el candado junto a la dirección › Micrófono › Permitir, y recarga.</small>';
+  if (n === 'NotFoundError' || n === 'OverconstrainedError') return 'No encontré un micrófono 🎤';
+  if (n === 'NotReadableError' || n === 'AbortError') return 'Otra app está usando el micrófono 🎤<br><small>Ciérrala y vuelve a intentar.</small>';
+  return `No pude usar el micrófono 🎤<br><small>(${esc(n || String(e))}${e && e.stage ? ' · ' + esc(e.stage) : ''}${e && e.session ? ' · sesión ' + esc(e.session) : ''})</small>`;
+}
+
+// Una palabra de Azure → { band, acc, snd: { p, acc } } · snd = el sonido del tema (o el peor si no aparece).
+const norm = w => String(w || '').toLowerCase().replace(/[^a-z']/g, '');
+function judge(w, fi) {
+  if (!w || w.err === 'Omission') return { band: 'miss', acc: 0, shown: 0, snd: null, worst: null, ph: [], omitted: true };
+  const ph = w.ph || [];
+  const want = targetPh(fi);
+  const mine = want ? ph.filter(x => x.p === want) : [];
+  const low = list => list.reduce((m, x) => (x.acc < m.acc ? x : m), { p: '', acc: 100 });
+  const snd = low(mine.length ? mine : ph), worst = low(ph);
+  // El color sale SIEMPRE del número que se ve (antes un 96 salía amarillo porque otra letra
+  // de la palabra sacó menos de 70). Normalmente el número es la calificación de la palabra;
+  // solo si el sonido del tema se fue a la otra cara (rat → rate) se muestra ese número, que ya es rojo.
+  const swapped = mine.length > 0 && snd.acc < SOUND_BAD && snd.acc < w.acc;
+  const shown = swapped ? snd.acc : w.acc;
+  // Lo que Azure de verdad oyó (h, de la función transcribe). Si en el lugar del sonido del tema oyó
+  // otra vocal (ship dicho 'sheep': iy donde va ih), es rojo aunque el número salga alto — el número
+  // de Azure casi no castiga ese cambio. El chip muestra ✗ en vez del número engañoso.
+  const heard = mine.find(x => x.h && x.h !== want && x.acc < 85);   // si Azure le dio 85+ al sonido, su 'oí otro' no pesa
+  if (heard) return { band: 'miss', acc: w.acc, shown: Math.min(shown, PRON_BAD - 1), chip: '✗', heardAs: heard.h, snd, worst, ph, target: true };
+  const band = shown < PRON_BAD ? 'miss' : shown < PRON_OK ? 'warn' : 'hit';
+  return { band, acc: w.acc, shown, snd, worst, ph, target: mine.length > 0 };
+}
+const weakness = j => j.omitted ? -1 : j.shown;
+function tipFor(word, j, fi, pass) {
+  const again = pass ? 'Para la próxima, escúchala otra vez.' : 'Escúchala y vuelve a intentarlo.';
+  if (j.omitted) return `<b>${esc(word)}</b>: esta no se oyó. Escúchala y dila completa.`;
+  if (j.heardAs && fi != null && FACES[fi]) {
+    const h = SOUNDS[j.heardAs], s = SOUNDS[j.snd.p];
+    const oido = h ? `«${h[0]}» (como en <i>${h[1]}</i>)` : 'otro sonido';
+    const va = s ? `: «${s[0]}», como en <i>${esc(FACES[fi].anchor)}</i>` : '';
+    return `<b>${esc(word)}</b> sonó con ${oido}. Lleva la <b>${esc(faceName(fi))}</b>${va}. ${again}`;
+  }
+  if (j.band === 'hit') return `La más difícil fue <b>${esc(word)}</b>, pero sonó bien. ¡Eso!`;
+  // Si el sonido del tema salió flojo, el consejo es sobre él; si no, sobre la letra que más falló.
+  if (j.target && j.snd.acc < 70 && fi != null && FACES[fi]) {
+    const s = SOUNDS[j.snd.p];
+    const como = s ? ` («${s[0]}», como en <i>${esc(FACES[fi].anchor)}</i>)` : '';
+    return `<b>${esc(word)}</b>: ojo con la <b>${esc(faceName(fi))}</b>${como}. ${again}`;
+  }
+  const s = j.worst && SOUNDS[j.worst.p];
+  if (s && j.worst.acc < 85) return `<b>${esc(word)}</b>: ojo con el sonido <b>«${s[0]}»</b>${s[1] !== norm(word) ? `, como en <i>${s[1]}</i>` : ''}.`;
+  return `<b>${esc(word)}</b>: casi. Escúchala otra vez.`;
+}
+// Respuesta falsa para ?auto=1: una palabra floja al azar.
+function fakeAssess(words, fis) {
+  const bad = Math.floor(Math.random() * words.length);
+  return { engine: 'azure', text: words.join(' '), words: words.map((w, i) => {
+    const want = targetPh(fis[i]) || 'ae';
+    const a = i === bad ? 66 : 92;
+    return { w, acc: a, err: 'None', ph: [{ p: 'k', acc: 95 }, { p: want, acc: i === bad ? 41 : 90 }, { p: 't', acc: 93 }] };
+  }) };
+}
+
+/* ================= Rondas ================= */
+let ri = 0, results = [], tries = 0, retriesLeft = 0, prevBad = 0, cur = null, lastBlob = null, runId = 0;
+const lead = h => { $('lead').innerHTML = h; };
+function renderHeader() {
+  $('subtitle').textContent = `${SUB.id} · ${SUB.title}`;
+  $('roundN').textContent = Math.min(ri + 1, ROUNDS.length); $('roundT').textContent = ROUNDS.length;
+}
+function renderBoard() {
+  if (cur.kind === 'words') {
+    $('board').innerHTML = `<div class="grid">${cur.words.map((w, i) => `<div class="word" data-i="${i}"><div class="w">${esc(w)}</div><div class="f">${esc(faceName(faceOf[w.toLowerCase()]))}</div></div>`).join('')}</div><div id="tip"></div>`;
+    $('board').querySelectorAll('.word').forEach(el => { el.onclick = () => { cutModel(); AUD.speak(cur.words[+el.dataset.i], 'en-US'); }; });
+  } else {
+    const tw = cur.text.split(/\s+/);
+    $('board').innerHTML = `<div class="twister">${tw.map((w, i) => `<span data-i="${i}" class="${isTarget(w) ? 't' : ''}">${esc(w)}</span>`).join(' ')}</div><div id="tip"></div>`;
+    $('board').querySelectorAll('.twister span').forEach(el => { el.onclick = () => { cutModel(); AUD.speak(norm(tw[+el.dataset.i]), 'en-US'); }; });
+  }
+}
+// Si algo corta la voz modelo (el alumno toca una palabra, o la Pausa), AUD ya no avisa
+// el final de esa frase: sin esto playModel se quedaba esperando para siempre y la ronda
+// no avanzaba (le pasó a Israel el 22-nov). cutModel() suelta la espera a mano.
+let cutSay = null;
+const cutModel = () => { if (cutSay) cutSay(); };
+const sayOne = text => new Promise(res => {
+  let done = false;
+  const fin = v => { if (done) return; done = true; if (cutSay === cut) cutSay = null; res(v); };
+  const cut = () => fin('cut');
+  cutSay = cut;
+  AUD.speakSeq([{ text, lang: 'en-US' }], { onEnd: () => fin('ok') });
+});
+async function playModel(my) {
+  await untilResumed();
+  if (cur.kind === 'words') {
+    lead('🔊 <b>Escucha</b>');
+    const cards = [...$('board').querySelectorAll('.word')];
+    for (let i = 0; i < cur.words.length; i++) {
+      if (my !== runId) return;
+      await untilResumed();
+      if (my !== runId) return;
+      cards.forEach((c, k) => c.classList.toggle('lit', k === i));
+      const r = await sayOne(cur.words[i]);
+      if (r === 'cut') {
+        if (paused) { i--; continue; }   // Pausa: al reanudar se repite esta palabra
+        break;                           // tocó una palabra: ya tomó el control, pasa a su turno
+      }
+      await sleep(700);
+    }
+    cards.forEach(c => c.classList.remove('lit'));
+  } else {
+    lead('🔊 <b>Escucha el trabalenguas</b>');
+    for (;;) {
+      const r = await sayOne(cur.text);
+      if (r === 'cut' && paused) { await untilResumed(); if (my !== runId) return; continue; }
+      if (r !== 'cut') await sleep(400);
+      break;
+    }
+  }
+}
+function dockIdle(extra = '') {
+  const self = mode === 'self';
+  $('dock').innerHTML = `
+    ${extra}
+    ${self ? `<div class="row"><button class="btn alt" id="hearBtn">🔊 Otra vez</button>${canRecord() ? '<button class="btn" id="micBtn">🎤 Grabarme</button>' : ''}</div>`
+           : `<button class="mic" id="micBtn" aria-label="Grabarme">🎤</button>`}
+    <p class="hint">${self ? (canRecord() ? 'Grábate y compárate con el modelo' : 'Dilo en voz alta y compárate con el modelo') : cur.kind === 'words' ? 'Toca el micrófono y di las 4 palabras' : 'Toca el micrófono y di el trabalenguas'}</p>
+    ${self ? '' : '<div class="row"><button class="btn alt" id="hearBtn">🔊 Escuchar otra vez</button></div>'}`;
+  $('hearBtn').onclick = () => { const my = runId; playModel(my).then(() => { if (my === runId) lead(cur.kind === 'words' ? '🎙️ <b>Tu turno:</b> di las 4' : '🎙️ <b>Tu turno</b>'); }); };
+  const mic = $('micBtn'); if (mic) mic.onclick = record;
+  if (self && !canRecord()) selfButtons();
+}
+function selfButtons() {
+  $('dock').insertAdjacentHTML('beforeend', `<div class="row"><button class="btn alt" id="againSelf">🔁 Otra vez</button><button class="btn" id="okSelf">👍 Sonó igual</button></div>`);
+  $('againSelf').onclick = () => startRound(true);
+  $('okSelf').onclick = () => finishRound({ pass: true, score: null, weak: null });
+}
+async function record() {
+  const my = runId;
+  if (AUTO) { showResult(fakeAssess(refWords(), refFaces()), my); return; }
+  // En iPhone, si algo sigue sonando (la voz modelo, tu grabación) el micro no abre: se calla todo antes.
+  try { AUD.stop(); } catch (e) {}
+  try { if (mineAudio) mineAudio.pause(); } catch (e) {}
+  try { window.speechSynthesis && speechSynthesis.cancel(); } catch (e) {}
+  try {
+    lead('🎙️ Prepárate…');
+    await startRecording(REC_MAX[cur.kind], async blob => {
+      lastBlob = blob;
+      if (mode === 'self') { showSelf(); return; }
+      $('dock').innerHTML = `<button class="mic busy" aria-label="Revisando">⏳</button><p class="hint">Revisando…</p>`;
+      try {
+        const d = await assess(blob, cur.kind === 'words' ? cur.words.join(', ') : cur.text);
+        if (my !== runId) return;
+        if (d.engine !== 'azure') throw new Error('sin azure');
+        showResult(d, my);
+      } catch (e) { console.warn('grabate: sin calificación', e); mode = 'self'; showSelf(); }
+    });
+    $('dock').innerHTML = `<button class="mic rec" id="stopBtn" aria-label="Terminar">⏹️</button><p class="hint">Te escucho… toca para terminar</p>`;
+    $('stopBtn').onclick = () => stopRecording();
+    lead('🎙️ <b>Grabando…</b>');
+  } catch (e) {
+    console.warn('grabate: micrófono', e);
+    lead(micError(e));
+    mode = 'self'; dockIdle();
+  }
+}
+// Tu grabación: un solo reproductor. Tocar otra vez la reinicia (antes se encimaban 3–4 copias).
+let mineAudio = null;
+function playMine(url) {
+  try { AUD.stop(); } catch (e) {}
+  try { if (mineAudio) mineAudio.pause(); mineAudio = new Audio(url); mineAudio.play(); } catch (e) {}
+}
+function showSelf() {
+  // Sin calificación (sin Azure o sin internet): se oyen las dos y el alumno decide.
+  const url = lastBlob ? URL.createObjectURL(lastBlob) : null;
+  lead('🎧 <b>Compárate:</b> ¿sonó igual que el modelo?');
+  $('dock').innerHTML = `<div class="row"><button class="btn alt" id="hearBtn">🔊 El modelo</button>${url ? '<button class="btn alt" id="mineBtn">🎧 Tu grabación</button>' : ''}</div>`;
+  $('hearBtn').onclick = () => playModel(runId);
+  if (url) $('mineBtn').onclick = () => playMine(url);
+  selfButtons();
+}
+const refWords = () => cur.kind === 'words' ? cur.words : cur.text.split(/\s+/);
+const refFaces = () => refWords().map(w => { const f = faceOf[norm(w).replace(/'s$/, '')]; return f == null ? null : f; });
+function showResult(d, my) {
+  if (my !== runId) return;
+  const words = refWords(), fis = refFaces();
+  const got = (d.words || []).filter(w => w.err !== 'Insertion');
+  // Azure regresa las palabras en el orden de la referencia; se emparejan por posición y, si no cuadra, por texto.
+  const js = words.map((w, i) => {
+    const az = got[i] && norm(got[i].w) === norm(w) ? got[i] : got.find(g => norm(g.w) === norm(w));
+    if (fis[i] == null) fis[i] = faceFromPh(az);
+    return judge(az, fis[i]);
+  });
+  // En el trabalenguas solo cuentan las palabras del sonido del tema (las moradas); el resto es relleno.
+  const counted = js.map((j, i) => cur.kind === 'words' || isTarget(words[i]) ? i : -1).filter(i => i >= 0);
+  const reds = counted.filter(i => js[i].band === 'miss').length;
+  const pass = cur.kind === 'words' ? reds === 0 : reds <= 1;
+  const weakI = counted.slice().sort((a, b) => weakness(js[a]) - weakness(js[b]))[0];
+  const avg = Math.round(counted.reduce((n, i) => n + js[i].shown, 0) / Math.max(1, counted.length));
+  // Pintar
+  if (cur.kind === 'words') {
+    $('board').querySelectorAll('.word').forEach((el, i) => {
+      const j = js[i]; el.classList.add(j.band); if (i === weakI && j.band !== 'hit') el.classList.add('weak');
+      el.insertAdjacentHTML('beforeend', `<span class="chip ${j.band}">${j.omitted ? '—' : j.chip || j.shown}</span>`);
+      if (DEBUG && j.ph.length) el.insertAdjacentHTML('beforeend', `<div class="f" style="font-size:10px">${j.ph.map(x => esc(x.p) + ' ' + x.acc + (x.h && x.h !== x.p ? '→' + esc(x.h) : '')).join(' · ')}</div>`);
+    });
+  } else {
+    $('board').querySelectorAll('.twister span').forEach((el, i) => { if (counted.includes(i)) el.classList.add(js[i].band); });
+  }
+  const weakWord = norm(words[weakI]);
+  const shown = String(words[weakI] || '').replace(/[^A-Za-z']/g, '');
+  $('tip').innerHTML = weakI != null ? tipFor(shown, js[weakI], fis[weakI], pass) : '';
+  tries++;
+  const url = lastBlob ? URL.createObjectURL(lastBlob) : null;
+  // Intentos por ronda: ver retriesFor arriba.
+  const bad = counted.filter(i => js[i].band !== 'hit').length;
+  const perfect = bad === 0;
+  const worse = tries > 1 && bad > prevBad;
+  if (tries === 1) retriesLeft = retriesFor(bad);
+  else retriesLeft = perfect || worse ? 0 : Math.max(0, retriesLeft - 1);
+  prevBad = bad;
+  const canRetry = !perfect && retriesLeft > 0;
+  const note = t => $('tip').insertAdjacentHTML('beforeend', `<p class="note" style="margin-top:10px">${t}</p>`);
+  if (worse) note('Esta vez salió peor que la anterior. Puede haber <b>mucho ruido alrededor</b>, o la IA se equivocó: le pasa hasta con nativos. Escucha tu grabación, compárate con el modelo y sigamos 😉');
+  else if (!perfect && !canRetry) note('Si no llegaste a la perfección, no te preocupes: <b>la IA también se equivoca</b> (le pasa hasta con nativos, sobre todo con ruido alrededor). Compárate con tu propia grabación y confía 😉');
+  if (pass) lead(avg >= 90 ? '¡Excelente! 🎉' : avg >= 80 ? '¡Muy bien! 👍' : '¡Pasaste! 💪');
+  else lead(canRetry ? `Todavía no: <b>inténtalo otra vez</b>${retriesLeft === 1 ? ' (último intento)' : ''}` : 'Va, <b>sigamos</b> 💪');
+  const retryBtn = canRetry ? `<button class="btn${pass ? ' alt' : ''}" id="retryBtn">🔁 Otra vez${retriesLeft === 1 ? ' (última)' : ''}</button>` : '';
+  const nextBtn = pass ? '<button class="btn" id="nextBtn">Siguiente ➜</button>'
+                : (tries >= 2 || !canRetry) ? `<button class="btn${canRetry ? ' alt' : ''}" id="nextBtn">Seguir ➜</button>` : '';
+  $('dock').innerHTML = `
+    <div class="row"><button class="btn alt" id="hearWeak">🔊 ${esc(weakWord || 'Modelo')}</button>${url ? '<button class="btn alt" id="mineBtn">🎧 Tu grabación</button>' : ''}</div>
+    <div class="row">${retryBtn}${nextBtn}</div>`;
+  $('hearWeak').onclick = () => AUD.speak(weakWord || words.join(' '), 'en-US');
+  if (url) $('mineBtn').onclick = () => playMine(url);
+  const nb = $('nextBtn'); if (nb) nb.onclick = () => finishRound({ pass, score: avg, weak: js[weakI] && js[weakI].band !== 'hit' ? weakWord : null, weakness: weakness(js[weakI]) });
+  const rb = $('retryBtn'); if (rb) rb.onclick = () => startRound(true);
+}
+function finishRound(r) {
+  results[ri] = { ...r, kind: cur.kind, label: cur.kind === 'words' ? cur.words.join(' · ') : cur.text };
+  ri++;
+  if (ri >= ROUNDS.length) endGame(); else startRound(false);
+}
+async function startRound(retry) {
+  const my = ++runId;
+  AUD.stop(); try { if (mineAudio) mineAudio.pause(); } catch (e) {}
+  if (!retry) { tries = 0; retriesLeft = 0; prevBad = 0; cur = { ...ROUNDS[ri] }; if (cur.kind === 'words') cur.words = pickWords(); }
+  renderHeader(); renderBoard();
+  $('dock').innerHTML = '<p class="hint"> </p>';
+  if (!retry && ri === WORD_ROUNDS && cur.kind === 'twister') { lead('🌀 <b>Ahora, trabalenguas</b>'); await sleep(1400); if (my !== runId) return; }
+  await playModel(my);
+  if (my !== runId) return;
+  lead(cur.kind === 'words' ? '🎙️ <b>Tu turno:</b> di las 4' : '🎙️ <b>Tu turno</b>');
+  dockIdle();
+}
+function endGame() {
+  const passed = results.filter(r => r.pass).length;
+  const all = passed === results.length;
+  const weakest = results.filter(r => r.weak).sort((a, b) => a.weakness - b.weakness)[0];
+  $('endIcon').textContent = all ? '🏆' : '💪';
+  $('endTitle').textContent = all ? '¡Reto superado!' : '¡Buen trabajo!';
+  $('endMsg').textContent = `${passed} de ${results.length} rondas bien` + (weakest ? ` · La que más te costó: ${weakest.weak}` : '');
+  $('endList').innerHTML = results.map(r => `<div><span>${r.kind === 'twister' ? '🌀 ' : ''}${esc(r.label)}</span><span>${r.pass ? '✅' : '🔁'}${r.score != null ? ' ' + r.score : ''}</span></div>`).join('');
+  // Desde el libro (?from=book&slot=ph-…): terminar las rondas cumple el paso y se regresa al libro.
+  const BP = window.PERIPLO_BOOK_PROGRESS;
+  if (BP && BP.ACTIVE) BP.markReto('grabate', 3);   // siempre ⭐⭐⭐: no se califica con Azure (Israel, 25-nov)
+  $('bookBtn').hidden = !(BP && BP.ACTIVE);
+  $('againBtn').classList.toggle('alt', !!(BP && BP.ACTIVE));   // desde el libro, lo que sigue es volver
+  $('studentExit').hidden = !STUDENT || !!(BP && BP.ACTIVE);
+  $('over').classList.remove('hidden');
+}
+function newGame() {
+  runId++; ri = 0; results = []; used.clear();
+  $('over').classList.add('hidden');
+  startRound(false);
+}
+
+/* ================= Arranque ================= */
+renderHeader();
+$('wSub').textContent = `${SUB.id} · ${SUB.title}`;
+$('wRows').innerHTML = [
+  ['🔊', 'Escucha 4 palabras. Cada una se ilumina cuando suena.'],
+  ['🎙️', 'Toca el micrófono y dilas tú, en el mismo orden.'],
+  ['🎯', `Te calificamos cada palabra y, sobre todo, ${FACES.map(f => f.label.charAt(0).toLowerCase() + f.label.slice(1)).join(' y ')}.`],
+  ['🌀', `Son ${WORD_ROUNDS} rondas${(SUB.twisters || []).length ? ` y al final ${Math.min(3, SUB.twisters.length)} trabalenguas` : ''}.`]
+].map(([e, t]) => `<div><span>${e}</span><p>${t}</p></div>`).join('');
+$('startBtn').onclick = () => { $('welcome').classList.add('hidden'); try { AUD.speak(' '); } catch (e) {} if (mode === 'azure') ensureAuth().catch(() => {}); newGame(); };
+$('againBtn').onclick = newGame;
+$('bookBtn').onclick = () => { location.href = window.PERIPLO_HOME_URL || 'student_book.html'; };
+(function hookGamebar() {
+  if (window.PeriploGamebar) window.PeriploGamebar.onRestart(() => { $('welcome').classList.add('hidden'); newGame(); });
+  else setTimeout(hookGamebar, 200);
+})();
+if (params.get('preview') === 'result') {   // para capturas: una ronda ya calificada
+  $('welcome').classList.add('hidden'); cur = { ...ROUNDS[0], words: pickWords() }; renderHeader(); renderBoard();
+  showResult(fakeAssess(cur.words, refFaces()), runId);
+}
+if (params.get('preview') === 'twister' && (SUB.twisters || []).length) {
+  $('welcome').classList.add('hidden'); ri = WORD_ROUNDS; cur = { ...ROUNDS[WORD_ROUNDS] }; renderHeader(); renderBoard();
+  showResult(fakeAssess(refWords(), refFaces()), runId);
+}
+</script>
+<script>window.PERIPLO_HOME_URL = window.PERIPLO_HOME_URL || (new URLSearchParams(location.search).get('student') === 'true' ? 'student_portal.html' : 'hub.html');</script>
+<script src="periplo-sound.js"></script>
+<script src="periplo-gamebar.js"></script>
+</body>
+</html>

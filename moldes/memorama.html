@@ -1,0 +1,1699 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Memorama | Periplo</title>
+    <!-- ── Preconnect a los orígenes de Firebase ──────────────────────
+         Sin esto, el DNS + TLS de estos orígenes no arranca hasta el final de
+         la cascada (después de tailwind, de babel, y de que babel compile el
+         JSX). Para entonces el watchdog de Firestore —10s, y se declara offline
+         si no responde— ya lleva rato corriendo. Esto lo adelanta al <head>. -->
+    <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+    <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
+    <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin>
+    <!-- Tipografías del portal del alumno: Fredoka para títulos y botones,
+         Nunito para el cuerpo. Mismas que carga periplo-join.js. -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <script src="vendor/tailwind.js"></script>
+    <script>
+        tailwind.config = { darkMode: 'class' };
+        document.documentElement.classList.add('dark');
+    </script>
+    <script type="importmap">
+    {
+      "imports": {
+        "react": "./vendor/react.js",
+        "react/jsx-runtime": "./vendor/react.js",
+        "react-dom/client": "./vendor/react.js",
+        "lucide-react": "./vendor/lucide-react.js",
+        "firebase/app": "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js",
+        "firebase/auth": "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js",
+        "firebase/firestore": "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js"
+      }
+    }
+    </script>
+    <script src="vendor/babel.min.js"></script>
+    <script src="periplo-join.js"></script>
+    <link rel="stylesheet" href="periplo.css">
+    <script src="periplo-sky.js"></script>
+    <script src="periplo-config.js"></script>
+    <script src="periplo-sound.js"></script>
+    <script src="periplo-audio.js"></script>
+    <script src="periplo-solo.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800;900&display=swap');
+        body { font-family: 'Plus Jakarta Sans', sans-serif; background-color: #09090b; overflow: hidden; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; height: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #3f3f46; border-radius: 4px; }
+
+        .perspective { perspective: 1000px; -webkit-perspective: 1000px; }
+        .preserve-3d { transform-style: preserve-3d; -webkit-transform-style: preserve-3d; }
+        .backface-hidden { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+        .rotate-y-180 { transform: rotateY(180deg); -webkit-transform: rotateY(180deg); }
+
+        /* ── Skin "mobile-game" — mismo que student_portal ────────────────
+           Los colores NO viven aquí: vienen de THEMES por estilo inline, para
+           que claro/oscuro cambien en caliente. Aquí solo va el relieve. */
+        .g-btn { transition: transform .07s ease, box-shadow .07s ease;
+                 box-shadow: 0 5px 0 var(--c2), 0 8px 16px rgba(0,0,0,.16); }
+        .g-btn:hover  { filter: brightness(1.04); }
+        .g-btn:active { transform: translateY(5px); box-shadow: 0 0 0 var(--c2), 0 2px 5px rgba(0,0,0,.18); }
+        .g-btn:disabled { filter: grayscale(.5) opacity(.55); box-shadow: 0 5px 0 var(--c2); cursor: not-allowed; }
+
+        .g-tile { transition: transform .08s ease, box-shadow .08s ease;
+                  box-shadow: 0 3px 0 var(--c2); }
+        .g-tile:active   { transform: translateY(3px); box-shadow: 0 0 0 var(--c2); }
+        .g-tile:disabled { opacity: .45; box-shadow: 0 3px 0 var(--c2); cursor: not-allowed; }
+
+        button, input { font-family: 'Fredoka', sans-serif; }
+        /* Textura Premium para el reverso de las cartas */
+        .premium-pattern {
+            background-image: radial-gradient(rgba(255,255,255,0.1) 1px, transparent 1px);
+            background-size: 10px 10px;
+        }
+
+        /* Fixes Safari Old iOS Text & Emoji Overflow */
+        .safari-text-fix {
+            display: -webkit-box;
+            -webkit-line-clamp: 3;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+            word-break: break-word;
+            overflow-wrap: break-word;
+            hyphens: auto;
+            width: 100%;
+        }
+
+        /* FIX iOS + Android: emoji en una sola línea, sin letter-spacing que rompe secuencias en Android */
+        .emoji-wrap-fix {
+            display: block;
+            text-align: center;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: clip;
+            line-height: 1.2;
+            letter-spacing: 0px;
+            max-width: 100%;
+        }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .animate-fade-in { animation: fadeIn 0.3s ease-out forwards; }
+        @keyframes popIn { from { opacity: 0; transform: scale(0.8); } to { opacity: 1; transform: scale(1); } }
+        .animate-pop-in { animation: popIn 0.25s ease-out forwards; }
+
+        /* Animación de error más agresiva */
+        @keyframes shakeError { 0%,100%{transform:translateX(0)} 20%{transform:translateX(-8px)} 40%{transform:translateX(8px)} 60%{transform:translateX(-6px)} 80%{transform:translateX(6px)} }
+        .animate-shake-error { animation: shakeError 0.5s ease-in-out; }
+
+        @keyframes pulse-border { 0%,100%{box-shadow:0 0 0 0 rgba(16,185,129,0.4)} 50%{box-shadow:0 0 0 8px rgba(16,185,129,0)} }
+        .animate-pulse-border { animation: pulse-border 1.5s ease-in-out infinite; }
+
+        .btn-juicy { transition: all 0.1s ease; border-bottom-width: 4px; touch-action: manipulation; }
+        .btn-juicy:active:not(:disabled) { transform: translateY(4px); border-bottom-width: 0px; margin-top: 4px; }
+    </style>
+    <!-- Pinta el <html> antes de que React arranque: sin esto el primer
+         cuadro deja la safe area en blanco y en iOS se alcanza a ver. -->
+    <script id="paint-chrome-boot">(function(){try{
+        var d = localStorage.getItem('periplo-portal-theme') === 'dark';
+        var S = window.PERIPLO_SKY, c = S && (d ? S.dark : S.light)[S.now()];
+        document.documentElement.style.background = c ? c.bg.match(/#[0-9a-fA-F]{6}/g).pop() : (d ? '#120F26' : '#F6DEB4');   // cielo de la hora
+    }catch(e){}})();</script>
+</head>
+<body class="h-[100dvh] flex flex-col">
+    <div id="root" class="h-full flex flex-col"></div>
+    <script type="text/babel" data-type="module">
+        import React, { useState, useEffect, useCallback, useRef } from 'react';
+        import { createRoot } from 'react-dom/client';
+        import { initializeApp } from 'firebase/app';
+        import { getAuth, signInAnonymously, onAuthStateChanged } from 'firebase/auth';
+        import { getFirestore, doc, getDoc, setDoc, updateDoc, onSnapshot } from 'firebase/firestore';
+        import { Check, X, Award, Share2, Layers, Users, ArrowRight, ArrowLeft, Loader2, User, Play, Crown, Volume2, BookOpen, Link as LinkIcon, QrCode, Trophy, Pause, RotateCcw, AlertTriangle, Home } from 'lucide-react';
+
+        const appId = 'periplo-app-v1';
+        const app = initializeApp(window.PERIPLO_FIREBASE_CONFIG);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        const IS_STUDENT = new URLSearchParams(window.location.search).get('student') === 'true';
+
+        // A donde lleva la P. Misma regla que la pantalla de instrucciones
+        // (defaultBack en periplo-join.js): el alumno vuelve a SU portal y nunca
+        // al hub del teacher.
+        const goBack = () => {
+            if (IS_STUDENT) {
+                const S = window.PeriploSolo;
+                // Si venia de una mision del Patio, exit() la cierra SIN contarla
+                // como jugada. Solo se llama cuando de verdad va a navegar.
+                if (S && S.exit && ((S.isActive && S.isActive()) || (S.isStudent && S.isStudent()))) { S.exit(); return; }
+                window.location.href = 'student_portal.html';
+                return;
+            }
+            window.location.href = 'hub.html';
+        };
+
+    const FRED = "Fredoka, 'Plus Jakarta Sans', sans-serif";
+    const NUN  = "Nunito, 'Plus Jakarta Sans', sans-serif";
+
+    // ── Tokens del portal del alumno ─────────────────────────────────────
+    // Copiados tal cual de student_portal.jsx. Si allá cambian, aquí también:
+    // el alumno pasa del portal al juego sin sentir que cambió de aplicación.
+    const THEMES = {
+        light: {
+            name: 'Day', dark: false,
+            bg: 'radial-gradient(120% 80% at 50% -10%, #FFF4DD 0%, #FCEAC9 55%, #F6DEB4 100%)',
+            ink: '#33303B', ink2: '#8A8295', faint: '#B6AEBC',
+            card: '#FFFFFF', cardSub: '#FBF4EA', line: 'rgba(50,40,30,0.08)',
+            cardEdge: '#EAD9BE',
+            cardShadow: '0 4px 0 #EAD9BE, 0 12px 22px rgba(150,110,50,0.12)',
+            softShadow: '0 8px 20px rgba(150,110,50,0.10)',
+            flame: { f: '#FF6A3D', e: '#D8431A' }, green: { f: '#22B26A', e: '#178A4F' },
+            blue:  { f: '#3B9BF0', e: '#1F73C9' }, yellow:{ f: '#FFC22E', e: '#E29400' },
+            purple:{ f: '#8B6CF0', e: '#6747D2' }, pink:  { f: '#FF5C8A', e: '#DB335F' },
+            navBg: 'rgba(255,255,255,0.92)', navEdge: 'rgba(50,40,30,0.07)',
+        },
+        dark: {
+            name: 'Night', dark: true,
+            bg: 'radial-gradient(120% 80% at 50% -10%, #2A2150 0%, #1B1638 50%, #120F26 100%)',
+            ink: '#FBF7FF', ink2: '#A79FC9', faint: '#6E668F',
+            card: '#2A2350', cardSub: '#221C44', line: 'rgba(255,255,255,0.09)',
+            cardEdge: '#15102E',
+            cardShadow: '0 4px 0 #15102E, 0 12px 24px rgba(0,0,0,0.4)',
+            softShadow: '0 10px 26px rgba(0,0,0,0.4)',
+            flame: { f: '#FF7A45', e: '#C9461C' }, green: { f: '#2ED27E', e: '#19914F' },
+            blue:  { f: '#54A9FF', e: '#2E72CC' }, yellow:{ f: '#FFCE3D', e: '#D89C00' },
+            purple:{ f: '#A98BFF', e: '#7553E0' }, pink:  { f: '#FF6E9E', e: '#D43E72' },
+            navBg: 'rgba(36,30,68,0.94)', navEdge: 'rgba(255,255,255,0.08)',
+        },
+    };
+    if (window.PERIPLO_SKY) window.PERIPLO_SKY.tint(THEMES);   // fondo = cielo de la hora del libro (periplo-sky.js)
+    const GLBL = { fontFamily: FRED, fontWeight: 600, fontSize: 11, letterSpacing: '.13em', textTransform: 'uppercase' };
+
+    const safeGet = (k, d) => { try { return localStorage.getItem(k) || d; } catch (e) { return d; } };
+    const safeSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+
+    // El navegador pinta lo que queda FUERA del cuerpo (la safe area de iOS)
+    // con el fondo del <html>, no con el del <body>. Por eso abajo asomaba una
+    // franja blanca: el body si llevaba el tema, el html no. El color que toca
+    // el borde de la pantalla es la ultima parada del degradado.
+    const edgeColor = (bg) => {
+        const m = String(bg).match(/#[0-9a-fA-F]{3,8}/g);
+        return m ? m[m.length - 1] : bg;
+    };
+    const paintChrome = (bg) => {
+        const borde = edgeColor(bg);
+        try {
+            document.documentElement.style.background = borde;
+            document.body.style.background = bg;
+            let meta = document.querySelector('meta[name="theme-color"]');
+            if (!meta) { meta = document.createElement('meta'); meta.name = 'theme-color'; document.head.appendChild(meta); }
+            meta.setAttribute('content', borde);
+        } catch (e) {}
+    };
+
+    // El tema se comparte con el portal por localStorage: si el alumno lo puso en
+    // modo noche allá, el juego abre en modo noche.
+    const useTheme = () => {
+        const [themeKey, setThemeKey] = useState(() => safeGet('periplo-portal-theme', 'light'));
+        // El tema ya no se cambia desde el banner: vive en la hoja de Pausa
+        // (periplo-gamebar.js), la única superficie que TODOS los juegos comparten.
+        // Aquí solo se escucha lo que se decidió allá.
+        useEffect(() => {
+            const onTheme = e => setThemeKey(e.detail === 'dark' ? 'dark' : 'light');
+            window.addEventListener('periplo:theme', onTheme);
+            return () => window.removeEventListener('periplo:theme', onTheme);
+        }, []);
+        const t = THEMES[themeKey] || THEMES.light;
+        useEffect(() => {
+            safeSet('periplo-portal-theme', themeKey);
+            paintChrome(t.bg);
+        }, [themeKey]);
+        return [t, setThemeKey];
+    };
+
+    // ── Primitivos visuales ──────────────────────────────────────────────
+    // Van FUERA de los componentes a propósito: definidos adentro, su identidad
+    // cambiaría en cada render y React remontaría el subárbol — el input perdería
+    // el foco y la animación del dardo se reiniciaría sola.
+    const Btn3D = ({ t, tone = 'flame', big, disabled, onClick, children, style, className = '' }) => {
+        const ac = t[tone] || t.flame;
+        return (
+            <button onClick={onClick} disabled={disabled} className={`g-btn ${className}`}
+                style={{
+                    '--c': ac.f, '--c2': ac.e,
+                    background: `linear-gradient(150deg, ${ac.f}, ${ac.e})`,
+                    border: 'none', cursor: 'pointer', color: '#fff',
+                    borderRadius: big ? 20 : 16, padding: big ? '16px 22px' : '12px 16px',
+                    fontFamily: FRED, fontWeight: 600, fontSize: big ? 19 : 15,
+                    display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 9,
+                    ...style
+                }}>{children}</button>
+        );
+    };
+
+    // Botón redondo del encabezado. 44px: el mínimo que un dedo acierta.
+    const RoundBtn = ({ t, onClick, label, children }) => (
+        <button onClick={onClick} aria-label={label} className="g-tile"
+            style={{
+                '--c2': t.cardEdge, width: 44, height: 44, borderRadius: 14, flexShrink: 0,
+                background: t.card, border: 'none', color: t.ink2, cursor: 'pointer',
+                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                fontFamily: FRED, fontWeight: 700, fontSize: 15
+            }}>{children}</button>
+    );
+
+    const Card = ({ t, children, style, innerRef }) => (
+        <div ref={innerRef} style={{
+            background: t.card, borderRadius: 24, padding: 18, boxShadow: t.cardShadow, ...style
+        }}>{children}</div>
+    );
+
+    // La P del encabezado: la salida rápida al portal, igual que en la pantalla
+    // de instrucciones. Es un botón también para el alumno — lo lleva a SU portal.
+    const PBadge = ({ t, onClick }) => (
+        <button onClick={onClick} aria-label="Volver al portal" className="g-tile"
+            style={{
+                '--c2': t.purple.e, width: 44, height: 44, flexShrink: 0, borderRadius: 14, border: 'none',
+                background: `linear-gradient(150deg, ${t.purple.f}, ${t.purple.e})`, cursor: 'pointer',
+                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                color: '#fff', fontFamily: FRED, fontWeight: 700, fontSize: 19
+            }}>P</button>
+    );
+
+    // Iconos de trazo grueso: se ven a distancia y en pantalla proyectada.
+    const Ico = ({ d, size = 22, sw = 2.6, color = 'currentColor' }) => (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color}
+             strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round"><path d={d}/></svg>
+    );
+    const P_PAUSE = 'M8 5v14M16 5v14';
+    const P_BULB  = 'M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.8 1 1.5 1 2.5h6c0-1 .3-1.7 1-2.5A6 6 0 0 0 12 3Z';
+    const P_SOUND = 'M4 9v6h4l5 4V5L8 9H4Zm12 .5a4 4 0 0 1 0 5m2.5-7.5a7 7 0 0 1 0 10';
+    const P_MUTE  = 'M4 9v6h4l5 4V5L8 9H4Zm11 1 5 5m0-5-5 5';
+    const P_SEND  = 'M4 12l16-8-6 16-2.5-6L4 12Z';
+    const P_REDO  = 'M3 12a9 9 0 1 0 3-6.7M3 4v5h5';
+    const P_BACK  = 'M15 6l-6 6 6 6';
+    const P_CHEV  = 'M9 6l6 6-6 6';
+    const P_PLAY  = 'M7 4l12 8-12 8V4Z';
+    const P_X     = 'M6 6l12 12M18 6L6 18';
+    const P_CHECK = 'M5 13l4 4L19 7';
+
+        const AVATAR_EMOJIS = ['👽', '🦖', '🧢', '🍄', '👑', '🐶', '🐱', '🤑', '🤖', '👻', '💩', '🤡', '🐼', '🦊', '🦄', '🍎', '🍔', '⚽'];
+
+        const PLAYER_COLORS = {
+            1: { bg: 'bg-sky-500', text: 'text-sky-400', border: 'border-sky-500', ring: 'ring-sky-500', light: 'bg-sky-500/20', glow: 'shadow-sky-500/30' },
+            2: { bg: 'bg-rose-500', text: 'text-rose-400', border: 'border-rose-500', ring: 'ring-rose-500', light: 'bg-rose-500/20', glow: 'shadow-rose-500/30' },
+            3: { bg: 'bg-amber-500', text: 'text-amber-400', border: 'border-amber-500', ring: 'ring-amber-500', light: 'bg-amber-500/20', glow: 'shadow-amber-500/30' },
+            4: { bg: 'bg-violet-500', text: 'text-violet-400', border: 'border-violet-500', ring: 'ring-violet-500', light: 'bg-violet-500/20', glow: 'shadow-violet-500/30' },
+        };
+
+        const shuffleArray = (array) => {
+            const a = [...array];
+            for (let i = a.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [a[i], a[j]] = [a[j], a[i]];
+            }
+            return a;
+        };
+
+        const parseQuizWords = (data) => {
+            const rawWords = data.content?.cards || data.content?.pairs || [];
+            return rawWords.map((w, i) => ({
+                id: w.id || `word-${i}`, wordEn: w.wordEn || w.c1 || '', wordEs: w.wordEs || w.c3 || '',
+                exampleEn: w.exampleEn || w.c2 || '', emojis: w.emojis || w.c2 || '🎯', audioUrl: w.audioUrl_memorama || w.audioUrl || ''
+            })).filter(w => w.wordEn);
+        };
+
+        const buildRoundsFromWords = (wordsArray) => {
+            let pool = [...wordsArray];
+            if (pool.length > 30) {
+                pool = shuffleArray(pool).slice(0, 30);
+            } else {
+                let fillIndex = 0;
+                const shuffled = shuffleArray([...wordsArray]);
+                while (pool.length < 30) {
+                    pool.push({ ...shuffled[fillIndex % shuffled.length] });
+                    fillIndex++;
+                }
+            }
+            pool = shuffleArray(pool);
+            const final = pool.map((w, idx) => ({ ...w, instanceId: `inst-${idx}` }));
+            return [final.slice(0, 15), final.slice(15, 30)];
+        };
+
+        const buildDeckFromRound = (wordsArray) => {
+            let cards = [];
+            wordsArray.forEach((item) => {
+                cards.push({ uniqueId: `${item.instanceId}-en`, pairId: item.id, text: item.wordEn, emoji: item.emojis || '🎯', type: 'en', audioText: item.wordEn, audioUrl: item.audioUrl || '' });
+                cards.push({ uniqueId: `${item.instanceId}-es`, pairId: item.id, text: item.wordEs, emoji: item.emojis || '🎯', type: 'es', audioText: item.wordEn, audioUrl: item.audioUrl || '' });
+            });
+            return shuffleArray(cards);
+        };
+
+        const playAudio = (text, audioUrl) => {
+            window.PERIPLO_AUDIO.speak(text, 'en-US', audioUrl);
+        };
+
+        const getNextTurn = (current, activePlayers) => {
+            const idx = activePlayers.indexOf(current);
+            if (idx === -1) return activePlayers[0];
+            return activePlayers[(idx + 1) % activePlayers.length];
+        };
+
+        const Toast = ({ msg }) => {
+          const [t] = useTheme();
+          return msg ? (
+            <div className="fixed top-6 left-1/2 -translate-x-1/2 z-[120] animate-pop-in flex items-center gap-2"
+                 style={{ background: `linear-gradient(150deg, ${t.green.f}, ${t.green.e})`, color: '#fff',
+                          padding: '12px 22px', borderRadius: 999, boxShadow: `0 4px 0 ${t.green.e}`,
+                          fontFamily: FRED, fontWeight: 600, fontSize: 14 }}>
+                ✓ {msg}
+            </div>
+          ) : null;
+        };
+
+        const WordListOverlay = ({ words, onClose }) => {
+          const [t] = useTheme();
+          return (
+            <div className="absolute inset-0 z-[110] flex flex-col p-4 sm:p-8 animate-fade-in" style={{ background: t.bg }}>
+                <div className="max-w-3xl mx-auto w-full flex flex-col h-full p-6"
+                     style={{ background: t.card, borderRadius: 30, boxShadow: t.cardShadow }}>
+                    <div className="flex items-center justify-between mb-6 shrink-0">
+                        <h2 style={{ fontFamily: FRED, fontWeight: 700, fontSize: 26, color: t.ink }}>Vocabulary</h2>
+                        <RoundBtn t={t} onClick={onClose} label="Cerrar">
+                            <span style={{ fontSize: 18, color: t.ink2 }}>✕</span>
+                        </RoundBtn>
+                    </div>
+                    <div className="flex-1 overflow-y-auto pr-2 space-y-4 custom-scrollbar pb-6">
+                        {words.map(card => (
+                            <div key={card.id} className="flex flex-col sm:flex-row items-start sm:items-center p-4 gap-4"
+                                 style={{ background: t.cardSub, borderRadius: 20 }}>
+                                {/* Alto fijo y ancho minimo: hay tarjetas con dos o tres emojis y en
+                                    una caja cuadrada se envolvian y se salian por abajo. */}
+                                <div className="flex items-center justify-center flex-shrink-0"
+                                     style={{ height: 64, minWidth: 64, padding: '0 12px', whiteSpace: 'nowrap',
+                                              fontSize: 28, letterSpacing: 3,
+                                              background: t.card, borderRadius: 16, boxShadow: `0 3px 0 ${t.cardEdge}` }}>{card.emojis}</div>
+                                <div className="flex-grow w-full min-w-0">
+                                    <h4 style={{ fontFamily: FRED, fontWeight: 600, fontSize: 18, color: t.ink }}>{card.wordEn}</h4>
+                                    <p style={{ fontFamily: FRED, fontWeight: 600, fontSize: 14, color: t.green.f, marginBottom: 3 }}>{card.wordEs}</p>
+                                    {card.exampleEn && <p style={{ fontFamily: NUN, fontWeight: 600, fontSize: 12.5, color: t.ink2, fontStyle: 'italic' }}>"{card.exampleEn}"</p>}
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            </div>
+          );
+        };
+
+        const CardGrid = ({ deck, flippedIndices, errorIndices = [], matchedUniqueIds, onCardClick, isLocked, lastMatchBy, cols = 'grid-cols-5 md:grid-cols-6 lg:grid-cols-10' }) => {
+          const [t] = useTheme();
+          return (
+            <div className={`grid ${cols} gap-2 sm:gap-3 w-full`}>
+                {deck.map((card, index) => {
+                    const isFlipped = flippedIndices.includes(index);
+                    const isMatched = matchedUniqueIds.includes(card.uniqueId);
+                    const isError = errorIndices.includes(index);
+                    const isVisible = isFlipped || isMatched || isError;
+
+                    // Emparejada, equivocada o simplemente volteada: un solo lugar
+                    // decide el color, en vez de tres juegos de clases encimadas.
+                    const frontTone = isMatched ? t.green : isError ? t.flame : null;
+                    const frontStyle = {
+                        background: frontTone ? frontTone.f : t.card,
+                        boxShadow: `0 3px 0 ${frontTone ? frontTone.e : t.cardEdge}`,
+                        color: frontTone ? '#fff' : t.ink,
+                        opacity: isMatched ? .65 : 1
+                    };
+
+                    return (
+                        <div key={`${card.uniqueId}-${index}`} onClick={() => onCardClick(index)}
+                            className={`perspective aspect-[3/4] w-full ${!isMatched && !isFlipped && !isError && !isLocked ? 'cursor-pointer group' : 'cursor-default'}`}>
+                            <div className={`relative w-full h-full duration-300 preserve-3d transition-transform ease-out ${isVisible ? 'rotate-y-180' : ''}`}>
+
+                                {/* CARD BACK PREMIUM */}
+                                <div style={{
+                                        ...(isVisible ? { opacity: 0, pointerEvents: 'none' } : {}),
+                                        background: `linear-gradient(150deg, ${t.purple.f}, ${t.purple.e})`,
+                                        boxShadow: `0 3px 0 ${t.purple.e}`
+                                     }}
+                                     className="absolute inset-0 backface-hidden rounded-xl sm:rounded-2xl flex flex-col items-center justify-center transition-all duration-300 overflow-hidden">
+                                    <div className="absolute inset-0 premium-pattern opacity-40"></div>
+                                    <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-full flex items-center justify-center z-10"
+                                         style={{ background: 'rgba(0,0,0,.22)', fontFamily: FRED, fontWeight: 700, fontSize: 18, color: '#fff' }}>
+                                        {index + 1}
+                                    </div>
+                                </div>
+
+                                {/* CARD FRONT */}
+                                <div className={`absolute inset-0 backface-hidden rotate-y-180 rounded-xl sm:rounded-2xl flex flex-col items-center justify-center p-1 sm:p-2 text-center transition-all duration-300 overflow-hidden ${isError ? 'animate-shake-error' : ''}`}
+                                     style={frontStyle}>
+                                    {card.emoji && (
+                                        <div className="text-sm sm:text-base drop-shadow-md emoji-wrap-fix w-full px-0.5 shrink-0" style={{height:'1.4rem', lineHeight:'1.4rem'}}>
+                                            {card.emoji}
+                                        </div>
+                                    )}
+                                    <div className="w-full px-0.5 sm:px-1 overflow-hidden flex items-center justify-center flex-1 min-h-0 mt-0.5">
+                                        <span className={`safari-text-fix leading-tight w-full ${card.text.length > 12 ? 'text-[9px] sm:text-[10px]' : 'text-[10px] sm:text-xs'}`}
+                                              style={{ fontFamily: FRED, fontWeight: 600, color: 'inherit' }}>
+                                            {card.text}
+                                        </span>
+                                    </div>
+                                </div>
+
+                            </div>
+                        </div>
+                    );
+                })}
+            </div>
+          );
+        };
+
+        // ═══════════════════════════════════════════════
+        //  MODO SINGLEPLAYER
+        // ═══════════════════════════════════════════════
+
+        const SinglePlayerGame = ({ quizData, fullWordList, isStudent, quizId, hostName }) => {
+            const [gameStarted, setGameStarted] = useState(false);
+            const [t, setThemeKey] = useTheme();
+            const [playerName, setPlayerName] = useState(hostName || '');
+            const [toastMsg, setToastMsg] = useState(null);
+            const [showWordList, setShowWordList] = useState(false);
+
+            const [roundsData, setRoundsData] = useState([]);
+            const [currentRound, setCurrentRound] = useState(0);
+            const [roundTransition, setRoundTransition] = useState(false);
+            const [globalWin, setGlobalWin] = useState(false);
+
+            const [deck, setDeck] = useState([]);
+            const [flippedIndices, setFlippedIndices] = useState([]);
+            const [errorIndices, setErrorIndices] = useState([]);
+            const [matchedPairs, setMatchedPairs] = useState([]);
+            const [moves, setMoves] = useState(0);
+            const [isLocked, setIsLocked] = useState(false);
+
+            useEffect(() => {
+                const rounds = buildRoundsFromWords(fullWordList);
+                setRoundsData(rounds);
+                setDeck(buildDeckFromRound(rounds[0]));
+            }, []);
+
+            const prepareDeck = (wordsArray) => {
+                setDeck(buildDeckFromRound(wordsArray));
+                setFlippedIndices([]);
+                setErrorIndices([]);
+                setMatchedPairs([]);
+                setIsLocked(false);
+            };
+
+            const handleCardClick = (index) => {
+                const card = deck[index];
+                if (!gameStarted || isLocked || flippedIndices.includes(index) || errorIndices.includes(index) || matchedPairs.includes(card.uniqueId)) return;
+                if (card.type === 'en') playAudio(card.audioText, card.audioUrl);
+
+                const newFlipped = [...flippedIndices, index];
+                setFlippedIndices(newFlipped);
+
+                if (newFlipped.length === 2) {
+                    setIsLocked(true);
+                    setMoves(m => m + 1);
+                    const [idx1, idx2] = newFlipped;
+                    const c1 = deck[idx1], c2 = deck[idx2];
+
+                    if (c1.pairId === c2.pairId && c1.type !== c2.type) {
+                        setTimeout(() => {
+                            const newMatched = [...matchedPairs, c1.uniqueId, c2.uniqueId];
+                            setMatchedPairs(newMatched);
+                            setFlippedIndices([]);
+                            setIsLocked(false);
+                            if (newMatched.length === deck.length) {
+                                if (currentRound === 0) setRoundTransition(true);
+                                else setGlobalWin(true);
+                            }
+                        }, 800);
+                    } else {
+                        setTimeout(() => {
+                            setErrorIndices(newFlipped);
+                            setFlippedIndices([]);
+                            setTimeout(() => {
+                                setErrorIndices([]);
+                                setIsLocked(false);
+                            }, 1500);
+                        }, 2000);
+                    }
+                }
+            };
+
+            const startRound2 = () => { setCurrentRound(1); setRoundTransition(false); prepareDeck(roundsData[1]); };
+            const handleRestart = () => {
+                const rounds = buildRoundsFromWords(fullWordList);
+                setRoundsData(rounds);
+                setCurrentRound(0); setMoves(0); setGlobalWin(false); setRoundTransition(false);
+                prepareDeck(rounds[0]);
+            };
+
+            const copyLink = () => {
+                const studentUrl = `${window.location.origin}${window.location.pathname}?id=${quizId}&student=true`;
+                navigator.clipboard.writeText(studentUrl).then(() => { setToastMsg('Link copied!'); setTimeout(() => setToastMsg(null), 3000); });
+            };
+
+            if (!gameStarted) {
+                return (
+                    <div className="screen-center w-screen flex flex-col items-center p-4 pt-safe pb-safe relative overflow-x-hidden"
+                         style={{ background: t.bg }}>
+                        <div className="max-w-md w-full text-center z-10 animate-pop-in p-8"
+                             style={{ background: t.card, borderRadius: 34, boxShadow: t.cardShadow }}>
+                            <div style={{ fontSize: 54, lineHeight: 1, marginBottom: 14 }}>🃏</div>
+                            <h1 style={{ fontFamily: FRED, fontWeight: 700, fontSize: 28, color: t.ink, marginBottom: 8, lineHeight: 1.15 }}>{quizData?.title || 'Memorama'}</h1>
+                            <p style={{ fontFamily: NUN, fontWeight: 600, fontSize: 14.5, color: t.ink2, marginBottom: 28 }}>Find all 30 pairs across two rounds to win.</p>
+                            <input type="text" placeholder="Your name..." value={playerName} onChange={(ev) => setPlayerName(ev.target.value)}
+                                onKeyDown={(ev) => ev.key === 'Enter' && playerName.trim() && setGameStarted(true)}
+                                style={{
+                                    width: '100%', background: t.cardSub, color: t.ink,
+                                    border: `3px solid ${t.line}`, padding: 16, borderRadius: 18,
+                                    textAlign: 'center', fontFamily: FRED, fontWeight: 600, fontSize: 19,
+                                    outline: 'none', marginBottom: 22
+                                }} />
+                            <Btn3D t={t} tone="green" big disabled={!playerName.trim()} onClick={() => setGameStarted(true)} style={{ width: '100%' }}>
+                                Empezar juego
+                            </Btn3D>
+                            <button onClick={goBack} style={{ marginTop: 18, border: 'none', background: 'transparent', cursor: 'pointer', fontFamily: NUN, fontWeight: 800, fontSize: 13, color: t.ink2 }}>
+                                {IS_STUDENT ? 'Volver al portal' : 'Salir al hub'}
+                            </button>
+                        </div>
+                    </div>
+                );
+            }
+
+            return (
+                <div className="h-[100dvh] flex flex-col overflow-hidden relative" style={{ background: t.bg }}>
+                    <Toast msg={toastMsg} />
+                    {roundTransition && (
+                        <div className="absolute inset-0 z-[100] flex items-center justify-center animate-fade-in p-4" style={{ background: t.bg }}>
+                            <div className="p-8 text-center w-full max-w-md"
+                                 style={{ background: t.card, borderRadius: 30, boxShadow: t.cardShadow }}>
+                                <div style={{ fontSize: 64, lineHeight: 1, marginBottom: 14 }} className="animate-bounce">🎴</div>
+                                <h2 style={{ fontFamily: FRED, fontWeight: 700, fontSize: 32, color: t.ink, marginBottom: 8 }}>Round 1 Complete!</h2>
+                                <p style={{ fontFamily: NUN, fontWeight: 600, fontSize: 14.5, color: t.ink2, marginBottom: 28 }}>Great job, {playerName}. Now for the last 15 pairs!</p>
+                                <Btn3D t={t} tone="green" big onClick={startRound2} style={{ width: '100%' }}>Next Round →</Btn3D>
+                            </div>
+                        </div>
+                    )}
+                    {globalWin && (
+                        <div className="absolute inset-0 z-[100] flex items-center justify-center animate-fade-in p-4" style={{ background: t.bg }}>
+                            <div className="p-8 text-center w-full max-w-md"
+                                 style={{ background: t.card, borderRadius: 30, boxShadow: t.cardShadow }}>
+                                <div style={{ fontSize: 64, lineHeight: 1, marginBottom: 14 }} className="animate-bounce">🏆</div>
+                                <h2 style={{ fontFamily: FRED, fontWeight: 700, fontSize: 32, color: t.ink, marginBottom: 8 }}>Well done, {playerName}!</h2>
+                                <p style={{ fontFamily: NUN, fontWeight: 600, fontSize: 14.5, color: t.ink2, marginBottom: 28 }}>Lo lograste en {moves} movimientos totales.</p>
+                                <div className="flex flex-col gap-3 w-full">
+                                    {window.PeriploSolo && window.PeriploSolo.isStudent() && (
+                                        <Btn3D t={t} tone="green" big onClick={() => window.PeriploSolo.complete()} style={{ width: '100%' }}>
+                                            {window.PeriploSolo.isActive() ? '🎉 Reclamar premio' : '🏠 Volver al portal'}
+                                        </Btn3D>
+                                    )}
+                                    <Btn3D t={t} tone="blue" big onClick={handleRestart} style={{ width: '100%' }}>🔄 Play again</Btn3D>
+                                    <button onClick={() => setShowWordList(true)} className="g-tile"
+                                        style={{
+                                            '--c2': t.cardEdge, width: '100%', padding: '14px 18px', borderRadius: 18,
+                                            background: t.cardSub, border: 'none', color: t.ink2, cursor: 'pointer',
+                                            fontFamily: FRED, fontWeight: 600, fontSize: 16
+                                        }}>📖 Review vocabulary</button>
+                                    <button onClick={goBack} style={{ border: 'none', background: 'transparent', cursor: 'pointer', padding: 8, fontFamily: NUN, fontWeight: 800, fontSize: 13, color: t.ink2 }}>
+                                        {IS_STUDENT ? 'Volver al portal' : 'Salir al hub'}
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+                    {showWordList && <WordListOverlay words={fullWordList} onClose={() => setShowWordList(false)} />}
+
+                    <header className="w-full flex items-center gap-2 shrink-0 z-40 px-3 pb-3 sm:px-5"
+                            style={{ paddingTop: 'max(12px, calc(env(safe-area-inset-top, 0px) + 20px))', background: t.navBg,
+                                     borderBottom: `1px solid ${t.navEdge}`, backdropFilter: 'blur(8px)' }}>
+                        <PBadge t={t} onClick={goBack}/>
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                            <p style={{ fontFamily: FRED, fontWeight: 700, fontSize: 16, color: t.ink, lineHeight: 1.1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                {quizData?.title || 'Actividad Periplo'}
+                            </p>
+                            <p style={{ fontFamily: NUN, fontWeight: 700, fontSize: 11.5, color: t.ink2, marginTop: 2 }}>Solitario · Ronda {currentRound + 1} de 2</p>
+                        </div>
+                        <div style={{
+                            flexShrink: 0, height: 44, display: 'flex', alignItems: 'center', gap: 8, padding: '0 12px',
+                            borderRadius: 14, background: t.card, boxShadow: `0 3px 0 ${t.cardEdge}`,
+                            fontFamily: FRED, fontWeight: 700, fontSize: 14, color: t.ink
+                        }}>
+                            <span style={{ color: t.green.f }}>{matchedPairs.length / 2}/15</span>
+                            <span style={{ color: t.faint }}>·</span>
+                            <span>{moves}</span>
+                        </div>
+                        {!isStudent && (
+                            <RoundBtn t={t} onClick={copyLink} label="Copiar link para alumnos">
+                                <span style={{ fontSize: 16 }}>🔗</span>
+                            </RoundBtn>
+                        )}
+
+                    </header>
+
+                    <div className="flex-1 w-full overflow-y-auto custom-scrollbar p-2 sm:p-4 md:p-6" style={{ background: t.bg }}>
+                        <div className="max-w-7xl mx-auto w-full pb-10">
+                            <CardGrid
+                                deck={deck}
+                                flippedIndices={flippedIndices}
+                                errorIndices={errorIndices}
+                                matchedUniqueIds={matchedPairs}
+                                onCardClick={handleCardClick}
+                                isLocked={isLocked}
+                            />
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        // ═══════════════════════════════════════════════
+        //  MODO MULTIPLAYER — SISTEMA DE SALAS
+        // ═══════════════════════════════════════════════
+
+const JoinScreen = window.PERIPLO_JOIN.createJoinScreen(React);   // entrada del alumno
+
+        const MultiPlayerGame = ({ user, quizId, isStudent, autoCreate, hostName, hostEmoji }) => {
+            const [t, setThemeKey] = useTheme();
+            const [deckId] = useState(quizId);
+            const [roomId, setRoomId] = useState(() => sessionStorage.getItem('memorama_room') || '');
+
+            const [roomData, setRoomData] = useState(null);
+            const [joinInput, setJoinInput] = useState('');
+            const [localError, setLocalError] = useState('');
+            const [toastMsg, setToastMsg] = useState(null);
+
+            // Config de Alumno
+            const [studentEmoji, setStudentEmoji] = useState(localStorage.getItem('periplo_student_emoji') || '👽');
+
+            const [showQr, setShowQr] = useState(false);
+            const [showWordList, setShowWordList] = useState(false);
+            const [fullWordList, setFullWordList] = useState([]);
+
+            const hasCreated = useRef(false);
+
+            useEffect(() => {
+                if (roomId) sessionStorage.setItem('memorama_room', roomId);
+                else sessionStorage.removeItem('memorama_room');
+            }, [roomId]);
+
+            useEffect(() => {
+                const handleVis = () => {
+                    if (document.visibilityState === 'visible' && roomId) {
+                        getDoc(doc(db, 'artifacts', appId, 'public', 'data', 'memorama_rooms', roomId)).then(snap => {
+                            if (snap.exists()) setRoomData(snap.data());
+                        });
+                    }
+                };
+                document.addEventListener("visibilitychange", handleVis);
+                return () => document.removeEventListener("visibilitychange", handleVis);
+            }, [roomId]);
+
+            useEffect(() => {
+                const params = new URLSearchParams(window.location.search);
+                const urlCode = params.get('code');
+                if (urlCode) setJoinInput(urlCode.toUpperCase());
+            }, []);
+
+            useEffect(() => {
+                if (!roomId || !user) { setRoomData(null); return; }
+                const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'memorama_rooms', roomId);
+                const unsub = onSnapshot(roomRef, (snap) => {
+                    if (snap.exists()) {
+                        setRoomData(snap.data());
+                    } else {
+                        setRoomData(null);
+                        setLocalError("La sala fue cerrada o no existe.");
+                        setRoomId('');
+                    }
+                });
+                return () => unsub();
+            }, [user, roomId]);
+
+            const updateGame = async (updates) => {
+                if (!roomId || !user) return;
+                try {
+                    const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'memorama_rooms', roomId);
+                    await updateDoc(roomRef, updates);
+                } catch (e) { console.error("updateGame error:", e); }
+            };
+
+            const handleCreateRoom = async () => {
+                if (!user || !deckId) return;
+                try {
+                    const uid = new URLSearchParams(window.location.search).get('uid') || 'teacher_builder_001';
+                    const quizSnap = await getDoc(doc(db, `artifacts/periplo-app-v1/users/${uid}/quizzes`, deckId));
+                    if (!quizSnap.exists()) { alert("Quiz not found. Go back to the dashboard."); return; }
+
+                    const quizDoc = quizSnap.data();
+                    const words = parseQuizWords(quizDoc);
+                    setFullWordList(words);
+                    const rounds = buildRoundsFromWords(words);
+
+                    const code = Math.random().toString(36).substring(2, 6).toUpperCase().padEnd(4, 'X');
+                    const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'memorama_rooms', code);
+
+                    await setDoc(roomRef, {
+                        roomId: code,
+                        gameType: 'MEMORAMA',
+                        sourceQuizId: deckId,
+                        title: quizDoc.title || 'Memorama',
+                        gameState: 'MENU',
+                        players: { s1: user.uid, j1: null, j2: null, j3: null, j4: null },
+                        playerNames: { [user.uid]: hostName || 'Mtro Creador' },
+                        playerEmojis: { [user.uid]: hostEmoji || '👑' },
+                        roundsWords: {
+                            0: rounds[0].map(w => ({ id: w.id, wordEn: w.wordEn, wordEs: w.wordEs, emojis: w.emojis, exampleEn: w.exampleEn, audioUrl: w.audioUrl || '', instanceId: w.instanceId })),
+                            1: rounds[1].map(w => ({ id: w.id, wordEn: w.wordEn, wordEs: w.wordEs, emojis: w.emojis, exampleEn: w.exampleEn, audioUrl: w.audioUrl || '', instanceId: w.instanceId }))
+                        },
+                        fullWordList: words.map(w => ({ id: w.id, wordEn: w.wordEn, wordEs: w.wordEs, emojis: w.emojis, exampleEn: w.exampleEn, audioUrl: w.audioUrl || '' })),
+                        currentRound: 0,
+                        deck: [],
+                        flippedIndices: [],
+                        errorIndices: [],
+                        matchedUniqueIds: [],
+                        scores: { 1: 0, 2: 0, 3: 0, 4: 0 },
+                        totalScores: { 1: 0, 2: 0, 3: 0, 4: 0 },
+                        lastMatchBy: null,
+                        turn: 1,
+                        isLocked: false,
+                        winner: null,
+                        feedbackMessage: null,
+                        isPaused: false,
+                    });
+                    setRoomId(code);
+                    setLocalError('');
+                } catch (e) { console.error(e); setLocalError("Error al crear la sala."); }
+            };
+
+            // Auto-create room for Host
+            useEffect(() => {
+                if (autoCreate && deckId && user && !roomId && !hasCreated.current) {
+                    hasCreated.current = true;
+                    handleCreateRoom();
+                }
+            }, [autoCreate, deckId, user, roomId]);
+
+            // El código llega por argumento desde la pantalla compartida: el
+            // estado del input todavía no se propagó cuando ésta la llama.
+            const handleJoinRoom = (fromJoinScreen) => {
+                const raw = (typeof fromJoinScreen === 'string' ? fromJoinScreen : joinInput) || '';
+                if (!user || !raw) return;
+                setLocalError('');
+                setRoomId(raw.trim().toUpperCase());
+            };
+
+            const handleLeaveRoom = async () => {
+                if (roomData && user && roomId) {
+                    const newPlayers = { ...roomData.players };
+                    let changed = false;
+                    Object.keys(newPlayers).forEach(k => {
+                        if (newPlayers[k] === user.uid) { newPlayers[k] = null; changed = true; }
+                    });
+                    if (changed) {
+                        try { await updateGame({ players: newPlayers }); } catch(e) {}
+                    }
+                }
+                setRoomId(''); setRoomData(null); setJoinInput(''); setLocalError('');
+                sessionStorage.removeItem('memorama_room');
+            };
+
+            const toggleRole = async (roleId) => {
+                if (!roomData || !user) return;
+                const newPlayers = { ...roomData.players };
+                const newNames = { ...(roomData.playerNames || {}) };
+                const newEmojis = { ...(roomData.playerEmojis || {}) };
+
+                if (newPlayers[roleId] === user.uid) {
+                    newPlayers[roleId] = null;
+                } else {
+                    newPlayers[roleId] = user.uid;
+                    newNames[user.uid] = isStudent ? '' : (hostName || (roleId === 's1' ? 'Teacher' : 'Player M'));
+                    newEmojis[user.uid] = isStudent ? studentEmoji : (hostEmoji || '👑');
+                }
+                await updateGame({ players: newPlayers, playerNames: newNames, playerEmojis: newEmojis });
+            };
+
+            const copyStudentLink = () => {
+                const link = `${window.location.origin}${window.location.pathname}?mode=student&code=${roomId}`;
+                navigator.clipboard.writeText(link);
+                setToastMsg('Link copied!'); setTimeout(() => setToastMsg(null), 3000);
+            };
+
+            const startGame = async () => {
+                if (!roomData) return;
+                const activePlayers = [1, 2, 3, 4].filter(n => roomData.players[`j${n}`]);
+                if (activePlayers.length === 0) { alert("Al menos un jugador debe sentarse."); return; }
+
+                const roundWords = roomData.roundsWords[0];
+                const newDeck = buildDeckFromRound(roundWords);
+
+                await updateGame({
+                    gameState: 'PLAYING',
+                    currentRound: 0,
+                    deck: newDeck,
+                    flippedIndices: [],
+                    errorIndices: [],
+                    matchedUniqueIds: [],
+                    scores: { 1: 0, 2: 0, 3: 0, 4: 0 },
+                    totalScores: { 1: 0, 2: 0, 3: 0, 4: 0 },
+                    lastMatchBy: null,
+                    turn: activePlayers[0],
+                    isLocked: false,
+                    winner: null,
+                    isPaused: false,
+                    feedbackMessage: { text: `Round 1 begins! It's ${roomData.playerNames[roomData.players[`j${activePlayers[0]}`]] || 'Player ' + activePlayers[0]}'s turn`, type: 'info', ts: Date.now() },
+                });
+            };
+
+            const startRound2 = async () => {
+                if (!roomData) return;
+                const activePlayers = [1, 2, 3, 4].filter(n => roomData.players[`j${n}`]);
+                const roundWords = roomData.roundsWords[1];
+                const newDeck = buildDeckFromRound(roundWords);
+
+                const newTotalScores = { ...roomData.totalScores };
+                [1,2,3,4].forEach(n => { newTotalScores[n] = (newTotalScores[n] || 0) + (roomData.scores[n] || 0); });
+
+                await updateGame({
+                    gameState: 'PLAYING',
+                    currentRound: 1,
+                    deck: newDeck,
+                    flippedIndices: [],
+                    errorIndices: [],
+                    matchedUniqueIds: [],
+                    scores: { 1: 0, 2: 0, 3: 0, 4: 0 },
+                    totalScores: newTotalScores,
+                    lastMatchBy: null,
+                    turn: activePlayers[0],
+                    isLocked: false,
+                    winner: null,
+                    isPaused: false,
+                    feedbackMessage: { text: 'Round 2! Find the last 15 pairs.', type: 'info', ts: Date.now() },
+                });
+            };
+
+            const handleCardClick = async (index) => {
+                if (!roomData || roomData.gameState !== 'PLAYING' || roomData.isPaused) return;
+
+                const myPlayerKey = Object.keys(roomData.players).find(k => k.startsWith('j') && roomData.players[k] === user?.uid);
+                const myPlayerNum = myPlayerKey ? parseInt(myPlayerKey.replace('j', '')) : null;
+                if (!myPlayerNum || roomData.turn !== myPlayerNum) return;
+
+                const card = roomData.deck[index];
+                if (!card) return;
+
+                const currentFlipped = roomData.flippedIndices || [];
+                const currentErrors = roomData.errorIndices || [];
+
+                if (currentFlipped.includes(index) || currentErrors.includes(index) || roomData.matchedUniqueIds.includes(card.uniqueId)) return;
+
+                if (card.type === 'en') playAudio(card.audioText, card.audioUrl);
+
+                const newFlipped = [...currentFlipped, index];
+
+                if (newFlipped.length === 1) {
+                    await updateGame({ flippedIndices: newFlipped });
+                } else if (newFlipped.length === 2) {
+                    await updateGame({ flippedIndices: newFlipped, isLocked: true });
+
+                    const [idx1, idx2] = newFlipped;
+                    const c1 = roomData.deck[idx1], c2 = roomData.deck[idx2];
+                    const activePlayers = [1, 2, 3, 4].filter(n => roomData.players[`j${n}`]);
+
+                    if (c1.pairId === c2.pairId && c1.type !== c2.type) {
+                        setTimeout(async () => {
+                            const newMatched = [...roomData.matchedUniqueIds, c1.uniqueId, c2.uniqueId];
+                            const newScores = { ...roomData.scores };
+                            newScores[myPlayerNum] = (newScores[myPlayerNum] || 0) + 1;
+                            const playerName = roomData.playerNames[user.uid] || `Jugador ${myPlayerNum}`;
+
+                            let updates = {
+                                flippedIndices: [],
+                                matchedUniqueIds: newMatched,
+                                scores: newScores,
+                                lastMatchBy: myPlayerNum,
+                                isLocked: false,
+                                feedbackMessage: { text: `✨ ${playerName} found a pair! Keep going.`, type: 'success', ts: Date.now() },
+                            };
+
+                            if (newMatched.length === roomData.deck.length) {
+                                if (roomData.currentRound === 0) {
+                                    updates.gameState = 'ROUND_TRANSITION';
+                                    updates.feedbackMessage = { text: 'Round 1 complete!', type: 'info', ts: Date.now() };
+                                } else {
+                                    const finalTotals = { ...roomData.totalScores };
+                                    [1,2,3,4].forEach(n => { finalTotals[n] = (finalTotals[n] || 0) + (newScores[n] || 0); });
+                                    updates.totalScores = finalTotals;
+
+                                    let maxScore = 0; let winners = [];
+                                    activePlayers.forEach(n => {
+                                        if (finalTotals[n] > maxScore) { maxScore = finalTotals[n]; winners = [n]; }
+                                        else if (finalTotals[n] === maxScore) winners.push(n);
+                                    });
+                                    const winnerName = winners.length === 1
+                                        ? (roomData.playerNames[roomData.players[`j${winners[0]}`]] || `Player ${winners[0]}`)
+                                        : "It's a tie!";
+
+                                    updates.gameState = 'GAME_OVER';
+                                    updates.winner = winnerName;
+                                    updates.feedbackMessage = { text: `🏆 ${winnerName} wins with ${maxScore} pairs!`, type: 'success', ts: Date.now() };
+                                }
+                            }
+                            await updateGame(updates);
+                        }, 800);
+                    } else {
+                        setTimeout(async () => {
+                            await updateGame({
+                                flippedIndices: [],
+                                errorIndices: newFlipped
+                            });
+                            setTimeout(async () => {
+                                const nextTurn = getNextTurn(myPlayerNum, activePlayers);
+                                const nextName = roomData.playerNames[roomData.players[`j${nextTurn}`]] || `Jugador ${nextTurn}`;
+                                await updateGame({
+                                    errorIndices: [],
+                                    isLocked: false,
+                                    turn: nextTurn,
+                                    feedbackMessage: { text: `No hubo par. Turno de ${nextName}.`, type: 'alert', ts: Date.now() },
+                                });
+                            }, 1500);
+                        }, 2000);
+                    }
+                }
+            };
+
+            const handleRestart = async () => {
+                if (!roomData) return;
+                const words = roomData.fullWordList || [];
+                const rounds = buildRoundsFromWords(words);
+                const activePlayers = [1, 2, 3, 4].filter(n => roomData.players[`j${n}`]);
+                const newDeck = buildDeckFromRound(rounds[0]);
+
+                await updateGame({
+                    roundsWords: {
+                        0: rounds[0].map(w => ({ id: w.id, wordEn: w.wordEn, wordEs: w.wordEs, emojis: w.emojis, exampleEn: w.exampleEn, audioUrl: w.audioUrl || '', instanceId: w.instanceId })),
+                        1: rounds[1].map(w => ({ id: w.id, wordEn: w.wordEn, wordEs: w.wordEs, emojis: w.emojis, exampleEn: w.exampleEn, audioUrl: w.audioUrl || '', instanceId: w.instanceId }))
+                    },
+                    gameState: 'PLAYING',
+                    currentRound: 0,
+                    deck: newDeck,
+                    flippedIndices: [],
+                    errorIndices: [],
+                    matchedUniqueIds: [],
+                    scores: { 1: 0, 2: 0, 3: 0, 4: 0 },
+                    totalScores: { 1: 0, 2: 0, 3: 0, 4: 0 },
+                    lastMatchBy: null,
+                    turn: activePlayers[0] || 1,
+                    isLocked: false,
+                    winner: null,
+                    isPaused: false,
+                    feedbackMessage: { text: 'New game! Round 1.', type: 'info', ts: Date.now() },
+                });
+            };
+
+            const handleEndGame = async () => {
+                if (!roomData) return;
+                await updateGame({ gameState: 'MENU', isPaused: false, feedbackMessage: null, winner: null });
+            };
+
+            const isS1 = roomData?.players?.s1 === user?.uid;
+            const myPlayerKey = roomData ? Object.keys(roomData.players).find(k => k.startsWith('j') && roomData.players[k] === user?.uid) : null;
+            const myPlayerNum = myPlayerKey ? parseInt(myPlayerKey.replace('j', '')) : null;
+            const activePlayers = roomData ? [1, 2, 3, 4].filter(n => roomData.players[`j${n}`]) : [];
+
+            if (!roomId) {
+                // Alumno: pantalla COMPARTIDA (periplo-join.js), la misma en
+                // todos los juegos de "En Clase".
+                if (isStudent) return (
+                    <JoinScreen emoji="🧠" title="Memorama" subtitle="Memoria en equipo" accent="green"
+                        rules={[
+                            {e:'🃏', t:'Voltea dos cartas y busca la pareja.'},
+                            {e:'🎯', t:'Cada pareja suma; si fallas, pasa el turno.'},
+                            {e:'🏆', t:'Gana quien junte más parejas al final.'},
+                        ]}
+                        codeLength={4} numericCode={false}
+                        error={localError}
+                        onJoin={({code}) => handleJoinRoom(code)} />
+                );
+                return (
+                    <div className="flex-1 flex flex-col items-center justify-center p-6 h-[100dvh] relative" style={{ background: t.bg }}>
+                        <div className="absolute top-4 left-4"><PBadge t={t} onClick={goBack}/></div>
+                        <div className="max-w-sm w-full text-center animate-pop-in p-8"
+                             style={{ background: t.card, borderRadius: 34, boxShadow: t.cardShadow }}>
+                            <div style={{ fontSize: 50, lineHeight: 1, marginBottom: 10 }}>🧠</div>
+                            <h1 style={{ fontFamily: FRED, fontWeight: 700, fontSize: 28, color: t.ink, marginBottom: 4 }}>Memorama</h1>
+                            <p style={{ fontFamily: NUN, fontWeight: 600, fontSize: 14, color: t.ink2, marginBottom: 26 }}>Enter your room code</p>
+
+                            {localError && (
+                                <div style={{ background: t.flame.f + '22', color: t.flame.f, padding: 12, borderRadius: 14,
+                                              marginBottom: 20, fontFamily: FRED, fontWeight: 600, fontSize: 14 }}>{localError}</div>
+                            )}
+
+                            <input
+                                type="text"
+                                value={joinInput}
+                                onChange={(ev) => setJoinInput(ev.target.value.toUpperCase())}
+                                placeholder="XXXX"
+                                maxLength={4}
+                                onKeyDown={(ev) => ev.key === 'Enter' && joinInput.length >= 4 && handleJoinRoom()}
+                                style={{
+                                    width: '100%', background: t.cardSub, color: t.ink,
+                                    border: `3px solid ${t.line}`, padding: '18px 16px', borderRadius: 20,
+                                    textAlign: 'center', textTransform: 'uppercase', letterSpacing: '.3em',
+                                    fontFamily: FRED, fontWeight: 700, fontSize: 36, outline: 'none', marginBottom: 16
+                                }}
+                            />
+                            <Btn3D t={t} tone="green" big onClick={handleJoinRoom} disabled={joinInput.length < 4} style={{ width: '100%' }}>
+                                Entrar →
+                            </Btn3D>
+                        </div>
+                    </div>
+                );
+            }
+
+            if (roomId && !roomData) {
+                return (
+                    <div className="flex-1 flex flex-col items-center justify-center gap-4 animate-fade-in w-full h-[100dvh]" style={{ background: t.bg }}>
+                        <div className="w-12 h-12 rounded-full animate-spin"
+                             style={{ border: `4px solid ${t.line}`, borderTopColor: t.green.f }}></div>
+                        <p style={{ ...GLBL, fontSize: 11, color: t.ink2 }}>Connecting to the room...</p>
+                    </div>
+                );
+            }
+
+            if (roomData.gameState === 'MENU') {
+                const canStart = isS1 && activePlayers.length >= 1;
+                return (
+                    <div className="w-full h-[100dvh] flex flex-col overflow-hidden" style={{ background: t.bg }}>
+                        <Toast msg={toastMsg} />
+
+                        {/* Header */}
+                        <header className="shrink-0 flex items-center gap-2 px-3 pb-3"
+                                style={{ paddingTop: 'max(12px, calc(env(safe-area-inset-top, 0px) + 20px))', background: t.navBg,
+                                         borderBottom: `1px solid ${t.navEdge}`, backdropFilter: 'blur(8px)' }}>
+                            <PBadge t={t} onClick={handleLeaveRoom}/>
+                            <div style={{ flex: 1, minWidth: 0 }}>
+                                <p style={{ fontFamily: FRED, fontWeight: 700, fontSize: 16, color: t.ink, lineHeight: 1.1 }}>Memorama</p>
+                                <p style={{ fontFamily: NUN, fontWeight: 700, fontSize: 11.5, color: t.ink2, marginTop: 2 }}>Sala de espera</p>
+                            </div>
+                            {!isS1 && (
+                                <span style={{
+                                    flexShrink: 0, maxWidth: 140, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+                                    background: t.card, boxShadow: `0 3px 0 ${t.cardEdge}`, borderRadius: 12, padding: '8px 12px',
+                                    fontFamily: FRED, fontWeight: 600, fontSize: 13, color: t.ink
+                                }}>
+                                    {localStorage.getItem('periplo_emoji') || '😎'} {localStorage.getItem('periplo_student_name') || 'John Doe'}
+                                </span>
+                            )}
+
+                            <RoundBtn t={t} onClick={() => window.PeriploGamebar && window.PeriploGamebar.open()} label="Pausa">
+                                <Ico d={P_PAUSE} size={20} sw={3} color={t.ink2}/>
+                            </RoundBtn>
+                        </header>
+
+                        {/* Scrollable body */}
+                        <div className="flex-1 overflow-y-auto custom-scrollbar">
+                            <div className="max-w-lg mx-auto w-full px-4 py-4 space-y-4 pb-8">
+
+                                {/* Code card */}
+                                <div className="p-5 text-center" style={{ background: t.card, borderRadius: 24, boxShadow: t.cardShadow }}>
+                                    {roomData?.title && (
+                                        <p style={{ ...GLBL, fontSize: 10, color: t.green.f, marginBottom: 12 }}>🃏 {roomData.title}</p>
+                                    )}
+                                    <h2 style={{ ...GLBL, fontSize: 10, color: t.faint, marginBottom: 10 }}>Room Code</h2>
+                                    <div style={{ background: t.cardSub, borderRadius: 18, padding: '16px 0',
+                                                  fontFamily: FRED, fontWeight: 700, fontSize: 44, letterSpacing: '.2em', color: t.ink }}>{roomId}</div>
+                                    {isS1 && (
+                                        <div className="flex gap-2 justify-center mt-4">
+                                            <button onClick={copyStudentLink} className="g-tile"
+                                                style={{ '--c2': t.cardEdge, padding: '10px 16px', borderRadius: 999, background: t.cardSub,
+                                                         border: 'none', color: t.green.f, cursor: 'pointer',
+                                                         fontFamily: FRED, fontWeight: 600, fontSize: 14 }}>🔗 Copiar link</button>
+                                            <button onClick={() => setShowQr(true)} className="g-tile"
+                                                style={{ '--c2': t.cardEdge, padding: '10px 16px', borderRadius: 999, background: t.cardSub,
+                                                         border: 'none', color: t.purple.f, cursor: 'pointer',
+                                                         fontFamily: FRED, fontWeight: 600, fontSize: 14 }}>📱 QR</button>
+                                        </div>
+                                    )}
+                                </div>
+
+                                {/* Teacher: host badge */}
+                                {isS1 && (
+                                    <div className="p-3 flex items-center justify-between"
+                                         style={{ background: t.card, borderRadius: 18, boxShadow: `0 3px 0 ${t.green.e}` }}>
+                                        <span style={{ fontFamily: FRED, fontWeight: 600, fontSize: 14, color: t.green.f }}>👑 You manage this room</span>
+                                        <span style={{ fontSize: 16 }}>✅</span>
+                                    </div>
+                                )}
+                                {!isS1 && roomData.players.s1 && (
+                                    <div className="p-3 flex items-center gap-2"
+                                         style={{ background: t.card, borderRadius: 18, boxShadow: `0 3px 0 ${t.cardEdge}`,
+                                                  fontFamily: NUN, fontWeight: 600, fontSize: 14, color: t.ink2 }}>
+                                        <span style={{ fontSize: 15 }}>👑</span>
+                                        <span><span style={{ fontFamily: FRED, fontWeight: 600, color: t.ink }}>{roomData.playerNames[roomData.players.s1] || 'Teacher'}</span> manages this room</span>
+                                    </div>
+                                )}
+
+                                {/* Student: avatar picker */}
+                                {isStudent && (
+                                    <div className="p-4" style={{ background: t.card, borderRadius: 24, boxShadow: t.cardShadow }}>
+                                        <h3 className="mb-3 flex items-center gap-2" style={{ ...GLBL, fontSize: 10, color: t.ink2 }}>
+                                            <span style={{ width: 20, height: 20, borderRadius: 999, background: t.green.f, color: '#fff',
+                                                           display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
+                                                           fontFamily: FRED, fontWeight: 700, fontSize: 11 }}>1</span>
+                                            Elige tu avatar
+                                        </h3>
+                                        <div className="grid grid-cols-6 gap-2">
+                                            {AVATAR_EMOJIS.map(emoji => (
+                                                <button key={emoji}
+                                                    onClick={() => { setStudentEmoji(emoji); localStorage.setItem('periplo_student_emoji', emoji); }}
+                                                    className={studentEmoji === emoji ? '' : 'g-tile'}
+                                                    style={{
+                                                        '--c2': t.cardEdge, aspectRatio: '1', borderRadius: 14, fontSize: 24, border: 'none',
+                                                        display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer',
+                                                        background: studentEmoji === emoji ? t.green.f : t.cardSub,
+                                                        boxShadow: studentEmoji === emoji ? `0 0 0 3px ${t.green.e}` : `0 3px 0 ${t.cardEdge}`,
+                                                        transform: studentEmoji === emoji ? 'scale(1.08)' : 'none'
+                                                    }}>
+                                                    {emoji}
+                                                </button>
+                                            ))}
+                                        </div>
+                                    </div>
+                                )}
+
+                                {/* Seats */}
+                                <div className="p-4" style={{ background: t.card, borderRadius: 24, boxShadow: t.cardShadow }}>
+                                    <h3 className="mb-3 flex items-center gap-2" style={{ ...GLBL, fontSize: 10, color: t.ink2 }}>
+                                        {isStudent && <span style={{ width: 20, height: 20, borderRadius: 999, background: t.green.f, color: '#fff',
+                                                                     display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
+                                                                     fontFamily: FRED, fontWeight: 700, fontSize: 11 }}>2</span>}
+                                        {isStudent ? 'Take your seat' : 'Players in the room'}
+                                    </h3>
+                                    <div className="grid grid-cols-2 gap-3">
+                                        {[1, 2, 3, 4].map(num => {
+                                            const roleId = `j${num}`;
+                                            const occupantId = roomData.players[roleId];
+                                            const isMe = occupantId === user?.uid;
+                                            const isOccupied = occupantId && !isMe;
+                                            const displayName = occupantId ? (roomData.playerNames?.[occupantId] || `Jugador ${num}`) : `Lugar ${num}`;
+                                            const displayEmoji = isMe ? studentEmoji : (occupantId ? (roomData.playerEmojis?.[occupantId] || '👤') : null);
+                                            const colors = PLAYER_COLORS[num];
+
+                                            return (
+                                                <div key={roleId} className="p-3 flex flex-col items-center justify-center gap-2 transition-all"
+                                                     style={{
+                                                         borderRadius: 18, background: t.cardSub,
+                                                         boxShadow: isMe ? `0 0 0 3px ${t.green.f}` : 'none',
+                                                         border: !occupantId ? `2px dashed ${t.faint}` : 'none',
+                                                         opacity: isOccupied ? .7 : 1
+                                                     }}>
+                                                    <div className={`w-10 h-10 rounded-full ${isMe || isOccupied ? colors.bg : ''} flex items-center justify-center text-xl`}
+                                                         style={!isMe && !isOccupied ? { background: t.card } : {}}>
+                                                        {displayEmoji ? <span>{displayEmoji}</span> : <span style={{ fontSize: 15, color: t.faint }}>👤</span>}
+                                                    </div>
+                                                    <span className="truncate w-full text-center"
+                                                          style={{ fontFamily: FRED, fontWeight: 600, fontSize: 12.5,
+                                                                   color: isMe ? t.ink : isOccupied ? t.ink2 : t.faint }}>{displayName}</span>
+                                                    <button onClick={() => toggleRole(roleId)} disabled={isOccupied}
+                                                        className={isOccupied ? '' : 'g-tile'}
+                                                        style={{
+                                                            '--c2': isMe ? t.flame.e : t.green.e, width: '100%', padding: '7px 10px',
+                                                            borderRadius: 12, border: 'none', cursor: isOccupied ? 'not-allowed' : 'pointer',
+                                                            background: isOccupied ? t.card : isMe ? t.flame.f : t.green.f,
+                                                            color: isOccupied ? t.faint : '#fff',
+                                                            fontFamily: FRED, fontWeight: 600, fontSize: 12
+                                                        }}>
+                                                        {isMe ? 'Stand up' : isOccupied ? 'Taken' : 'Sit here!'}
+                                                    </button>
+                                                </div>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
+
+                                {/* Student: instructions while waiting */}
+                                {isStudent && (
+                                    <div className="p-4" style={{ background: t.card, borderRadius: 24, boxShadow: t.cardShadow }}>
+                                        <h3 className="mb-3" style={{ ...GLBL, fontSize: 10, color: t.ink2 }}>How to play</h3>
+                                        <div className="space-y-2">
+                                            {[
+                                                { emoji: '🧠', text: 'Flip 2 cards per turn looking for a pair: the English word and its translation' },
+                                                { emoji: '🔁', text: "If they don't match, they flip back and the turn passes to the next player" },
+                                                { emoji: '🪙', text: 'Cada par que encuentres suma un punto a tu marcador' },
+                                                { emoji: '🏆', text: 'You play 2 rounds of 15 pairs — whoever finds the most in total wins' },
+                                            ].map(({ emoji, text }) => (
+                                                <div key={text} className="flex items-start gap-3 p-3" style={{ background: t.cardSub, borderRadius: 16 }}>
+                                                    <span className="text-xl shrink-0">{emoji}</span>
+                                                    <p style={{ fontFamily: NUN, fontWeight: 600, fontSize: 13.5, color: t.ink2, lineHeight: 1.4 }}>{text}</p>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+                                )}
+
+                                {/* Start (teacher) / Waiting (student) */}
+                                {isS1 ? (
+                                    <Btn3D t={t} tone="green" big onClick={startGame} disabled={!canStart} style={{ width: '100%' }}>
+                                        ▶ Start!
+                                    </Btn3D>
+                                ) : (
+                                    <div className="flex items-center justify-center gap-3 py-4"
+                                         style={{ background: t.card, borderRadius: 18, boxShadow: `0 3px 0 ${t.cardEdge}` }}>
+                                        <div className="w-4 h-4 rounded-full animate-spin"
+                                             style={{ border: `2px solid ${t.line}`, borderTopColor: t.green.f }}></div>
+                                        <span style={{ fontFamily: FRED, fontWeight: 600, fontSize: 14, color: t.ink2 }}>Waiting for the teacher...</span>
+                                    </div>
+                                )}
+
+                            </div>
+                        </div>
+                        {showQr && (
+                            <div className="fixed inset-0 z-[200] flex items-center justify-center p-6"
+                                 style={{ background: 'rgba(0,0,0,.6)' }} onClick={() => setShowQr(false)}>
+                                <div className="p-8 text-center max-w-xs w-full" onClick={ev => ev.stopPropagation()}
+                                     style={{ background: t.card, borderRadius: 30, boxShadow: t.cardShadow }}>
+                                    <p style={{ fontFamily: FRED, fontWeight: 700, fontSize: 20, color: t.ink, marginBottom: 14 }}>📱 Scan to join</p>
+                                    {/* El QR se pide en blanco y negro: sobre la tarjeta clara del portal, uno
+                                        generado en tonos oscuros no lo lee ningun telefono. */}
+                                    <img src={'https://api.qrserver.com/v1/create-qr-code/?size=260x260&data=' + encodeURIComponent(window.location.origin + window.location.pathname + '?mode=student&code=' + roomId) + '&bgcolor=ffffff&color=000000&qzone=2'} alt="QR"
+                                         className="rounded-2xl mx-auto w-56 h-56" style={{ background: '#fff', padding: 6 }}/>
+                                    <Btn3D t={t} tone="green" onClick={() => setShowQr(false)} style={{ width: '100%', marginTop: 22 }}>Close</Btn3D>
+                                </div>
+                            </div>
+                        )}
+                    </div>
+                );
+            }
+
+            if (roomData.gameState === 'ROUND_TRANSITION') {
+                return (
+                    <div className="h-[100dvh] flex items-center justify-center p-4" style={{ background: t.bg }}>
+                        <div className="p-8 text-center w-full max-w-md animate-pop-in"
+                             style={{ background: t.card, borderRadius: 30, boxShadow: t.cardShadow }}>
+                            <div className="animate-bounce" style={{ fontSize: 58, lineHeight: 1, marginBottom: 14 }}>🎴</div>
+                            <h2 style={{ fontFamily: FRED, fontWeight: 700, fontSize: 28, color: t.ink, marginBottom: 16 }}>Round 1 Complete!</h2>
+
+                            <div className="space-y-2 mb-6">
+                                {activePlayers.sort((a,b) => (roomData.scores[b]||0) - (roomData.scores[a]||0)).map(n => {
+                                    const c = PLAYER_COLORS[n];
+                                    const occupantId = roomData.players[`j${n}`];
+                                    const name = roomData.playerNames[occupantId] || `Jugador ${n}`;
+                                    const emoji = roomData.playerEmojis?.[occupantId] || '';
+                                    return (
+                                        <div key={n} className="flex items-center justify-between p-3"
+                                             style={{ background: t.cardSub, borderRadius: 16 }}>
+                                            <span className={c.text} style={{ fontFamily: FRED, fontWeight: 600, fontSize: 14 }}>{emoji} {name}</span>
+                                            <span style={{ fontFamily: FRED, fontWeight: 700, fontSize: 18, color: t.ink }}>{roomData.scores[n] || 0} pares</span>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+
+                            {isS1 ? (
+                                <Btn3D t={t} tone="green" big onClick={startRound2} style={{ width: '100%' }}>Next Round →</Btn3D>
+                            ) : (
+                                <p className="p-3" style={{ background: t.cardSub, borderRadius: 14, fontFamily: FRED, fontWeight: 600, fontSize: 14, color: t.ink2 }}>Waiting for the teacher...</p>
+                            )}
+                        </div>
+                    </div>
+                );
+            }
+
+            if (roomData.gameState === 'GAME_OVER') {
+                const sortedPlayers = [...activePlayers].sort((a,b) => (roomData.totalScores[b]||0) - (roomData.totalScores[a]||0));
+                return (
+                    <div className="h-[100dvh] flex items-center justify-center p-4" style={{ background: t.bg }}>
+                        <div className="p-8 text-center w-full max-w-md animate-pop-in mt-10 sm:mt-0"
+                             style={{ background: t.card, borderRadius: 30, boxShadow: t.cardShadow }}>
+                            <div className="animate-bounce" style={{ fontSize: 58, lineHeight: 1, marginBottom: 12 }}>🏆</div>
+                            <h2 style={{ fontFamily: FRED, fontWeight: 700, fontSize: 28, color: t.ink, marginBottom: 4 }}>Game Over!</h2>
+                            <p style={{ fontFamily: FRED, fontWeight: 700, fontSize: 20, color: t.green.f, marginBottom: 24 }}>{roomData.winner}</p>
+
+                            <div className="space-y-2 mb-8">
+                                {sortedPlayers.map((n, i) => {
+                                    const c = PLAYER_COLORS[n];
+                                    const occupantId = roomData.players[`j${n}`];
+                                    const name = roomData.playerNames[occupantId] || `Jugador ${n}`;
+                                    const emoji = roomData.playerEmojis?.[occupantId] || '';
+                                    const total = roomData.totalScores[n] || 0;
+                                    return (
+                                        <div key={n} className="flex items-center justify-between p-3"
+                                             style={{ background: t.cardSub, borderRadius: 16,
+                                                      boxShadow: i === 0 ? `0 3px 0 ${t.yellow.e}` : 'none' }}>
+                                            <div className="flex items-center gap-3">
+                                                <span style={{ fontFamily: FRED, fontWeight: 700, fontSize: 17, color: i === 0 ? t.yellow.f : t.faint }}>#{i+1}</span>
+                                                <span className={c.text} style={{ fontFamily: FRED, fontWeight: 600, fontSize: 14 }}>{emoji} {name}</span>
+                                            </div>
+                                            <span style={{ fontFamily: FRED, fontWeight: 700, fontSize: 18, color: t.ink }}>{total} pares</span>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+
+                            <div className="flex flex-col gap-3">
+                                {window.PeriploSolo && window.PeriploSolo.isStudent() && (
+                                    <Btn3D t={t} tone="green" big onClick={() => window.PeriploSolo.complete()} style={{ width: '100%' }}>
+                                        {window.PeriploSolo.isActive() ? '🎉 Claim reward' : '🏠 Back to portal'}
+                                    </Btn3D>
+                                )}
+                                {isS1 && <Btn3D t={t} tone="blue" big onClick={handleRestart} style={{ width: '100%' }}>🔄 Play again</Btn3D>}
+                                <button onClick={() => setShowWordList(true)} className="g-tile"
+                                    style={{ '--c2': t.cardEdge, width: '100%', padding: '13px 18px', borderRadius: 18,
+                                             background: t.cardSub, border: 'none', color: t.ink2, cursor: 'pointer',
+                                             fontFamily: FRED, fontWeight: 600, fontSize: 15 }}>📖 Review vocabulary</button>
+                                {isS1 && (
+                                    <button onClick={handleEndGame} style={{ width: '100%', border: 'none', background: 'transparent', cursor: 'pointer', padding: 8, fontFamily: NUN, fontWeight: 800, fontSize: 13, color: t.ink2 }}>
+                                        Back to lobby
+                                    </button>
+                                )}
+                                {!isS1 && <p style={{ fontFamily: FRED, fontWeight: 600, fontSize: 13, color: t.faint, marginTop: 8 }}>Waiting for the teacher...</p>}
+                            </div>
+                        </div>
+                        {showWordList && <WordListOverlay words={roomData.fullWordList || []} onClose={() => setShowWordList(false)} />}
+                    </div>
+                );
+            }
+
+            const isMyTurn = myPlayerNum === roomData.turn;
+            const currentTurnOccupant = roomData.players[`j${roomData.turn}`];
+            const currentTurnName = roomData.playerNames[currentTurnOccupant] || `Jugador ${roomData.turn}`;
+            const currentTurnEmoji = roomData.playerEmojis?.[currentTurnOccupant] || '👤';
+            const turnColor = PLAYER_COLORS[roomData.turn] || PLAYER_COLORS[1];
+
+            return (
+                <div className="h-[100dvh] flex flex-col overflow-hidden relative" style={{ background: t.bg }}>
+                    <Toast msg={toastMsg} />
+
+                    {roomData.feedbackMessage && (
+                        <FeedbackBanner message={roomData.feedbackMessage} />
+                    )}
+
+                    {roomData.isPaused && (
+                        <div className="absolute inset-0 z-[60] flex flex-col items-center justify-center animate-fade-in p-4"
+                             style={{ background: t.bg }}>
+                            <div className="p-8 text-center flex flex-col items-center max-w-sm w-full"
+                                 style={{ background: t.card, borderRadius: 30, boxShadow: t.cardShadow }}>
+                                <div style={{ fontSize: 50, lineHeight: 1, marginBottom: 18 }}>⏸️</div>
+                                <h2 className="text-3xl font-black text-white tracking-widest mb-6">PAUSADO</h2>
+                                <div className="flex flex-col gap-3 w-full">
+                                    <button onClick={() => updateGame({ isPaused: false })} className="btn-juicy w-full py-4 bg-emerald-500 hover:bg-emerald-400 text-black rounded-xl font-black text-lg transition active:scale-95 flex items-center justify-center gap-2">
+                                        <Play size={20} fill="currentColor" /> CONTINUAR
+                                    </button>
+                                    {isS1 && (
+                                        <button onClick={handleRestart} className="btn-juicy w-full py-3 bg-amber-500 hover:bg-amber-400 text-black rounded-xl font-bold transition active:scale-95 flex items-center justify-center gap-2">
+                                            <RotateCcw size={18} /> REINICIAR
+                                        </button>
+                                    )}
+                                    {isS1 && (
+                                        <button onClick={handleEndGame} className="g-tile w-full flex items-center justify-center gap-2"
+                                            style={{ '--c2': t.cardEdge, padding: '13px 18px', borderRadius: 18,
+                                                     background: t.cardSub, border: 'none', color: t.ink2, cursor: 'pointer',
+                                                     fontFamily: FRED, fontWeight: 600, fontSize: 15 }}>
+                                            <Home size={18} /> TERMINAR
+                                        </button>
+                                    )}
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
+                    <header className="px-3 py-2.5 sm:px-6 sm:py-3 w-full flex justify-between items-center shrink-0 z-40 pt-safe"
+                            style={{ background: t.navBg, borderBottom: `1px solid ${t.navEdge}`, backdropFilter: 'blur(8px)' }}>
+                        <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+                            {!isStudent && (
+                                <button onClick={goBack} className="flex items-center gap-2 font-black text-xl tracking-tight text-white hover:text-emerald-400 transition-colors hidden sm:flex mr-1">
+                                    <div className="w-8 h-8 sm:w-10 sm:h-10 bg-indigo-600 rounded-lg sm:rounded-xl flex items-center justify-center text-white text-sm sm:text-base shadow-lg shadow-indigo-600/20">P</div>
+                                </button>
+                            )}
+                            <button onClick={() => updateGame({ isPaused: true })} className="g-tile shrink-0"
+                                style={{ '--c2': t.cardEdge, width: 38, height: 38, borderRadius: 12,
+                                         background: t.card, border: 'none', color: t.ink2, cursor: 'pointer',
+                                         display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                                <Ico d={P_PAUSE} size={17} sw={3}/>
+                            </button>
+                            <div className="min-w-0 ml-1 sm:ml-2">
+                                <h1 style={{ fontFamily: FRED, fontWeight: 700, fontSize: 16, color: t.ink, lineHeight: 1.1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{roomData.title || 'Memorama'}</h1>
+                                <p style={{ fontFamily: NUN, fontWeight: 700, fontSize: 11, color: t.ink2, marginTop: 2 }}>Ronda {(roomData.currentRound || 0) + 1}/2 · Sala {roomId}</p>
+                            </div>
+                        </div>
+
+                        <div className={`flex items-center gap-2 px-3 py-1.5 ${isMyTurn ? 'animate-pulse-border' : ''}`}
+                             style={{ borderRadius: 14, background: t.card,
+                                      boxShadow: `0 3px 0 ${isMyTurn ? t.green.e : t.cardEdge}` }}>
+                            <div className={`w-6 h-6 rounded-full ${turnColor.bg} flex items-center justify-center shrink-0 shadow-inner`}>
+                                <span className="text-xs">{currentTurnEmoji}</span>
+                            </div>
+                            <span className="truncate max-w-[80px] sm:max-w-[120px]"
+                                  style={{ fontFamily: FRED, fontWeight: 600, fontSize: 13.5, color: isMyTurn ? t.green.f : t.ink2 }}>
+                                {isMyTurn ? 'Your turn!' : currentTurnName}
+                            </span>
+                        </div>
+                    </header>
+
+                    <div className="shrink-0 px-3 py-2 flex items-center justify-center gap-2 sm:gap-4 overflow-x-auto"
+                         style={{ background: t.navBg, borderBottom: `1px solid ${t.navEdge}` }}>
+                        {activePlayers.map(n => {
+                            const c = PLAYER_COLORS[n];
+                            const occupant = roomData.players[`j${n}`];
+                            const name = roomData.playerNames[occupant] || `J${n}`;
+                            const emoji = roomData.playerEmojis?.[occupant] || '👤';
+                            const score = (roomData.totalScores?.[n] || 0) + (roomData.scores?.[n] || 0);
+                            const isTurn = roomData.turn === n;
+                            return (
+                                <div key={n} className="flex items-center gap-1.5 px-2.5 py-1.5 transition-all"
+                                     style={{ borderRadius: 13, background: t.card,
+                                              boxShadow: `0 3px 0 ${isTurn ? t.green.e : t.cardEdge}` }}>
+                                    <div className={`w-5 h-5 rounded-full ${c.bg} flex items-center justify-center shrink-0`}>
+                                        <span className="text-[10px]">{emoji}</span>
+                                    </div>
+                                    <span className={`truncate max-w-[50px] sm:max-w-[70px] ${c.text}`}
+                                          style={{ fontFamily: FRED, fontWeight: 600, fontSize: 12 }}>{name}</span>
+                                    <span style={{ fontFamily: FRED, fontWeight: 700, fontSize: 13.5, color: t.ink }}>{score}</span>
+                                </div>
+                            );
+                        })}
+                    </div>
+
+                    <div className="flex-1 w-full overflow-y-auto custom-scrollbar p-2 sm:p-4 md:p-6" style={{ background: t.bg }}>
+                        <div className="max-w-7xl mx-auto w-full pb-10">
+                            <CardGrid
+                                deck={roomData.deck || []}
+                                flippedIndices={roomData.flippedIndices || []}
+                                errorIndices={roomData.errorIndices || []}
+                                matchedUniqueIds={roomData.matchedUniqueIds || []}
+                                onCardClick={handleCardClick}
+                                isLocked={roomData.isLocked || !isMyTurn}
+                                lastMatchBy={roomData.lastMatchBy}
+                            />
+                        </div>
+                    </div>
+
+                    {!isMyTurn && !roomData.isPaused && (
+                        <div className="shrink-0 px-4 py-3 text-center sm:hidden"
+                             style={{ background: t.navBg, borderTop: `1px solid ${t.navEdge}` }}>
+                            <p style={{ fontFamily: FRED, fontWeight: 600, fontSize: 14, color: t.ink2 }}>Waiting for <span className={turnColor.text}>{currentTurnName}</span>...</p>
+                        </div>
+                    )}
+                    {isMyTurn && !roomData.isPaused && (
+                        <div className="shrink-0 px-4 py-3 text-center sm:hidden"
+                             style={{ background: t.green.f, borderTop: `1px solid ${t.navEdge}` }}>
+                            <p className="animate-pulse" style={{ ...GLBL, fontSize: 12, color: '#fff' }}>Your turn! Flip 2 cards</p>
+                        </div>
+                    )}
+
+                    {showWordList && <WordListOverlay words={roomData.fullWordList || []} onClose={() => setShowWordList(false)} />}
+                </div>
+            );
+        };
+
+        const FeedbackBanner = ({ message }) => {
+            const [visible, setVisible] = useState(false);
+            const [text, setText] = useState('');
+            const lastTs = useRef(null);
+
+            useEffect(() => {
+                if (message?.ts && message.ts !== lastTs.current) {
+                    lastTs.current = message.ts;
+                    setText(message.text);
+                    setVisible(true);
+                    const t = setTimeout(() => setVisible(false), 2500);
+                    return () => clearTimeout(t);
+                }
+            }, [message?.ts]);
+
+            if (!visible) return null;
+            const bgClass = message.type === 'success' ? 'bg-emerald-500 text-black' : message.type === 'alert' ? 'bg-amber-500 text-black' : 'bg-sky-500 text-white';
+            return (
+                <div className={`fixed top-4 left-1/2 -translate-x-1/2 z-[100] ${bgClass} px-6 py-2.5 rounded-full font-black text-sm shadow-xl animate-pop-in whitespace-nowrap`}>
+                    {text}
+                </div>
+            );
+        };
+
+        // ═══════════════════════════════════════════════
+        //  APP ROOT — SELECTOR DE MODO
+        // ═══════════════════════════════════════════════
+
+        const MemoryApp = () => {
+            const [t] = useTheme();
+            const [user, setUser] = useState(null);
+            const params = new URLSearchParams(window.location.search);
+            const quizId = params.get('id');
+            const isStudentUrl = params.get('student') === 'true' || params.get('mode') === 'student';
+            const hasCode = params.has('code');
+
+            const [quizData, setQuizData] = useState(null);
+            const [fullWordList, setFullWordList] = useState([]);
+            const [loading, setLoading] = useState(true);
+
+            // SYSTEM: Disclaimer Guard
+            const [acceptedDisclaimer, setAcceptedDisclaimer] = useState(() => localStorage.getItem('periplo_disclaimer_v1') === 'true');
+
+            // Config Maestro
+            const [teacherMode, setTeacherMode] = useState(() => sessionStorage.getItem('memorama_mode') || (hasCode || isStudentUrl ? 'multi' : null));
+            const [hostName, setHostName] = useState(() => localStorage.getItem('periplo_teacher_name') || 'Maestro');
+            const [hostEmoji, setHostEmoji] = useState(() => localStorage.getItem('periplo_teacher_emoji') || '👑');
+
+            useEffect(() => {
+                if (teacherMode) sessionStorage.setItem('memorama_mode', teacherMode);
+                else sessionStorage.removeItem('memorama_mode');
+            }, [teacherMode]);
+
+// ESTE ES EL NUEVO PARA MEMORAMA.HTML
+            useEffect(() => {
+                const unsub = onAuthStateChanged(auth, (u) => {
+                    if (u) {
+                        setUser(u);
+                        if (quizId && !hasCode && !isStudentUrl) {
+                            const uid = new URLSearchParams(window.location.search).get('uid') || 'teacher_builder_001';
+                            getDoc(doc(db, `artifacts/periplo-app-v1/users/${uid}/quizzes`, quizId)).then(snap => {
+                                if (snap.exists()) {
+                                    const data = snap.data();
+                                    setQuizData(data);
+                                    setFullWordList(parseQuizWords(data));
+                                } else { alert("Juego no encontrado"); }
+                                setLoading(false);
+                            });
+                        } else {
+                            setLoading(false);
+                        }
+                    } else {
+                        signInAnonymously(auth).catch(e => console.error("Error auth anónimo:", e));
+                    }
+                });
+                return () => unsub();
+            }, []);
+
+            if (!acceptedDisclaimer) return (
+                <div className="h-[100dvh] flex flex-col items-center justify-center p-6 text-center overflow-auto" style={{ background: t.bg }}>
+                    <div className="max-w-sm p-8 my-auto animate-pop-in"
+                         style={{ background: t.card, borderRadius: 30, boxShadow: t.cardShadow }}>
+                        <div style={{ fontSize: 46, lineHeight: 1, marginBottom: 18 }}>⚠️</div>
+                        <h2 style={{ fontFamily: FRED, fontWeight: 700, fontSize: 22, color: t.ink, marginBottom: 16 }}>Compatibility Notice</h2>
+                        <p style={{ fontFamily: NUN, fontWeight: 600, fontSize: 14, color: t.ink2, marginBottom: 16, lineHeight: 1.5 }}>
+                            Memorama is highly optimized. However, on older phones or <strong style={{ color: t.ink }}>Safari on iOS</strong>, some long texts may look cut off.
+                        </p>
+                        <p style={{ fontFamily: NUN, fontWeight: 600, fontSize: 14, color: t.ink2, marginBottom: 28, lineHeight: 1.5 }}>
+                            If you notice visual glitches, we recommend using <strong style={{ color: t.ink }}>Chrome or playing on a PC/laptop</strong>, where the experience is flawless. 🚀
+                        </p>
+                        <Btn3D t={t} tone="green" big style={{ width: '100%' }}
+                               onClick={() => { localStorage.setItem('periplo_disclaimer_v1', 'true'); setAcceptedDisclaimer(true); }}>
+                            Got it, let's play!
+                        </Btn3D>
+                    </div>
+                </div>
+            );
+
+            if (loading || !user) return (
+                <div className="h-[100dvh] flex items-center justify-center" style={{ background: t.bg }}>
+                    <div className="w-12 h-12 rounded-full animate-spin"
+                         style={{ border: `4px solid ${t.line}`, borderTopColor: t.green.f }}></div>
+                </div>
+            );
+
+            if (isStudentUrl || hasCode) {
+                return <MultiPlayerGame user={user} quizId={quizId} isStudent={true} />;
+            }
+
+            if (teacherMode === 'single') {
+                return <SinglePlayerGame quizData={quizData} fullWordList={fullWordList} isStudent={false} quizId={quizId} hostName={hostName} />;
+            }
+
+            if (teacherMode === 'multi') {
+                return <MultiPlayerGame user={user} quizId={quizId} isStudent={false} autoCreate={true} hostName={hostName} hostEmoji={hostEmoji} />;
+            }
+
+            // PANTALLA DE CONFIGURACIÓN DEL MAESTRO
+            const saveHostConfig = () => {
+                localStorage.setItem('periplo_teacher_name', hostName);
+                localStorage.setItem('periplo_teacher_emoji', hostEmoji);
+            };
+
+            return (
+                <div className="h-[100dvh] flex flex-col items-center justify-center p-4 relative overflow-y-auto" style={{ background: t.bg }}>
+                    <div className="max-w-sm w-full text-center z-10 animate-pop-in mt-10 sm:mt-0 p-8"
+                         style={{ background: t.card, borderRadius: 34, boxShadow: t.cardShadow }}>
+                        <div style={{ fontSize: 50, lineHeight: 1, marginBottom: 14 }}>🧠</div>
+                        <h1 style={{ fontFamily: FRED, fontWeight: 700, fontSize: 28, color: t.ink, marginBottom: 6 }}>Setup</h1>
+                        <p style={{ fontFamily: NUN, fontWeight: 600, fontSize: 14, color: t.ink2, marginBottom: 24 }}>Set up your profile before starting.</p>
+
+                        <div className="text-left mb-4">
+                            <label className="ml-2 mb-2 block" style={{ ...GLBL, fontSize: 10, color: t.ink2 }}>1. Your Name</label>
+                            <input type="text" value={hostName} onChange={(ev) => setHostName(ev.target.value)}
+                                placeholder="E.g.: Teacher Juan"
+                                style={{
+                                    width: '100%', background: t.cardSub, color: t.ink,
+                                    border: `3px solid ${t.line}`, padding: '12px 16px', borderRadius: 18,
+                                    textAlign: 'center', fontFamily: FRED, fontWeight: 600, fontSize: 17, outline: 'none'
+                                }} />
+                        </div>
+
+                        <div className="text-left mb-8">
+                            <label className="ml-2 mb-2 block" style={{ ...GLBL, fontSize: 10, color: t.ink2 }}>2. Pick your Avatar</label>
+                            <div className="grid grid-cols-6 gap-2 p-3" style={{ background: t.cardSub, borderRadius: 22 }}>
+                                {AVATAR_EMOJIS.map(emoji => (
+                                    <button key={emoji} onClick={() => setHostEmoji(emoji)}
+                                        className={hostEmoji === emoji ? '' : 'g-tile'}
+                                        style={{
+                                            '--c2': t.cardEdge, aspectRatio: '1', borderRadius: 14, fontSize: 24, border: 'none',
+                                            display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer',
+                                            background: hostEmoji === emoji ? t.green.f : t.card,
+                                            boxShadow: hostEmoji === emoji ? `0 0 0 3px ${t.green.e}` : `0 3px 0 ${t.cardEdge}`,
+                                            transform: hostEmoji === emoji ? 'scale(1.08)' : 'none'
+                                        }}>{emoji}</button>
+                                ))}
+                            </div>
+                        </div>
+
+                        <div className="flex flex-col gap-3">
+                            <Btn3D t={t} tone="green" big style={{ width: '100%' }}
+                                   onClick={() => { saveHostConfig(); setTeacherMode('multi'); }}>
+                                👥 Crear sala multijugador
+                            </Btn3D>
+                            <Btn3D t={t} tone="blue" big style={{ width: '100%' }}
+                                   onClick={() => { saveHostConfig(); setTeacherMode('single'); }}>
+                                🧍 Jugar solitario
+                            </Btn3D>
+                            <button onClick={goBack} style={{ width: '100%', border: 'none', background: 'transparent', cursor: 'pointer', padding: 10, fontFamily: NUN, fontWeight: 800, fontSize: 13, color: t.ink2 }}>
+                                {IS_STUDENT ? 'Volver al portal' : 'Volver al hub'}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        const root = createRoot(document.getElementById('root'));
+        root.render(<MemoryApp />);
+    </script>
+    <script src="periplo-gamebar.js"></script>
+</body>
+</html>

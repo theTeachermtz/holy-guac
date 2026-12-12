@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>El Puente · Demo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  :root { --ink: #1b263b; --sun: #ffd166; --sea: #0096c7; }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #90e0ef; touch-action: none;
+               font-family: 'Fredoka', system-ui, sans-serif; color: var(--ink); user-select: none; -webkit-user-select: none; }
+  canvas#scene { display: block; }
+  .hidden { display: none !important; }
+
+  #top { position: fixed; top: 0; left: 0; right: 0; padding: max(10px, calc(env(safe-area-inset-top, 0px) + 20px)) 12px 0; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; }
+  #qcard { width: 100%; max-width: 560px; background: #fff; border: 4px solid var(--ink); border-radius: 22px; box-shadow: 0 6px 0 var(--ink);
+           padding: 10px 14px 12px; text-align: center; transform: translateY(-140%); transition: transform .35s cubic-bezier(.3,1.4,.5,1); }
+  #qcard.in { transform: none; }
+  #qnum { font-size: 13px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #0077b6; }
+  #qtext { font-size: 20px; font-weight: 700; line-height: 1.2; margin-top: 2px; }
+  #built { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 5px; justify-content: center; min-height: 32px; }
+  #built span { border: 3px solid var(--ink); border-radius: 10px; padding: 1px 8px; font-weight: 700; font-size: 17px; background: #e9f5ff; }
+  #built span.empty { background: #f1f5f9; color: transparent; min-width: 42px; border-style: dashed; }
+  #built span.done { background: #b7e4c7; }
+
+  #count { position: fixed; left: 50%; top: 46%; transform: translate(-50%, -50%); font-size: 110px; font-weight: 700; color: #fff; opacity: 0;
+           -webkit-text-stroke: 5px var(--ink); text-shadow: 0 8px 0 var(--ink); pointer-events: none; white-space: nowrap; }
+  #count.pop { animation: pop .9s ease-out forwards; }
+  @keyframes pop { 0% { transform: translate(-50%, -50%) scale(.3); opacity: 0; } 25% { transform: translate(-50%, -50%) scale(1.15); opacity: 1; } 100% { transform: translate(-50%, -50%) scale(1); opacity: 0; } }
+
+  #bottom { position: fixed; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; align-items: center; gap: 8px;
+            padding: 0 12px max(14px, env(safe-area-inset-bottom)); pointer-events: none; }
+  #hint { font-weight: 700; font-size: 17px; color: #fff; text-shadow: 0 2px 4px rgba(0,0,0,.8); text-align: center; min-height: 22px; }
+  #lanes { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+  .ln { background: #fff; border: 3px solid var(--ink); border-radius: 14px; padding: 3px 9px; font-weight: 700; font-size: 14px; box-shadow: 0 3px 0 var(--ink); }
+  .ln.me { outline: 3px solid var(--sun); }
+  .ln i { font-style: normal; opacity: .7; font-weight: 500; }
+
+  .overlay { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(10,20,40,.45); backdrop-filter: blur(3px); z-index: 10; }
+  .panel { width: 100%; max-width: 420px; max-height: 92dvh; overflow: auto; background: #fff; border: 4px solid var(--ink); border-radius: 28px; box-shadow: 0 8px 0 var(--ink); padding: 20px 18px 18px; text-align: center; }
+  .panel .big { font-size: 48px; }
+  .panel h1 { font-size: 25px; margin: 6px 0 12px; }
+  .rows { display: flex; flex-direction: column; gap: 8px; text-align: left; margin-bottom: 14px; }
+  .rows div { background: #e9f5ff; border-radius: 14px; padding: 9px 12px; font-weight: 500; font-size: 15px; display: flex; gap: 10px; align-items: center; }
+  .rows span { font-size: 22px; }
+  .setup { margin-bottom: 14px; text-align: left; }
+  .setup label { display: block; font-weight: 700; font-size: 14px; margin: 8px 0 6px; }
+  .setup p { font-size: 13px; opacity: .75; margin-top: 4px; }
+  .seg { display: flex; gap: 6px; }
+  .seg button { flex: 1; border: 3px solid var(--ink); border-radius: 14px; background: #fff; font-family: inherit; font-weight: 700; font-size: 15px; padding: 8px 4px; cursor: pointer; }
+  .seg button.on { background: var(--sea); color: #fff; }
+  .btn { width: 100%; border: 3px solid var(--ink); border-radius: 20px; font-family: inherit; font-weight: 700; font-size: 20px; padding: 14px 22px; cursor: pointer;
+         box-shadow: 0 5px 0 var(--ink); background: var(--sun); color: var(--ink); }
+  .btn:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--ink); }
+  table { width: 100%; border-collapse: collapse; margin: 4px 0 12px; font-size: 15px; }
+  td { padding: 6px 4px; border-bottom: 2px solid #e9f5ff; text-align: left; }
+  td.n { text-align: right; font-weight: 700; }
+  .rev { text-align: left; font-size: 14px; margin-bottom: 14px; display: flex; flex-direction: column; gap: 6px; }
+  .rev div { background: #e9f5ff; border-radius: 12px; padding: 7px 10px; }
+  .rev em { font-style: normal; font-weight: 700; color: #2b9348; }
+</style>
+</head>
+<body>
+<canvas id="scene"></canvas>
+
+<div id="top" class="hidden">
+  <div id="qcard">
+    <div id="qnum"></div>
+    <div id="qtext"></div>
+    <div id="built"></div>
+  </div>
+</div>
+<div id="count"></div>
+<div id="bottom" class="hidden">
+  <div id="hint"></div>
+  <div id="lanes"></div>
+</div>
+
+<div class="overlay" id="welcome">
+  <div class="panel">
+    <div class="big">🌉</div>
+    <h1>Instrucciones de la dinámica</h1>
+    <div class="rows">
+      <div><span>📖</span>Arriba sale una frase en español. Cruza el río armándola en inglés, palabra por palabra.</div>
+      <div><span>👆👆</span>Toca dos veces la piedra con la palabra que sigue para saltar a ella.</div>
+      <div><span>💦</span>Si saltas a la palabra equivocada te caes al agua y pierdes tiempo.</div>
+      <div><span>🤝</span>Con 4 jugadores es en parejas: tu compañero te espera a la mitad del río y termina la frase.</div>
+    </div>
+    <div class="setup" id="setup">
+      <label>Rivales (bots)</label>
+      <div class="seg" id="segBots"><button data-v="0">Solo</button><button data-v="1">1</button><button data-v="2">2</button><button data-v="3" class="on">3</button></div>
+      <p id="fmt"></p>
+      <label>Dificultad de los bots</label>
+      <div class="seg" id="segLvl"><button data-v="easy">Fácil</button><button data-v="normal" class="on">Normal</button><button data-v="hard">Difícil</button></div>
+    </div>
+    <button class="btn" id="startBtn">Entendido, ¡A jugar!</button>
+  </div>
+</div>
+<div class="overlay hidden" id="end">
+  <div class="panel">
+    <div class="big">🏁</div>
+    <h1>¡Todos cruzaron!</h1>
+    <table id="scores"></table>
+    <div class="rev" id="review"></div>
+    <button class="btn" id="againBtn">Jugar de nuevo</button>
+  </div>
+</div>
+
+<script type="importmap">
+{ "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js" } }
+</script>
+<script type="module">
+import * as THREE from 'three';
+
+/* =====================================================================
+   DATOS — esquema "spell" por palabras de periplo-minigames.js: { cue, answer }
+   `extra` = palabras trampa que pueden salir en las piedras.
+   ===================================================================== */
+const ITEMS = [
+  { cue: 'Me gusta la pizza.', answer: 'I like pizza', extra: ['likes', 'me', 'the'] },
+  { cue: '¿Dónde vives?', answer: 'Where do you live', extra: ['does', 'lives', 'are'] },
+  { cue: 'Ella ya se había ido cuando llegué.', answer: 'She had already left when I arrived', extra: ['has', 'leave', 'arrive', 'was'] },
+];
+const READ_SECS = 2.5;
+const PRIZE = [4, 2, 1];                 // monedas por lugar (a cada integrante del equipo)
+const BOT_LEVELS = { easy: { react: 2.3, acc: 0.6 }, normal: { react: 1.6, acc: 0.76 }, hard: { react: 1.05, acc: 0.9 } };
+const ROSTER = [
+  { name: 'Tú',    e: '🦊', color: 0xff7b54 },
+  { name: 'Marco', e: '🐼', color: 0x4d96ff },
+  { name: 'Sofia', e: '🦄', color: 0xc77dff },
+  { name: 'Lee',   e: '🐸', color: 0x52b788 },
+];
+const Q = new URLSearchParams(location.search);
+const EMBED = Q.get('embed') === '1';
+const NAMES = (Q.get('names') || '').split(',').filter(Boolean);
+NAMES.forEach((n, i) => { if (ROSTER[i]) ROSTER[i].name = n; });
+let botCount = Q.has('bots') ? +Q.get('bots') : EMBED ? Math.max(0, (NAMES.length || 4) - 1) : 3;
+let botLevel = Q.get('lvl') || 'normal';
+// cómo se acomoda según cuántos juegan
+const FORMAT = { 1: 'Solo contra el reloj', 2: '1 contra 1', 3: 'Carrera de 3, cada quien su río', 4: '2 contra 2 en relevos' };
+
+/* =====================================================================
+   ESCENA
+   ===================================================================== */
+const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('scene'), antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x90e0ef);
+scene.fog = new THREE.Fog(0x90e0ef, 26, 55);
+const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 200);
+let portrait = false;
+function fit() {
+  camera.aspect = innerWidth / innerHeight; portrait = camera.aspect < 0.8;
+  camera.fov = portrait ? 62 : 48;
+  camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight);
+}
+fit(); addEventListener('resize', fit);
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0x52b788, 1.0));
+const sun = new THREE.DirectionalLight(0xffffff, 1.7);
+sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
+Object.assign(sun.shadow.camera, { left: -12, right: 12, top: 12, bottom: -12, near: 1, far: 50 });
+scene.add(sun, sun.target);
+
+const grad = new THREE.DataTexture(new Uint8Array([120,120,120,255, 200,200,200,255, 255,255,255,255]), 3, 1);
+grad.minFilter = grad.magFilter = THREE.NearestFilter; grad.needsUpdate = true;
+const toon = (c, extra = {}) => new THREE.MeshToonMaterial({ color: c, gradientMap: grad, ...extra });
+const OUTLINE = new THREE.MeshBasicMaterial({ color: 0x1b263b, side: THREE.BackSide });
+function mesh(geo, mat, { outline = 0, shadow = true } = {}) {
+  const m = new THREE.Mesh(geo, typeof mat === 'number' ? toon(mat) : mat);
+  m.castShadow = shadow; m.receiveShadow = true;
+  if (outline) { const o = new THREE.Mesh(geo, OUTLINE); o.scale.setScalar(outline); m.add(o); }
+  return m;
+}
+const at = (m, x, y, z) => { m.position.set(x, y, z); return m; };
+
+// agua
+const waterGeo = new THREE.PlaneGeometry(80, 120, 60, 90); waterGeo.rotateX(-Math.PI / 2);
+const water = new THREE.Mesh(waterGeo, toon(0x48cae4, { emissive: 0x0077b6, emissiveIntensity: 0.15 }));
+water.position.set(0, -0.3, -20); water.receiveShadow = true; scene.add(water);
+const waterBase = waterGeo.attributes.position.array.slice();
+
+/* ---------- Geometría de los carriles ---------- */
+const ROW_GAP = 2.0, STONE_R = 0.62, STONE_DX = 1.35, START_Z = 5;
+let lanes = [], PLAYERS = [], world = new THREE.Group(); scene.add(world);
+
+function textFace(text, bg = '#f8f9fa') {
+  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
+  g.fillStyle = bg; g.fillRect(0, 0, 256, 256);
+  g.fillStyle = '#1b263b'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  let size = 84; do { g.font = `700 ${size}px Fredoka, sans-serif`; size -= 4; } while (g.measureText(text).width > 220 && size > 30);
+  g.fillText(text, 128, 134);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+}
+function wordSprite(text) {
+  const c = document.createElement('canvas'); const g = c.getContext('2d');
+  g.font = '700 58px Fredoka, sans-serif'; const w = Math.max(150, g.measureText(text).width + 50);
+  c.width = w; c.height = 96;
+  g.fillStyle = '#fff'; g.strokeStyle = '#1b263b'; g.lineWidth = 7; g.beginPath(); g.roundRect(5, 5, w - 10, 86, 38); g.fill(); g.stroke();
+  g.fillStyle = '#1b263b'; g.font = '700 58px Fredoka, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, w / 2, 51);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true })); sp.scale.set(w / 96 * 0.85, 0.85, 1); sp.renderOrder = 15; sp.visible = false; return sp;
+}
+function makeStone(word) {
+  const g = new THREE.Group();
+  g.add(at(mesh(new THREE.CylinderGeometry(STONE_R, STONE_R * 1.15, 0.6, 18), 0x8d99ae, { outline: 1.05 }), 0, -0.2, 0));
+  const face = new THREE.Mesh(new THREE.CircleGeometry(STONE_R * 0.92, 24), new THREE.MeshBasicMaterial({ map: textFace(word) }));
+  face.rotation.x = -Math.PI / 2; face.position.y = 0.11; g.add(face);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(STONE_R * 1.05, STONE_R * 1.3, 24), new THREE.MeshBasicMaterial({ color: 0xffd166, transparent: true, opacity: 0, depthWrite: false }));
+  ring.rotation.x = -Math.PI / 2; ring.position.y = 0.12; g.add(ring);
+  const tag = wordSprite(word); tag.position.y = 1.0; g.add(tag);   // letrero grande: solo en la fila que te toca
+  g.userData = { word, face, ring, tag, sink: 0 };
+  face.userData.stone = g;
+  return g;
+}
+function bank(x, z, w, d, color) { const b = mesh(new THREE.BoxGeometry(w, 0.8, d), color, { outline: 1.01 }); b.position.set(x, -0.15, z); world.add(b); return b; }
+
+// escoge 2 trampas: palabras que van más adelante en la oración + las extra
+function decoys(words, k, extra) {
+  const later = words.slice(k + 1).filter(w => w !== words[k]);
+  const pool = [...new Set([...later, ...extra])].filter(w => w !== words[k]).sort(() => Math.random() - 0.5);
+  return pool.slice(0, 2);
+}
+
+function buildRace(item) {
+  world.clear();
+  const words = item.answer.split(' ');
+  const N = words.length;
+  const total = PLAYERS.length;
+  const relay = total === 4;
+  const nLanes = total === 4 ? 2 : total;
+  const LANE_W = STONE_DX * 2 + STONE_R * 2 + 0.6;
+  const half = relay ? Math.ceil(N / 2) : N;            // en relevos el segundo empieza aquí
+  const zOf = k => START_Z - ROW_GAP * (k + 1) - (relay && k >= half ? ROW_GAP : 0);
+  const islandZ = START_Z - ROW_GAP * (half + 1);
+  const farZ = zOf(N - 1) - ROW_GAP - 0.6;
+  lanes = [];
+  for (let li = 0; li < nLanes; li++) {
+    const x = (li - (nLanes - 1) / 2) * (LANE_W + 0.5);
+    const members = relay ? [PLAYERS[li], PLAYERS[li + 2]] : [PLAYERS[li]];
+    const lane = { x, members, words, N, half, relay, progress: 0, done: false, place: 0, rows: [], zOf, islandZ, farZ, startZ: START_Z, finishT: 0, color: [0xff595e, 0x1982c4, 0x8ac926][li] };
+    lanes.push(lane);
+    bank(x, START_Z + 0.6, LANE_W, 2.6, 0x95d5b2);
+    bank(x, farZ - 0.4, LANE_W, 2.6, 0x95d5b2);
+    if (relay) bank(x, islandZ, 2.0, 1.6, 0xe9c46a);
+    // bandera de meta
+    const pole = at(mesh(new THREE.CylinderGeometry(0.06, 0.06, 2, 6), 0xffffff), x + LANE_W / 2 - 0.4, 1, farZ - 0.6); world.add(pole);
+    const flag = at(mesh(new THREE.BoxGeometry(0.8, 0.5, 0.05), lane.color, { outline: 1.05 }), x + LANE_W / 2, 1.7, farZ - 0.6); world.add(flag);
+    for (let k = 0; k < N; k++) {
+      const opts = [words[k], ...decoys(words, k, item.extra)].sort(() => Math.random() - 0.5);
+      const row = { z: zOf(k), stones: [] };
+      opts.forEach((w, j) => {
+        const s = makeStone(w);
+        s.position.set(x + (j - 1) * STONE_DX, 0, row.z);
+        s.userData.right = w === words[k]; s.userData.row = k; s.userData.lane = lane; s.userData.baseY = 0;
+        world.add(s); row.stones.push(s);
+      });
+      lane.rows.push(row);
+    }
+    members.forEach((p, mi) => {
+      p.lane = lane; p.role = mi; p.row = mi === 0 ? -1 : half - 1; p.jump = null; p.falling = 0; p.cheer = 0; p.at = null;
+      p.pos.set(x + (members.length > 1 ? 0 : 0), 0.25, mi === 0 ? START_Z : islandZ);
+      p.mesh.position.copy(p.pos); p.mesh.rotation.y = Math.PI;
+      p.bot = p.human ? null : { wait: 0 };
+    });
+  }
+}
+const activeOf = lane => lane.relay ? lane.members[lane.progress < lane.half ? 0 : 1] : lane.members[0];
+
+/* ---------- Jugadores ---------- */
+function emojiSprite(e, label) {
+  const c = document.createElement('canvas'); c.width = 128; c.height = 160; const g = c.getContext('2d');
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.font = '92px serif'; g.fillText(e, 64, 60);
+  if (label) { g.font = '700 34px Fredoka, sans-serif'; g.lineWidth = 7; g.strokeStyle = '#1b263b'; g.strokeText(label, 64, 136); g.fillStyle = '#ffd166'; g.fillText(label, 64, 136); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false })); s.scale.set(0.72, 0.9, 1); s.renderOrder = 10; return s;
+}
+function makePlayer(p) {
+  const g = new THREE.Group();
+  g.add(at(mesh(new THREE.CylinderGeometry(0.22, 0.3, 0.55, 12), p.color, { outline: 1.07 }), 0, 0.28, 0));
+  g.add(at(mesh(new THREE.SphereGeometry(0.24, 14, 12), 0xffe0bd, { outline: 1.06 }), 0, 0.75, 0));
+  g.add(at(mesh(new THREE.SphereGeometry(0.25, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2.3), p.color), 0, 0.79, 0));
+  for (const sx of [-0.08, 0.08]) g.add(at(mesh(new THREE.SphereGeometry(0.04, 6, 5), 0x111111, { shadow: false }), sx, 0.78, -0.21));
+  const tag = emojiSprite(p.e, p.human ? 'TÚ' : ''); tag.position.y = 1.45; g.add(tag);
+  scene.add(g); return g;
+}
+function buildPlayers() {
+  PLAYERS.forEach(p => scene.remove(p.mesh));
+  PLAYERS = ROSTER.slice(0, 1 + botCount).map((r, i) => {
+    const p = { ...r, human: i === 0, coins: 0, wins: 0, pos: new THREE.Vector3() };
+    p.mesh = makePlayer(p); return p;
+  });
+}
+
+/* ---------- Agua que salpica ---------- */
+const drops = [];
+const dropGeo = new THREE.SphereGeometry(0.09, 6, 5), dropMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+function splash(x, z) {
+  for (let i = 0; i < 16; i++) {
+    const d = new THREE.Mesh(dropGeo, dropMat); d.position.set(x, -0.2, z);
+    const a = Math.random() * Math.PI * 2, s = 1 + Math.random() * 2;
+    d.userData.v = new THREE.Vector3(Math.cos(a) * s, 3 + Math.random() * 3, Math.sin(a) * s); scene.add(d); drops.push(d);
+  }
+}
+
+/* =====================================================================
+   JUEGO
+   ===================================================================== */
+const $ = id => document.getElementById(id);
+const wait = ms => new Promise(r => setTimeout(r, ms));
+let phase = 'intro', qi = 0, raceT = 0, places = 0, history = [], selected = null;
+const me = () => PLAYERS[0];
+
+function laneName(l) { return l.members.map(p => `${p.e} ${p.name}`).join(' + '); }
+function renderLanes() {
+  $('lanes').innerHTML = lanes.map(l => `<div class="ln ${l.members.includes(me()) ? 'me' : ''}">${laneName(l)} <i>${l.done ? `🏁 ${l.place}º` : `${l.progress}/${l.N}`}</i></div>`).join('')
+    + `<div class="ln">🪙 ${PLAYERS.map(p => `${p.e}${p.coins}`).join(' ')}</div>`;
+}
+function renderBuilt() {
+  const l = me().lane;
+  $('built').innerHTML = l.words.map((w, k) => k < l.progress ? `<span class="done">${w}</span>` : `<span class="empty">${'x'.repeat(Math.max(2, w.length))}</span>`).join('');
+}
+function hint(t) { $('hint').textContent = t; }
+function bigCount(t) { const c = $('count'); c.textContent = t; c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop'); }
+
+async function playRace() {
+  const it = ITEMS[qi];
+  phase = 'read'; selected = null; places = 0; raceT = 0;
+  buildRace(it);
+  $('qnum').textContent = `Frase ${qi + 1} de ${ITEMS.length} · ${FORMAT[PLAYERS.length]}`;
+  $('qtext').textContent = it.cue;
+  renderBuilt(); renderLanes();
+  $('qcard').classList.add('in');
+  hint(me().role === 1 ? 'Tu compañero empieza; tú terminas la frase' : 'Lee la frase…');
+  await wait(READ_SECS * 1000);
+  for (let n = 3; n > 0; n--) { bigCount(n); await wait(1000); }
+  bigCount('¡YA!');
+  phase = 'race';
+  PLAYERS.forEach(p => { if (p.bot) p.bot.wait = BOT_LEVELS[botLevel].react * (0.8 + Math.random() * 0.5); });
+  updateHint();
+}
+function updateHint() {
+  const l = me().lane;
+  if (l.done) hint(`🏁 ¡Llegaron en ${l.place}º lugar!`);
+  else if (activeOf(l) !== me()) hint(me().role === 1 ? '⏳ Espera a tu compañero en la isla…' : '🙌 ¡Bien! Ahora le toca a tu compañero');
+  else hint('Toca dos veces la piedra con la palabra que sigue');
+}
+
+function jump(p, target) {
+  if (p.jump || p.falling > 0) return;
+  const from = p.mesh.position.clone();
+  p.jump = { from, to: target.position.clone().setY(0.25), stone: target, t: 0, dur: 0.42 };
+  if (p.human) { selected = null; target.userData.ring.material.opacity = 0; }
+}
+function jumpToPoint(p, x, z, after) {
+  p.jump = { from: p.mesh.position.clone(), to: new THREE.Vector3(x, 0.25, z), stone: null, t: 0, dur: 0.5, after };
+}
+function land(p, s) {
+  const l = p.lane;
+  if (s.userData.right && s.userData.row === l.progress) {
+    // la piedra correcta se vuelve tabla del puente; las otras se hunden
+    l.rows[l.progress].stones.forEach(o => { if (o !== s) o.userData.sink = 1; });
+    s.children[0].material = toon(0xc08552); s.userData.plank = true;
+    l.progress++; p.row = l.progress - 1;
+    if (p.human || l.members.includes(me())) renderBuilt();
+    if (l.progress === l.N) {
+      jumpToPoint(p, l.x, l.farZ - 0.2, () => finishLane(l));
+    } else if (l.relay && l.progress === l.half) {
+      // relevo: salta a la isla y le toca al compañero
+      jumpToPoint(p, l.x - 0.6, l.islandZ, () => { p.cheer = 1; const m = activeOf(l); if (m.bot) m.bot.wait = BOT_LEVELS[botLevel].react * 0.6; updateHint(); });
+    }
+    renderLanes(); updateHint();
+  } else {
+    // equivocada: se hunde con todo y monito
+    s.userData.sink = 1; p.falling = 1.3; p.fallFrom = p.row;
+    splash(s.position.x + world.position.x, s.position.z);
+    if (p.human) hint('💦 ¡Esa no era! Regresas a tu última piedra…');
+  }
+}
+function finishLane(l) {
+  if (l.done || phase !== 'race') return;
+  l.done = true; l.place = ++places; l.finishT = raceT;
+  l.members.forEach(p => { p.cheer = 2; });
+  renderLanes(); updateHint();
+  if (places === 1) setTimeout(() => endRace(), PLAYERS.length === 1 ? 600 : 2600);   // los demás tienen un ratito para terminar
+}
+let ending = false;
+async function endRace() {
+  if (ending) return; ending = true;
+  phase = 'result';
+  const it = ITEMS[qi];
+  // los que no terminaron se ordenan por cuánto avanzaron
+  const order = [...lanes].sort((a, b) => (a.done ? a.place : 99) - (b.done ? b.place : 99) || b.progress - a.progress);
+  const solo = PLAYERS.length === 1;
+  const rec = { it, places: [] };
+  order.forEach((l, i) => {
+    const prize = solo ? (l.done && l.finishT < l.N * 3 ? 4 : l.done ? 2 : 1) : (PRIZE[i] ?? 0);
+    l.members.forEach(p => { p.coins += prize; if (i === 0) p.wins++; });
+    rec.places.push(`${i + 1}º ${laneName(l)} (+${prize}🪙)`);
+  });
+  history.push(rec);
+  renderLanes();
+  hint(`${it.answer}`);
+  await wait(2200);
+  $('qcard').classList.remove('in');
+  await wait(400);
+  ending = false;
+  qi++;
+  if (qi >= ITEMS.length) { finish(); return; }
+  playRace();
+}
+function finish() {
+  phase = 'end';
+  const rows = [...PLAYERS].sort((a, b) => b.coins - a.coins);
+  $('scores').innerHTML = rows.map((p, i) => `<tr><td>${['🥇', '🥈', '🥉', '4º'][i]} ${p.e} ${p.name}</td><td class="n">🏆 ${p.wins}</td><td class="n">🪙 ${p.coins}</td></tr>`).join('');
+  $('review').innerHTML = history.map((h, i) => `<div>${i + 1}. ${h.it.cue} → <em>${h.it.answer}</em><br><small>${h.places.join(' · ')}</small></div>`).join('');
+  setTimeout(() => $('end').classList.remove('hidden'), 600);
+}
+function startGame() {
+  qi = 0; history = [];
+  buildPlayers();
+  $('top').classList.remove('hidden'); $('bottom').classList.remove('hidden');
+  playRace();
+}
+
+/* ---------- Controles: doble toque a una piedra de la fila siguiente (o 1/2/3, ←↑→) ---------- */
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+let down = null;
+function nextStones() {
+  const l = me().lane;
+  if (phase !== 'race' || l.done || activeOf(l) !== me() || me().jump || me().falling > 0) return [];
+  return l.rows[l.progress].stones.filter(s => !s.userData.sink).sort((a, b) => a.position.x - b.position.x);
+}
+renderer.domElement.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY }; });
+renderer.domElement.addEventListener('pointerup', e => {
+  if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 12) return;
+  const opts = nextStones(); if (!opts.length) return;
+  ndc.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera);
+  const hit = ray.intersectObjects(opts.flatMap(s => s.children), false)[0];
+  if (!hit) return;
+  const s = hit.object.parent?.userData?.word !== undefined ? hit.object.parent : hit.object.userData.stone;
+  if (!s || !opts.includes(s)) return;
+  if (selected === s) jump(me(), s);
+  else { if (selected) selected.userData.ring.material.opacity = 0; selected = s; hint(`¡Otra vez en "${s.userData.word}" para saltar!`); }
+});
+addEventListener('keydown', e => {
+  const opts = nextStones(); if (!opts.length) return;
+  const i = { '1': 0, '2': 1, '3': 2, arrowleft: 0, arrowup: 1, arrowright: 2 }[e.key.toLowerCase()];
+  if (i !== undefined && opts[Math.min(i, opts.length - 1)]) jump(me(), opts[Math.min(i, opts.length - 1)]);
+});
+function syncFmt() { $('fmt').textContent = `Formato: ${FORMAT[1 + botCount]}`; }
+for (const id of ['segBots', 'segLvl']) $(id).querySelectorAll('button').forEach(b => b.onclick = () => {
+  $(id).querySelectorAll('button').forEach(o => o.classList.toggle('on', o === b));
+  if (id === 'segBots') botCount = +b.dataset.v; else botLevel = b.dataset.v;
+  syncFmt();
+});
+syncFmt();
+if (EMBED) $('setup').classList.add('hidden');
+$('startBtn').onclick = () => { $('welcome').classList.add('hidden'); startGame(); };
+$('againBtn').onclick = () => {
+  if (EMBED) { parent.postMessage({ type: 'minigame-result', coins: PLAYERS.map(p => p.coins) }, '*'); return; }
+  $('end').classList.add('hidden'); startGame();
+};
+if (EMBED) $('againBtn').textContent = 'Volver al tablero';
+
+/* =====================================================================
+   LOOP
+   ===================================================================== */
+const clock = new THREE.Clock();
+let time = 0;
+const camPos = new THREE.Vector3(0, 14, 16), camLook = new THREE.Vector3(0, 0, 0);
+camera.position.copy(camPos);
+const tv = new THREE.Vector3(), tl = new THREE.Vector3();
+
+function tick() {
+  const dt = Math.min(clock.getDelta(), 0.05); time += dt;
+  const pa = waterGeo.attributes.position.array;
+  for (let i = 0; i < pa.length; i += 3) { const x = waterBase[i], z = waterBase[i + 2]; pa[i + 1] = Math.sin(x * 0.6 + time * 1.6) * 0.06 + Math.cos(z * 0.5 + time * 1.2) * 0.06; }
+  waterGeo.attributes.position.needsUpdate = true; waterGeo.computeVertexNormals();
+
+  if (phase === 'race') raceT += dt;
+
+  // piedras: flotan, se hunden, el aro de selección
+  for (const l of lanes) for (const row of l.rows) for (const s of row.stones) {
+    const u = s.userData;
+    if (u.sink > 0) { s.position.y -= dt * 2.2; if (s.position.y < -2) s.visible = false; }
+    else if (!u.plank) s.position.y = Math.sin(time * 2 + s.position.x * 3 + row.z) * 0.06;
+    u.ring.material.opacity = s === selected ? 0.6 + Math.sin(time * 10) * 0.35 : 0;
+    u.tag.visible = phase === 'race' && l === me().lane && row === l.rows[l.progress] && !u.sink;
+    if (u.tag.visible) u.tag.position.y = 1.0 + (s === selected ? 0.25 : 0);
+  }
+
+  for (const p of PLAYERS) {
+    if (p.jump) {
+      const j = p.jump; j.t += dt / j.dur; const k = Math.min(1, j.t);
+      p.mesh.position.lerpVectors(j.from, j.to, k); p.mesh.position.y += Math.sin(k * Math.PI) * 1.4;
+      p.mesh.rotation.y = Math.atan2(-(j.to.x - j.from.x), -(j.to.z - j.from.z)) + 0;
+      if (k >= 1) { p.jump = null; if (j.stone) land(p, j.stone); else j.after?.(); }
+      continue;
+    }
+    if (p.falling > 0) {
+      p.falling -= dt;
+      if (p.falling > 0.6) p.mesh.position.y -= dt * 2.5;
+      if (p.falling <= 0) {
+        // reaparece en su última piedra buena (o en la orilla / la isla)
+        const l = p.lane, r = p.fallFrom;
+        if (r < 0) p.mesh.position.set(l.x, 0.25, l.startZ);
+        else if (l.relay && r === l.half - 1 && p.role === 1) p.mesh.position.set(l.x, 0.25, l.islandZ);
+        else { const plank = l.rows[r].stones.find(s => s.userData.plank); p.mesh.position.set(plank.position.x, 0.25, plank.position.z); }
+        if (p.bot) p.bot.wait = BOT_LEVELS[botLevel].react * 0.7;
+        if (p.human) updateHint();
+      }
+      continue;
+    }
+    // bots
+    if (p.bot && phase === 'race' && !p.lane.done && activeOf(p.lane) === p) {
+      p.bot.wait -= dt;
+      if (p.bot.wait <= 0) {
+        const l = p.lane, opts = l.rows[l.progress].stones.filter(s => !s.userData.sink);
+        const right = opts.find(s => s.userData.right), wrong = opts.filter(s => !s.userData.right);
+        const pick = Math.random() < BOT_LEVELS[botLevel].acc || !wrong.length ? right : wrong[Math.floor(Math.random() * wrong.length)];
+        jump(p, pick);
+        p.bot.wait = BOT_LEVELS[botLevel].react * (0.7 + Math.random() * 0.6);
+      }
+    }
+    let y = p.mesh.position.y;
+    if (p.cheer > 0) { p.cheer -= dt; y = 0.25 + Math.abs(Math.sin(p.cheer * 9)) * 0.4; } else y += (0.25 - y) * Math.min(1, dt * 10);
+    p.mesh.position.y = y;
+    if (!p.jump) p.mesh.rotation.y += (Math.PI * 0 - p.mesh.rotation.y) * Math.min(1, dt * 6);
+  }
+
+  for (let i = drops.length - 1; i >= 0; i--) {
+    const d = drops[i]; d.userData.v.y -= 12 * dt; d.position.addScaledVector(d.userData.v, dt);
+    if (d.position.y < -0.4) { scene.remove(d); drops.splice(i, 1); }
+  }
+
+  // cámara: atrás y arriba de los carriles, siguiendo al alumno conforme avanza
+  if (phase === 'intro') { tv.set(Math.sin(time * 0.2) * 14, 9, 8 + Math.cos(time * 0.2) * 10); tl.set(0, 0, -4); }
+  else {
+    const l = me().lane, active = activeOf(l);
+    // encuadre: que quepan todos los carriles a lo ancho; sigue al que está corriendo de tu equipo
+    const focusZ = Math.min(START_Z - 3, (active === me() ? me().mesh.position.z : active.mesh.position.z) - 3);
+    const halfW = lanes.length * 2.6 + 0.6;
+    const hf = 2 * Math.atan(Math.tan(camera.fov * Math.PI / 360) * camera.aspect);
+    const dist = Math.max(11, halfW / Math.tan(hf / 2));
+    const EL = 55 * Math.PI / 180;
+    tv.set(0, dist * Math.sin(EL), focusZ + dist * Math.cos(EL)); tl.set(0, 0, focusZ);
+  }
+  camPos.lerp(tv, Math.min(1, dt * 2.5)); camLook.lerp(tl, Math.min(1, dt * 3));
+  camera.position.copy(camPos); camera.lookAt(camLook);
+  sun.position.set(camLook.x - 6, 16, camLook.z + 8); sun.target.position.copy(camLook);
+
+  renderer.render(scene, camera);
+  requestAnimationFrame(tick);
+}
+buildPlayers();
+tick();
+</script>
+</body>
+</html>

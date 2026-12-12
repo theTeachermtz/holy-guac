@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Memorama · Demo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  :root { --ink: #2b2118; --sun: #ffd166; --red: #c1121f; }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #f6d8ae; touch-action: none;
+               font-family: 'Fredoka', system-ui, sans-serif; color: var(--ink); user-select: none; -webkit-user-select: none; }
+  canvas#scene { display: block; }
+  .hidden { display: none !important; }
+  #top { position: fixed; top: 0; left: 0; right: 0; padding: max(10px, calc(env(safe-area-inset-top, 0px) + 20px)) 12px 0; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; }
+  #qcard { width: 100%; max-width: 560px; background: #fff; border: 4px solid var(--ink); border-radius: 22px; box-shadow: 0 6px 0 var(--ink); padding: 8px 14px 10px; text-align: center; }
+  #qnum { font-size: 13px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--red); }
+  #qtext { font-size: 18px; font-weight: 700; margin-top: 2px; }
+  #timer { height: 10px; border-radius: 6px; background: #fde2e4; border: 2px solid var(--ink); margin-top: 6px; overflow: hidden; }
+  #timer i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #c1121f, #ffb703); transform-origin: left; }
+  #count { position: fixed; left: 50%; top: 46%; transform: translate(-50%, -50%); font-size: 110px; font-weight: 700; color: #fff; opacity: 0;
+           -webkit-text-stroke: 5px var(--ink); text-shadow: 0 8px 0 var(--ink); pointer-events: none; white-space: nowrap; }
+  #count.pop { animation: pop .9s ease-out forwards; }
+  @keyframes pop { 0% { transform: translate(-50%, -50%) scale(.3); opacity: 0; } 25% { transform: translate(-50%, -50%) scale(1.15); opacity: 1; } 100% { transform: translate(-50%, -50%) scale(1); opacity: 0; } }
+  #bottom { position: fixed; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 0 12px max(14px, env(safe-area-inset-bottom)); pointer-events: none; }
+  #hint { font-weight: 700; font-size: 17px; color: #fff; text-shadow: 0 2px 4px rgba(0,0,0,.8); text-align: center; min-height: 22px; }
+  #players { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+  .pl { background: #fff; border: 3px solid var(--ink); border-radius: 14px; padding: 3px 9px; font-weight: 700; font-size: 15px; box-shadow: 0 3px 0 var(--ink); }
+  .pl.me { outline: 3px solid var(--sun); }
+  .overlay { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(40,20,10,.45); backdrop-filter: blur(3px); z-index: 10; }
+  .panel { width: 100%; max-width: 420px; max-height: 92dvh; overflow: auto; background: #fff; border: 4px solid var(--ink); border-radius: 28px; box-shadow: 0 8px 0 var(--ink); padding: 20px 18px 18px; text-align: center; }
+  .panel .big { font-size: 48px; }
+  .panel h1 { font-size: 25px; margin: 6px 0 12px; }
+  .rows { display: flex; flex-direction: column; gap: 8px; text-align: left; margin-bottom: 14px; }
+  .rows div { background: #fff1e6; border-radius: 14px; padding: 9px 12px; font-weight: 500; font-size: 15px; display: flex; gap: 10px; align-items: center; }
+  .rows span { font-size: 22px; }
+  .setup { margin-bottom: 14px; text-align: left; }
+  .setup label { display: block; font-weight: 700; font-size: 14px; margin: 8px 0 6px; }
+  .seg { display: flex; gap: 6px; }
+  .seg button { flex: 1; border: 3px solid var(--ink); border-radius: 14px; background: #fff; font-family: inherit; font-weight: 700; font-size: 15px; padding: 8px 4px; cursor: pointer; }
+  .seg button.on { background: var(--red); color: #fff; }
+  .btn { width: 100%; border: 3px solid var(--ink); border-radius: 20px; font-family: inherit; font-weight: 700; font-size: 20px; padding: 14px 22px; cursor: pointer; box-shadow: 0 5px 0 var(--ink); background: var(--sun); color: var(--ink); }
+  .btn:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--ink); }
+  table { width: 100%; border-collapse: collapse; margin: 4px 0 12px; font-size: 15px; }
+  td { padding: 6px 4px; border-bottom: 2px solid #fff1e6; text-align: left; }
+  td.n { text-align: right; font-weight: 700; }
+  .rev { text-align: left; font-size: 14px; margin-bottom: 14px; display: flex; flex-wrap: wrap; gap: 6px; }
+  .rev div { background: #fff1e6; border-radius: 12px; padding: 5px 9px; }
+</style>
+</head>
+<body>
+<canvas id="scene"></canvas>
+<div id="top" class="hidden">
+  <div id="qcard">
+    <div id="qnum">Memorama de Lotería</div>
+    <div id="qtext"></div>
+    <div id="timer"><i id="bar"></i></div>
+  </div>
+</div>
+<div id="count"></div>
+<div id="bottom" class="hidden">
+  <div id="hint"></div>
+  <div id="players"></div>
+</div>
+
+<div class="overlay" id="welcome">
+  <div class="panel">
+    <div class="big">🃏</div>
+    <h1>Instrucciones de la dinámica</h1>
+    <div class="rows">
+      <div><span>👀</span>Al principio se ven todas las cartas unos segundos. ¡Memorízalas!</div>
+      <div><span>👆</span>Toca una carta para caminar hacia ella y voltearla. Luego ve por su pareja.</div>
+      <div><span>🎯</span>Si las dos hacen pareja (go ↔ went) son tuyas: +2 🪙. Si no, se vuelven a tapar.</div>
+      <div><span>⏱️</span>Todos juegan al mismo tiempo. ¡Gánales las parejas!</div>
+    </div>
+    <div class="setup" id="setup">
+      <label>Rivales (bots)</label>
+      <div class="seg" id="segBots"><button data-v="0">Solo</button><button data-v="1">1</button><button data-v="2">2</button><button data-v="3" class="on">3</button></div>
+      <label>Dificultad de los bots</label>
+      <div class="seg" id="segLvl"><button data-v="easy">Fácil</button><button data-v="normal" class="on">Normal</button><button data-v="hard">Difícil</button></div>
+    </div>
+    <button class="btn" id="startBtn">Entendido, ¡A jugar!</button>
+  </div>
+</div>
+<div class="overlay hidden" id="end">
+  <div class="panel">
+    <div class="big">🏆</div>
+    <h1>¡Se acabó el memorama!</h1>
+    <table id="scores"></table>
+    <div class="rev" id="review"></div>
+    <button class="btn" id="againBtn">Jugar de nuevo</button>
+  </div>
+</div>
+
+<script type="importmap">
+{ "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js" } }
+</script>
+<script type="module">
+import * as THREE from 'three';
+
+/* =====================================================================
+   DATOS — esquema "matching" de periplo-minigames.js: { pairs: [[izq, der]] }
+   ===================================================================== */
+const SET = { title: 'Verbo ↔ pasado', pairs: [['go', 'went'], ['eat', 'ate'], ['see', 'saw'], ['buy', 'bought'], ['take', 'took'], ['drink', 'drank'], ['write', 'wrote'], ['run', 'ran']] };
+const PEEK_SECS = 4, PLAY_SECS = 60, COIN = 2;
+const BOT_LEVELS = {                   // memoria = probabilidad de recordar una carta que ya vio
+  easy:   { memory: 0.35, think: 1.6, speed: 3.0 },
+  normal: { memory: 0.6,  think: 1.1, speed: 3.5 },
+  hard:   { memory: 0.85, think: 0.7, speed: 4.1 },
+};
+const ROSTER = [
+  { name: 'Tú',    e: '🦊', color: 0xff7b54 },
+  { name: 'Marco', e: '🐼', color: 0x4d96ff },
+  { name: 'Sofia', e: '🦄', color: 0xc77dff },
+  { name: 'Lee',   e: '🐸', color: 0x52b788 },
+];
+const Q = new URLSearchParams(location.search);
+const EMBED = Q.get('embed') === '1';
+const NAMES = (Q.get('names') || '').split(',').filter(Boolean);
+NAMES.forEach((n, i) => { if (ROSTER[i]) ROSTER[i].name = n; });
+let botCount = Q.has('bots') ? +Q.get('bots') : EMBED ? Math.max(0, (NAMES.length || 4) - 1) : 3;
+let botLevel = Q.get('lvl') || 'normal';
+
+/* =====================================================================
+   ESCENA — un patio con piso de barro
+   ===================================================================== */
+const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('scene'), antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xf6d8ae);
+scene.fog = new THREE.Fog(0xf6d8ae, 30, 60);
+const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 200);
+addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0xd4a373, 1.0));
+const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+sun.position.set(-6, 18, 10); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
+Object.assign(sun.shadow.camera, { left: -10, right: 10, top: 10, bottom: -10, near: 1, far: 50 });
+scene.add(sun);
+
+const grad = new THREE.DataTexture(new Uint8Array([120,120,120,255, 200,200,200,255, 255,255,255,255]), 3, 1);
+grad.minFilter = grad.magFilter = THREE.NearestFilter; grad.needsUpdate = true;
+const toon = (c, extra = {}) => new THREE.MeshToonMaterial({ color: c, gradientMap: grad, ...extra });
+const OUTLINE = new THREE.MeshBasicMaterial({ color: 0x2b2118, side: THREE.BackSide });
+function mesh(geo, mat, { outline = 0, shadow = true } = {}) {
+  const m = new THREE.Mesh(geo, typeof mat === 'number' ? toon(mat) : mat);
+  m.castShadow = shadow; m.receiveShadow = true;
+  if (outline) { const o = new THREE.Mesh(geo, OUTLINE); o.scale.setScalar(outline); m.add(o); }
+  return m;
+}
+const at = (m, x, y, z) => { m.position.set(x, y, z); return m; };
+{
+  const floor = mesh(new THREE.PlaneGeometry(80, 80), 0xd4a373, { shadow: false }); floor.rotation.x = -Math.PI / 2; scene.add(floor);
+  const patio = mesh(new THREE.BoxGeometry(14, 0.2, 11), 0xbc6c25, { outline: 1.01 }); patio.position.y = -0.05; scene.add(patio);
+  // macetas en las esquinas
+  for (const [x, z] of [[-7.5, -6], [7.5, -6], [-7.5, 6], [7.5, 6]]) {
+    scene.add(at(mesh(new THREE.CylinderGeometry(0.6, 0.45, 0.9, 12), 0xe76f51, { outline: 1.05 }), x, 0.45, z));
+    scene.add(at(mesh(new THREE.SphereGeometry(0.8, 10, 8), 0x40916c, { outline: 1.04 }), x, 1.3, z));
+  }
+}
+
+/* ---------- Cartas de lotería en el piso ---------- */
+const CARD_W = 1.5, CARD_D = 2.0;
+const CARD_COLORS = ['#c1121f', '#1d4e89', '#2b9348', '#e76f51', '#8338ec', '#ff006e', '#fb8500', '#0096c7'];
+function backTexture() {
+  const c = document.createElement('canvas'); c.width = 192; c.height = 256; const g = c.getContext('2d');
+  g.fillStyle = '#c1121f'; g.fillRect(0, 0, 192, 256);
+  g.strokeStyle = '#ffd166'; g.lineWidth = 8; g.strokeRect(10, 10, 172, 236);
+  g.fillStyle = '#ffd166'; g.font = '110px serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('✦', 96, 134);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+function frontTexture(word, n, color) {
+  const c = document.createElement('canvas'); c.width = 192; c.height = 256; const g = c.getContext('2d');
+  g.fillStyle = '#fffaf0'; g.fillRect(0, 0, 192, 256);
+  g.strokeStyle = color; g.lineWidth = 10; g.strokeRect(8, 8, 176, 240);
+  g.fillStyle = '#2b2118'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  let size = 60; do { g.font = `700 ${size}px Fredoka, sans-serif`; size -= 4; } while (g.measureText(word).width > 160 && size > 24);
+  g.fillText(word, 96, 132);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+}
+const BACK = backTexture();
+let cards = [];
+function buildCards() {
+  cards.forEach(c => scene.remove(c)); cards = [];
+  const deck = [];
+  SET.pairs.forEach(([a, b], i) => { deck.push({ word: a, pair: i }); deck.push({ word: b, pair: i }); });
+  deck.sort(() => Math.random() - 0.5);
+  const cols = 4, rows = Math.ceil(deck.length / cols);
+  deck.forEach((d, i) => {
+    const col = i % cols, row = Math.floor(i / cols);
+    const g = new THREE.Group();
+    const geo = new THREE.BoxGeometry(CARD_W, 0.06, CARD_D);
+    const side = toon(0xfffaf0);
+    const front = new THREE.MeshToonMaterial({ map: frontTexture(d.word, 0, CARD_COLORS[i % 8])   /* color por carta, no por pareja: si no, se delata */, gradientMap: grad });
+    const back = new THREE.MeshToonMaterial({ map: BACK, gradientMap: grad });
+    // +y = frente; la carta empieza volteada (rotation.z = π) mostrando el dorso
+    const m = new THREE.Mesh(geo, [side, side, front, back, side, side]); m.castShadow = true; m.receiveShadow = true;
+    g.add(m);
+    const ring = new THREE.Mesh(new THREE.PlaneGeometry(CARD_W + 0.35, CARD_D + 0.35), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false }));
+    ring.rotation.x = -Math.PI / 2; ring.position.y = 0.005; g.add(ring);
+    g.position.set((col - (cols - 1) / 2) * (CARD_W + 0.9), 0.08, (row - (rows - 1) / 2) * (CARD_D + 0.6));
+    g.userData = { ...d, flip: 1, want: 1, owner: null, m, ring, seenBy: new Set(), busy: null };
+    m.userData.card = g;
+    scene.add(g); cards.push(g);
+  });
+}
+
+/* ---------- Jugadores ---------- */
+function emojiSprite(e, label) {
+  const c = document.createElement('canvas'); c.width = 128; c.height = 160; const g = c.getContext('2d');
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '92px serif'; g.fillText(e, 64, 60);
+  if (label) { g.font = '700 34px Fredoka, sans-serif'; g.lineWidth = 7; g.strokeStyle = '#2b2118'; g.strokeText(label, 64, 136); g.fillStyle = '#ffd166'; g.fillText(label, 64, 136); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false })); s.scale.set(0.72, 0.9, 1); s.renderOrder = 10; return s;
+}
+function makePlayer(p) {
+  const g = new THREE.Group();
+  g.add(at(mesh(new THREE.CylinderGeometry(0.22, 0.3, 0.55, 12), p.color, { outline: 1.07 }), 0, 0.28, 0));
+  g.add(at(mesh(new THREE.SphereGeometry(0.24, 14, 12), 0xffe0bd, { outline: 1.06 }), 0, 0.75, 0));
+  g.add(at(mesh(new THREE.SphereGeometry(0.25, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2.3), p.color), 0, 0.79, 0));
+  for (const sx of [-0.08, 0.08]) g.add(at(mesh(new THREE.SphereGeometry(0.04, 6, 5), 0x111111, { shadow: false }), sx, 0.78, 0.21));
+  const tag = emojiSprite(p.e, p.human ? 'TÚ' : ''); tag.position.y = 1.45; g.add(tag);
+  scene.add(g); return g;
+}
+let PLAYERS = [];
+const SPAWN = [[0, 5.2], [-6.4, 0], [6.4, 0], [0, -5.2]];
+function buildPlayers() {
+  PLAYERS.forEach(p => scene.remove(p.mesh));
+  PLAYERS = ROSTER.slice(0, 1 + botCount).map((r, i) => {
+    const p = { ...r, human: i === 0, coins: 0, pairs: [], pos: new THREE.Vector3(SPAWN[i][0], 0, SPAWN[i][1]), goal: null, open: null, mem: {}, think: 0, lock: 0 };
+    p.mesh = makePlayer(p); p.mesh.position.copy(p.pos); return p;
+  });
+}
+
+/* =====================================================================
+   JUEGO
+   ===================================================================== */
+const $ = id => document.getElementById(id);
+const wait = ms => new Promise(r => setTimeout(r, ms));
+let phase = 'intro', playT = 0;
+const me = () => PLAYERS[0];
+function renderPlayers() { $('players').innerHTML = PLAYERS.map(p => `<div class="pl ${p.human ? 'me' : ''}">${p.e} ${p.name} · 🃏${p.pairs.length} · 🪙${p.coins}</div>`).join(''); }
+function hint(t) { $('hint').textContent = t; }
+function bigCount(t) { const c = $('count'); c.textContent = t; c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop'); }
+const free = () => cards.filter(c => !c.userData.owner);
+
+async function startGame() {
+  buildCards(); buildPlayers(); renderPlayers();
+  $('top').classList.remove('hidden'); $('bottom').classList.remove('hidden');
+  $('qtext').textContent = `${SET.title} · encuentra las parejas`;
+  $('bar').style.transform = 'scaleX(1)';
+  // vistazo: todas boca arriba
+  phase = 'peek'; hint('👀 ¡Memoriza dónde está cada carta!');
+  cards.forEach(c => c.userData.want = 0);
+  // los bots "ven" algunas según su memoria
+  PLAYERS.filter(p => !p.human).forEach(p => cards.forEach(c => { if (Math.random() < BOT_LEVELS[botLevel].memory * 0.6) p.mem[cards.indexOf(c)] = c.userData.word; }));
+  await wait(PEEK_SECS * 1000);
+  cards.forEach(c => c.userData.want = 1);
+  await wait(500);
+  for (let n = 3; n > 0; n--) { bigCount(n); await wait(800); }
+  bigCount('¡YA!');
+  phase = 'play'; playT = 0;
+  hint('Toca una carta para ir a voltearla');
+}
+
+// llegar a una carta: voltearla
+function reveal(p, c) {
+  const u = c.userData;
+  if (u.owner || u.busy || p.lock > 0) return;
+  if (p.open === c) return;
+  u.busy = p; u.want = 0;
+  PLAYERS.forEach(o => { if (!o.human && Math.random() < BOT_LEVELS[botLevel].memory) o.mem[cards.indexOf(c)] = u.word; });
+  if (!p.open) { p.open = c; p.openT = 0; return; }
+  const a = p.open; p.open = null;
+  if (a.userData.pair === u.pair) {
+    // ¡pareja!
+    [a, c].forEach(k => { k.userData.owner = p; k.userData.busy = null; });
+    p.pairs.push(`${SET.pairs[u.pair][0]} ↔ ${SET.pairs[u.pair][1]}`);
+    p.coins += COIN; p.cheer = 1;
+    floatText(`+${COIN} 🪙`, p.pos, '#ffd166');
+    PLAYERS.forEach(o => { delete o.mem[cards.indexOf(a)]; delete o.mem[cards.indexOf(c)]; if (o.open === a || o.open === c) o.open = null; });
+    renderPlayers();
+    if (!free().length) endGame();
+  } else {
+    p.lock = 1.1;          // se ven un momento y se vuelven a tapar
+    floatText('✗', p.pos, '#ffffff');
+    setTimeout(() => { [a, c].forEach(k => { if (!k.userData.owner) { k.userData.want = 1; k.userData.busy = null; } }); }, 1000);
+  }
+}
+let ended = false;
+async function endGame() {
+  if (ended) return; ended = true;
+  phase = 'end';
+  // las que quedaron se destapan
+  free().forEach(c => c.userData.want = 0);
+  hint('');
+  await wait(1200);
+  const rows = [...PLAYERS].sort((a, b) => b.coins - a.coins);
+  $('scores').innerHTML = rows.map((p, i) => `<tr><td>${['🥇', '🥈', '🥉', '4º'][i]} ${p.e} ${p.name}</td><td class="n">🃏 ${p.pairs.length}</td><td class="n">🪙 ${p.coins}</td></tr>`).join('');
+  $('review').innerHTML = SET.pairs.map(([a, b]) => `<div>${a} ↔ <b>${b}</b></div>`).join('');
+  $('end').classList.remove('hidden');
+}
+
+// bot: si recuerda una pareja la va a buscar; si no, voltea una al azar
+function botPlan(p) {
+  const L = BOT_LEVELS[botLevel];
+  const freeIdx = free().map(c => cards.indexOf(c)).filter(i => !cards[i].userData.busy);
+  if (!freeIdx.length) return null;
+  if (p.open) {
+    const want = p.open.userData.pair;
+    const known = freeIdx.find(i => cards[i] !== p.open && p.mem[i] !== undefined && cards[i].userData.pair === want);
+    if (known !== undefined) return cards[known];
+    const unknown = freeIdx.filter(i => cards[i] !== p.open && p.mem[i] === undefined);
+    return cards[(unknown.length ? unknown : freeIdx.filter(i => cards[i] !== p.open))[Math.floor(Math.random() * (unknown.length || freeIdx.length - 1))]] || null;
+  }
+  // ¿recuerda dos que hacen pareja?
+  for (const i of freeIdx) for (const j of freeIdx) if (i < j && p.mem[i] !== undefined && p.mem[j] !== undefined && cards[i].userData.pair === cards[j].userData.pair) return cards[i];
+  return cards[freeIdx[Math.floor(Math.random() * freeIdx.length)]];
+}
+
+/* ---------- Monedas flotantes ---------- */
+const floaters = [];
+function floatText(txt, pos, color) {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 96; const g = c.getContext('2d');
+  g.font = '700 64px Fredoka, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.lineWidth = 10; g.strokeStyle = '#2b2118'; g.strokeText(txt, 128, 50); g.fillStyle = color; g.fillText(txt, 128, 50);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true })); s.scale.set(1.6, 0.6, 1); s.renderOrder = 30;
+  s.position.copy(pos); s.position.y += 1.9; s.userData.t = 0; scene.add(s); floaters.push(s);
+}
+
+/* ---------- Controles: tocar una carta = caminar hacia ella y voltearla ---------- */
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+let down = null;
+renderer.domElement.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY }; });
+renderer.domElement.addEventListener('pointerup', e => {
+  if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 14 || phase !== 'play') return;
+  ndc.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera);
+  const hit = ray.intersectObjects(cards.map(c => c.userData.m), false)[0];
+  if (!hit) return;
+  const c = hit.object.userData.card;
+  if (c.userData.owner) return;
+  me().goal = c;
+});
+for (const id of ['segBots', 'segLvl']) $(id).querySelectorAll('button').forEach(b => b.onclick = () => {
+  $(id).querySelectorAll('button').forEach(o => o.classList.toggle('on', o === b));
+  if (id === 'segBots') botCount = +b.dataset.v; else botLevel = b.dataset.v;
+});
+if (EMBED) $('setup').classList.add('hidden');
+$('startBtn').onclick = () => { $('welcome').classList.add('hidden'); ended = false; startGame(); };
+$('againBtn').onclick = () => {
+  if (EMBED) { parent.postMessage({ type: 'minigame-result', coins: PLAYERS.map(p => p.coins) }, '*'); return; }
+  $('end').classList.add('hidden'); ended = false; startGame();
+};
+if (EMBED) $('againBtn').textContent = 'Volver al tablero';
+
+/* =====================================================================
+   LOOP
+   ===================================================================== */
+const clock = new THREE.Clock();
+let time = 0;
+camera.position.set(0, 18, 14);
+
+function tick() {
+  const dt = Math.min(clock.getDelta(), 0.05); time += dt;
+
+  // cartas: animación de volteo
+  for (const c of cards) {
+    const u = c.userData;
+    u.flip += (u.want - u.flip) * Math.min(1, dt * 9);
+    c.rotation.z = u.flip * Math.PI;
+    c.position.y = 0.08 + Math.sin(u.flip * Math.PI) * 0.6;
+    if (u.owner) { c.position.y = 0.08; u.m.material[2].color.setHex(0xffffff); }
+    u.ring.material.color.setHex(u.owner ? u.owner.color : 0xffffff);
+    u.ring.material.opacity = u.owner ? 0.85 : (me()?.goal === c && phase === 'play' ? 0.5 + Math.sin(time * 10) * 0.3 : 0);
+  }
+
+  for (const p of PLAYERS) {
+    if (p.lock > 0) p.lock -= dt;
+    // si deja una carta abierta mucho rato, se vuelve a tapar (para no bloquearla a los demás)
+    if (p.open && phase === 'play' && (p.openT += dt) > 6) { const c = p.open; p.open = null; c.userData.want = 1; c.userData.busy = null; }
+    if (phase === 'play' && !p.human) {
+      p.think -= dt;
+      if (!p.goal && p.think <= 0 && p.lock <= 0) { p.goal = botPlan(p); p.think = BOT_LEVELS[botLevel].think * (0.7 + Math.random() * 0.6); }
+    }
+    const speed = p.human ? 4.2 : BOT_LEVELS[botLevel].speed;
+    if (p.goal && phase === 'play') {
+      if (p.goal.userData.owner || (p.goal.userData.busy && p.goal.userData.busy !== p)) { p.goal = null; }
+      else {
+        const tgt = p.goal.position.clone().setY(0);
+        const d = tgt.clone().sub(p.pos);
+        if (d.length() < 0.55) { if (p.lock <= 0) { reveal(p, p.goal); p.goal = null; } }
+        else { d.normalize(); p.pos.addScaledVector(d, speed * dt); const want = Math.atan2(d.x, d.z); let dA = want - p.mesh.rotation.y; dA = Math.atan2(Math.sin(dA), Math.cos(dA)); p.mesh.rotation.y += dA * Math.min(1, dt * 12); }
+      }
+    }
+    let y = 0;
+    if (p.cheer > 0) { p.cheer -= dt; y = Math.abs(Math.sin(p.cheer * 10)) * 0.4; } else if (p.goal) y = Math.abs(Math.sin(time * 14)) * 0.08;
+    p.mesh.position.set(p.pos.x, y + 0.08, p.pos.z);
+  }
+  for (let i = 0; i < PLAYERS.length; i++) for (let j = i + 1; j < PLAYERS.length; j++) {
+    const a = PLAYERS[i].pos, b = PLAYERS[j].pos, d = a.distanceTo(b);
+    if (d > 0 && d < 0.6) { const push = b.clone().sub(a).setLength((0.6 - d) / 2); a.sub(push); b.add(push); }
+  }
+
+  if (phase === 'play') {
+    playT += dt;
+    $('bar').style.transform = `scaleX(${Math.max(0, 1 - playT / PLAY_SECS)})`;
+    if (playT >= PLAY_SECS) endGame();
+  }
+
+  for (let i = floaters.length - 1; i >= 0; i--) {
+    const f = floaters[i]; f.userData.t += dt; f.position.y += dt * 1.1; f.material.opacity = Math.max(0, 1 - Math.max(0, f.userData.t - 0.9) / 0.7);
+    if (f.userData.t > 1.6) { scene.remove(f); f.material.map.dispose(); f.material.dispose(); floaters.splice(i, 1); }
+  }
+
+  // cámara: encuadra todo el patio (vertical u horizontal)
+  const portrait = camera.aspect < 0.8;
+  camera.fov = portrait ? 60 : 46; camera.updateProjectionMatrix();
+  const want = phase === 'intro'
+    ? new THREE.Vector3(Math.sin(time * 0.2) * 14, 11, Math.cos(time * 0.2) * 14)
+    : portrait ? new THREE.Vector3(0, 19, 7.5) : new THREE.Vector3(0, 14, 9);
+  camera.position.lerp(want, Math.min(1, dt * 2.5)); camera.lookAt(0, 0, portrait ? 0.3 : 0.4);
+
+  renderer.render(scene, camera);
+  requestAnimationFrame(tick);
+}
+buildCards(); buildPlayers();
+tick();
+</script>
+</body>
+</html>

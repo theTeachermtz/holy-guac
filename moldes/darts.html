@@ -1,0 +1,2661 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Grammar Darts | Periplo</title>
+    <!-- ── Preconnect a los orígenes de Firebase ──────────────────────
+         Sin esto, el DNS + TLS de estos orígenes no arranca hasta el final de
+         la cascada (después de tailwind, de babel, y de que babel compile el
+         JSX). Para entonces el watchdog de Firestore —10s, y se declara offline
+         si no responde— ya lleva rato corriendo. Esto lo adelanta al <head>. -->
+    <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+    <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
+    <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎯</text></svg>">
+    <!-- Tipografías del portal del alumno: Fredoka para títulos y botones,
+         Nunito para el cuerpo. Mismas que carga periplo-join.js. -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+
+    <script src="vendor/tailwind.js"></script>
+    <script>tailwind.config = { darkMode: 'class' }; document.documentElement.classList.add('dark');</script>
+    <script type="importmap">
+    {
+      "imports": {
+        "react": "./vendor/react.js",
+        "react/jsx-runtime": "./vendor/react.js",
+        "react-dom/client": "./vendor/react.js",
+        "lucide-react": "./vendor/lucide-react.js",
+        "firebase/app": "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js",
+        "firebase/auth": "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js",
+        "firebase/firestore": "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js"
+      }
+    }
+    </script>
+    <script src="vendor/babel.min.js"></script>
+    <script src="vendor/confetti.browser.min.js"></script>
+    <script src="periplo-sound.js"></script>
+    <script src="periplo-audio.js"></script>
+    <script src="periplo-grammar.js"></script>
+    <script src="periplo-words-en.js"></script>  <!-- diccionario de G.typoCheck -->
+    <script src="periplo-join.js"></script>
+    <script src="periplo-solo.js"></script>
+    <!-- Avance del libro (?from=book&slot=…): terminar la ronda = reto superado -->
+    <script src="periplo-sky.js"></script>
+    <script src="periplo-config.js"></script>
+    <script src="periplo-combustible-store.js"></script>
+    <script src="periplo-book-progress.js"></script>
+    <script>
+      // Abierto desde el libro: todas las salidas regresan al libro (igual que fortress).
+      // <script> plano porque periplo-gamebar.js lo lee antes de que corra el módulo.
+      (function () {
+        var q = new URLSearchParams(location.search);
+        if (q.get('from') !== 'book') return;
+        var back = new URLSearchParams();
+        ['demo', 'mock'].forEach(function (k) { if (q.get(k) === '1') back.set(k, '1'); });
+        window.PERIPLO_HOME_URL = 'student_book.html' + (back.toString() ? '?' + back.toString() : '');
+      })();
+    </script>
+    <link rel="stylesheet" href="periplo.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800;900&display=swap');
+        body { font-family: 'Plus Jakarta Sans', sans-serif; background-color: #09090b; overscroll-behavior-y: none; -webkit-tap-highlight-color: transparent; }
+
+        /* Safe area lateral — el notch en horizontal se come los bordes */
+        .px-safe { padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
+
+        /* Carril de la diana durante la partida. El alto es FIJO a propósito:
+           mientras fue flex-1 se apachurraba al abrir el teclado — ese era el
+           acordeón. Fijo, la partida es UNA SOLA PÁGINA que se scrollea: arriba
+           la diana, abajo la respuesta. En pantalla ancha vuelven a ser dos
+           columnas y ahí sí ocupa todo el alto. Va en vw, no en vh: el teclado
+           cambia el alto de la ventana pero nunca el ancho. */
+        .board-lane { flex-shrink: 0; height: min(76vw, 340px); }
+        @media (min-width: 1024px) { .board-lane { flex: 1 1 0%; height: auto; min-height: 100%; } }
+
+        /* Muro del bar detrás de la diana: madera oscura con veta */
+        .wall {
+            background:
+                radial-gradient(70% 55% at 50% 38%, rgba(255,214,150,.16) 0%, transparent 62%),
+                repeating-linear-gradient(91deg, rgba(0,0,0,.20) 0 38px, transparent 38px 78px),
+                linear-gradient(180deg, #241a14 0%, #16100c 55%, #0d0907 100%);
+        }
+
+        /* Vuelo del dardo: sale de abajo, grande (cerca del ojo) y se clava
+           chico (lejos). El wrapper ya está en el punto final; esto solo anima. */
+        @keyframes throwDart {
+            0%   { transform: translate(0, 420px) scale(3.2) rotate(-14deg); opacity: 0 }
+            18%  { opacity: 1 }
+            78%  { transform: translate(0, -10px) scale(1.06) rotate(2deg);  opacity: 1 }
+            100% { transform: translate(0, 0)     scale(1)    rotate(0deg);  opacity: 1 }
+        }
+        .dart-throw { animation: throwDart .62s cubic-bezier(.35,.05,.2,1) both; }
+
+        /* Fallo: pasa de largo y se pierde fuera de cuadro */
+        @keyframes missDart {
+            0%   { transform: translate(0, 420px) scale(3.2) rotate(-14deg); opacity: 0 }
+            20%  { opacity: 1 }
+            100% { transform: translate(260px, -420px) scale(.2) rotate(680deg); opacity: 0 }
+        }
+        .dart-miss { animation: missDart 1s cubic-bezier(.3,.1,.5,1) both; }
+
+        /* Impacto en el corcho */
+        @keyframes hitRing { from { transform: scale(.2); opacity:.85 } to { transform: scale(2.6); opacity: 0 } }
+        .hit-ring { animation: hitRing .5s ease-out both; }
+
+        @keyframes shakeX { 0%,100%{transform:translateX(0)} 22%{transform:translateX(-9px)} 62%{transform:translateX(8px)} }
+        .shake-x { animation: shakeX .34s ease both; }
+        @keyframes dropIn { from { transform: translateY(-26px); opacity: 0 } to { transform: translateY(0); opacity: 1 } }
+        .drop-in { animation: dropIn .35s cubic-bezier(.2,.9,.3,1.25) both; }
+        @keyframes chipPop { 0%{transform:scale(.85);opacity:0} 60%{transform:scale(1.06)} 100%{transform:scale(1);opacity:1} }
+        .chip-pop { animation: chipPop .38s ease both; }
+
+        /* Reloj de la Arena: late cuando quedan pocos segundos */
+        @keyframes tickPulse { 0%,100%{transform:scale(1)} 50%{transform:scale(1.09)} }
+        .tick-pulse { animation: tickPulse .9s ease-in-out infinite; }
+
+        /* Entrada de la diana: se acerca desde el fondo del bar */
+        @keyframes boardEnter {
+            0%   { transform: scale(.32) rotate(-9deg); opacity: 0 }
+            55%  { transform: scale(1.07) rotate(2deg); opacity: 1 }
+            100% { transform: scale(1)    rotate(0deg); opacity: 1 }
+        }
+        .board-enter { animation: boardEnter .95s cubic-bezier(.22,.9,.28,1.2) both; }
+
+        /* Cada número de la cuenta regresiva */
+        @keyframes countPop {
+            0%   { transform: scale(.35); opacity: 0 }
+            32%  { transform: scale(1.18); opacity: 1 }
+            100% { transform: scale(1);    opacity: 1 }
+        }
+        .count-pop { animation: countPop .52s cubic-bezier(.2,.9,.3,1.35) both; }
+
+        /* ── Skin "mobile-game" — mismo que student_portal ────────────────
+           Los colores NO viven aquí: vienen de THEMES por estilo inline, para
+           que claro/oscuro cambien en caliente. Aquí solo va el relieve. */
+        .g-btn { transition: transform .07s ease, box-shadow .07s ease;
+                 box-shadow: 0 5px 0 var(--c2), 0 8px 16px rgba(0,0,0,.16); }
+        .g-btn:hover  { filter: brightness(1.04); }
+        .g-btn:active { transform: translateY(5px); box-shadow: 0 0 0 var(--c2), 0 2px 5px rgba(0,0,0,.18); }
+        .g-btn:disabled { filter: grayscale(.5) opacity(.55); box-shadow: 0 5px 0 var(--c2); cursor: not-allowed; }
+
+        .g-tile { transition: transform .08s ease, box-shadow .08s ease;
+                  box-shadow: 0 3px 0 var(--c2); }
+        .g-tile:active   { transform: translateY(3px); box-shadow: 0 0 0 var(--c2); }
+        .g-tile:disabled { opacity: .45; box-shadow: 0 3px 0 var(--c2); cursor: not-allowed; }
+
+        button, input { font-family: 'Fredoka', sans-serif; }
+    </style>
+    <!-- Pinta el <html> antes de que React arranque: sin esto el primer
+         cuadro deja la safe area en blanco y en iOS se alcanza a ver. -->
+    <script id="paint-chrome-boot">(function(){try{
+        var d = localStorage.getItem('periplo-portal-theme') === 'dark';
+        var S = window.PERIPLO_SKY, c = S && (d ? S.dark : S.light)[S.now()];
+        document.documentElement.style.background = c ? c.bg.match(/#[0-9a-fA-F]{6}/g).pop() : (d ? '#120F26' : '#F6DEB4');   // cielo de la hora
+    }catch(e){}})();</script>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel" data-type="module">
+    import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+    import { createRoot } from 'react-dom/client';
+    import { initializeApp } from 'firebase/app';
+    import { getAuth, signInAnonymously, onAuthStateChanged } from 'firebase/auth';
+    import { getFirestore, doc, getDoc, setDoc, updateDoc, onSnapshot } from 'firebase/firestore';
+    // OJO: vendor/lucide-react.js es un bundle CURADO. Solo importar iconos que ya
+    // se usen en otro renderer del repo, o el módulo truena y la pantalla queda negra.
+    import { Trophy, RefreshCw, Send, Volume2, VolumeX, CheckCircle2, XCircle, Lightbulb,
+             Users, Play, LogIn, Timer, ArrowRight, QrCode, Link2, Crown } from 'lucide-react';
+
+    const FIREBASE_CONFIG = {
+        apiKey: "AIzaSyD4d-Kx1jQbgrKIdeOftv7BM729m7MIGPo",
+        authDomain: "proyecto-periplo.firebaseapp.com",
+        projectId: "proyecto-periplo",
+        storageBucket: "proyecto-periplo.firebasestorage.app",
+        messagingSenderId: "236795998392",
+        appId: "1:236795998392:web:0da24b4f018611b55c844d"
+    };
+    const fbApp = initializeApp(FIREBASE_CONFIG);
+    const db    = getFirestore(fbApp);
+    const auth  = getAuth(fbApp);
+
+    // Árbitro con IA (functions/arbiter.js, la misma función de Fortress): solo en
+    // modo solo y con banco de Firestore (el caché se guarda por banco). Cuando la
+    // lista rechazó y no fue typo, se le pregunta a Gemini antes de cobrar el dardo.
+    // Si dice que sí, es acierto y queda en la bitácora de Israel; si tarda o falla,
+    // es fallo, igual que antes. Arena no lo usa: ahí la espera se nota en la carrera.
+    const FB_FUNCTIONS = 'https://www.gstatic.com/firebasejs/10.7.1/firebase-functions.js';
+    async function judgeCall(payload) {
+        await auth.authStateReady();   // si ya había sesión (anónima o no), se reusa
+        if (!auth.currentUser) await signInAnonymously(auth);
+        const f = await import(FB_FUNCTIONS);
+        const call = f.httpsCallable(f.getFunctions(fbApp, 'us-central1'), 'judgeAnswer', { timeout: 12000 });
+        return (await call(payload)).data || {};
+    }
+
+    const G = window.PERIPLO_GRAMMAR;   // normalize · matches · NO_AUTOFILL
+    const JoinScreen = window.PERIPLO_JOIN.createJoinScreen(React);   // pantalla de entrada del alumno
+
+    const WelcomeScreen = window.PERIPLO_JOIN.createWelcomeScreen(React);   // instrucciones
+
+    const FRED = "Fredoka, 'Plus Jakarta Sans', sans-serif";
+    const NUN  = "Nunito, 'Plus Jakarta Sans', sans-serif";
+
+    // ── Tokens del portal del alumno ─────────────────────────────────────
+    // Copiados tal cual de student_portal.jsx. Si allá cambian, aquí también:
+    // el alumno pasa del portal al juego sin sentir que cambió de aplicación.
+    const THEMES = {
+        light: {
+            name: 'Day', dark: false,
+            bg: 'radial-gradient(120% 80% at 50% -10%, #FFF4DD 0%, #FCEAC9 55%, #F6DEB4 100%)',
+            ink: '#33303B', ink2: '#8A8295', faint: '#B6AEBC',
+            card: '#FFFFFF', cardSub: '#FBF4EA', line: 'rgba(50,40,30,0.08)',
+            cardEdge: '#EAD9BE',
+            cardShadow: '0 4px 0 #EAD9BE, 0 12px 22px rgba(150,110,50,0.12)',
+            softShadow: '0 8px 20px rgba(150,110,50,0.10)',
+            flame: { f: '#FF6A3D', e: '#D8431A' }, green: { f: '#22B26A', e: '#178A4F' },
+            blue:  { f: '#3B9BF0', e: '#1F73C9' }, yellow:{ f: '#FFC22E', e: '#E29400' },
+            purple:{ f: '#8B6CF0', e: '#6747D2' }, pink:  { f: '#FF5C8A', e: '#DB335F' },
+            teal:  { f: '#17B8A6', e: '#0E8C7E' },
+            navBg: 'rgba(255,255,255,0.92)', navEdge: 'rgba(50,40,30,0.07)',
+        },
+        dark: {
+            name: 'Night', dark: true,
+            bg: 'radial-gradient(120% 80% at 50% -10%, #2A2150 0%, #1B1638 50%, #120F26 100%)',
+            ink: '#FBF7FF', ink2: '#A79FC9', faint: '#6E668F',
+            card: '#2A2350', cardSub: '#221C44', line: 'rgba(255,255,255,0.09)',
+            cardEdge: '#15102E',
+            cardShadow: '0 4px 0 #15102E, 0 12px 24px rgba(0,0,0,0.4)',
+            softShadow: '0 10px 26px rgba(0,0,0,0.4)',
+            flame: { f: '#FF7A45', e: '#C9461C' }, green: { f: '#2ED27E', e: '#19914F' },
+            blue:  { f: '#54A9FF', e: '#2E72CC' }, yellow:{ f: '#FFCE3D', e: '#D89C00' },
+            purple:{ f: '#A98BFF', e: '#7553E0' }, pink:  { f: '#FF6E9E', e: '#D43E72' },
+            teal:  { f: '#2ED3BE', e: '#149487' },
+            navBg: 'rgba(36,30,68,0.94)', navEdge: 'rgba(255,255,255,0.08)',
+        },
+    };
+    if (window.PERIPLO_SKY) window.PERIPLO_SKY.tint(THEMES);   // fondo = cielo de la hora del libro (periplo-sky.js)
+    const GLBL = { fontFamily: FRED, fontWeight: 600, fontSize: 11, letterSpacing: '.13em', textTransform: 'uppercase' };
+
+    const safeGet = (k, d) => { try { return localStorage.getItem(k) || d; } catch (e) { return d; } };
+    const safeSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+
+    // El navegador pinta lo que queda FUERA del cuerpo (la safe area de iOS)
+    // con el fondo del <html>, no con el del <body>. Por eso abajo asomaba una
+    // franja blanca: el body si llevaba el tema, el html no. El color que toca
+    // el borde de la pantalla es la ultima parada del degradado.
+    const edgeColor = (bg) => {
+        const m = String(bg).match(/#[0-9a-fA-F]{3,8}/g);
+        return m ? m[m.length - 1] : bg;
+    };
+    const paintChrome = (bg) => {
+        const borde = edgeColor(bg);
+        try {
+            document.documentElement.style.background = borde;
+            document.body.style.background = bg;
+            let meta = document.querySelector('meta[name="theme-color"]');
+            if (!meta) { meta = document.createElement('meta'); meta.name = 'theme-color'; document.head.appendChild(meta); }
+            meta.setAttribute('content', borde);
+        } catch (e) {}
+    };
+
+    // El tema se comparte con el portal por localStorage: si el alumno lo puso en
+    // modo noche allá, el juego abre en modo noche.
+    const useTheme = () => {
+        const [themeKey, setThemeKey] = useState(() => safeGet('periplo-portal-theme', 'light'));
+        // El tema ya no se cambia desde el banner: vive en la hoja de Pausa
+        // (periplo-gamebar.js), la única superficie que TODOS los juegos comparten.
+        // Aquí solo se escucha lo que se decidió allá.
+        useEffect(() => {
+            const onTheme = e => setThemeKey(e.detail === 'dark' ? 'dark' : 'light');
+            window.addEventListener('periplo:theme', onTheme);
+            return () => window.removeEventListener('periplo:theme', onTheme);
+        }, []);
+        const t = THEMES[themeKey] || THEMES.light;
+        useEffect(() => {
+            safeSet('periplo-portal-theme', themeKey);
+            paintChrome(t.bg);
+        }, [themeKey]);
+        return [t, setThemeKey];
+    };
+
+    // ── Primitivos visuales ──────────────────────────────────────────────
+    // Van FUERA de los componentes a propósito: definidos adentro, su identidad
+    // cambiaría en cada render y React remontaría el subárbol — el input perdería
+    // el foco y la animación del dardo se reiniciaría sola.
+    // Pantalla final, molde de Carriles y Chat: "Jugar de nuevo" en color
+    // arriba y "🏠 Volver al portal" debajo, mismo tamaño, en blanco.
+    const portalBtn = t => ({ width: '100%', background: t.card, color: t.ink, '--c': t.card, '--c2': t.cardEdge });
+
+    const Btn3D = ({ t, tone = 'flame', big, disabled, onClick, children, style, className = '' }) => {
+        const ac = t[tone] || t.flame;
+        return (
+            <button onClick={onClick} disabled={disabled} className={`g-btn ${className}`}
+                style={{
+                    '--c': ac.f, '--c2': ac.e,
+                    background: `linear-gradient(150deg, ${ac.f}, ${ac.e})`,
+                    border: 'none', cursor: 'pointer', color: '#fff',
+                    borderRadius: big ? 20 : 16, padding: big ? '16px 22px' : '12px 16px',
+                    fontFamily: FRED, fontWeight: 600, fontSize: big ? 19 : 15,
+                    display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 9,
+                    ...style
+                }}>{children}</button>
+        );
+    };
+
+    // Botón redondo del encabezado. 44px: el mínimo que un dedo acierta.
+    const RoundBtn = ({ t, onClick, label, children }) => (
+        <button onClick={onClick} aria-label={label} className="g-tile"
+            style={{
+                '--c2': t.cardEdge, width: 44, height: 44, borderRadius: 14, flexShrink: 0,
+                background: t.card, border: 'none', color: t.ink2, cursor: 'pointer',
+                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                fontFamily: FRED, fontWeight: 700, fontSize: 15
+            }}>{children}</button>
+    );
+
+    const Card = ({ t, children, style, innerRef }) => (
+        <div ref={innerRef} style={{
+            background: t.card, borderRadius: 24, padding: 18, boxShadow: t.cardShadow, ...style
+        }}>{children}</div>
+    );
+
+    // La P del encabezado: la salida rápida al portal, igual que en la pantalla
+    // de instrucciones. Es un botón también para el alumno — lo lleva a SU portal.
+    const PBadge = ({ t, onClick }) => (
+        <button onClick={onClick} aria-label="Volver al portal" className="g-tile"
+            style={{
+                '--c2': t.purple.e, width: 44, height: 44, flexShrink: 0, borderRadius: 14, border: 'none',
+                background: `linear-gradient(150deg, ${t.purple.f}, ${t.purple.e})`, cursor: 'pointer',
+                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                color: '#fff', fontFamily: FRED, fontWeight: 700, fontSize: 19
+            }}>P</button>
+    );
+
+    // Iconos de trazo grueso: se ven a distancia y en pantalla proyectada.
+    const Ico = ({ d, size = 22, sw = 2.6, color = 'currentColor' }) => (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color}
+             strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round"><path d={d}/></svg>
+    );
+    const P_PAUSE = 'M8 5v14M16 5v14';
+    const P_BULB  = 'M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.8 1 1.5 1 2.5h6c0-1 .3-1.7 1-2.5A6 6 0 0 0 12 3Z';
+    const P_SOUND = 'M4 9v6h4l5 4V5L8 9H4Zm12 .5a4 4 0 0 1 0 5m2.5-7.5a7 7 0 0 1 0 10';
+    const P_MUTE  = 'M4 9v6h4l5 4V5L8 9H4Zm11 1 5 5m0-5-5 5';
+    const P_SEND  = 'M4 12l16-8-6 16-2.5-6L4 12Z';
+    const P_REDO  = 'M3 12a9 9 0 1 0 3-6.7M3 4v5h5';
+    const P_BACK  = 'M15 6l-6 6 6 6';
+    const P_CHEV  = 'M9 6l6 6-6 6';
+    const P_PLAY  = 'M7 4l12 8-12 8V4Z';
+    const P_X     = 'M6 6l12 12M18 6L6 18';
+    const P_CHECK = 'M5 13l4 4L19 7';
+
+    const urlParams   = new URLSearchParams(window.location.search);
+    const QUIZ_ID     = urlParams.get('id')  || null;
+    const TEACHER_UID = urlParams.get('uid') || 'teacher_builder_001';
+    const STUDENT     = urlParams.get('student') === 'true';
+    // Desde el libro o el hub (▶ Probar, traen ?mod=) también va directo a la práctica:
+    // la Arena es para la clase en vivo, no para una casilla.
+    const AUTO_SOLO   = urlParams.get('solo') === '1' || urlParams.has('mod');
+    const BP          = window.PERIPLO_BOOK_PROGRESS;
+    const FROM_BOOK   = !!(BP && BP.ACTIVE);
+    const URL_CODE    = urlParams.get('code') || '';
+
+    const ROOMS_PATH  = 'artifacts/periplo-app-v1/rooms';
+    // Las salas son una colección compartida con los demás juegos (lingomatch usa
+    // la misma). Por eso cada sala lleva `game` y al entrar se verifica: si no,
+    // un código repetido metería a un alumno al juego equivocado.
+    const GAME_TAG    = 'darts';
+
+    // ── Puntuación por anillo ────────────────────────────────────────────
+    // El anillo donde se clava el dardo ES la puntuación. Un intento = un dardo.
+    const RINGS = [
+        { key: 'bull',   attempt: 0, pts: 10, label: 'Diana',           note: '¡Al centro!' },
+        { key: 'treble', attempt: 1, pts: 9,  label: 'Anillo interior', note: 'A la segunda' },
+        { key: 'outer',  attempt: 2, pts: 8,  label: 'Anillo exterior', note: 'A la tercera' },
+    ];
+    const MAX_ATTEMPTS = 3;
+    // Cuanto se queda la frase fallida en pantalla, en rojo, antes de borrarse.
+    const MISS_HOLD = 560;
+    // Solo existe en la Arena: alguien más sí la sacó, así que la ronda se cierra.
+    // El que falló no se queda en cero — su dardo pegó en el tablero, pero afuera.
+    const BOARD_RING = { key: 'board', pts: 7, label: 'Fuera del anillo' };
+    const ringByKey = (k) => RINGS.find(r => r.key === k) || (k === 'board' ? BOARD_RING : null);
+
+    // ── Tipos de transformación ──────────────────────────────────────────
+    // Enum, no texto libre con .includes(): el color y la etiqueta salen de
+    // aquí, y el dashboard guarda el id. Un `note` opcional afina la consigna
+    // ("cámbialo a Past Simple") sin inventar tipos nuevos.
+    const TRANSFORMS = {
+        NEGATIVE:        { label: 'Transforma a NEGATIVA',      short: 'Negativa',  tone: 'pink' },
+        AFFIRMATIVE_FROM_NEG: { label: 'Transforma a AFIRMATIVA', short: 'Afirmativa', tone: 'teal' },
+        QUESTION:        { label: 'Transforma a PREGUNTA',      short: 'Pregunta',  tone: 'purple' },
+        WH:              { label: 'Pregunta con WH',            short: 'WH',        tone: 'yellow' },
+        AFFIRMATIVE:     { label: 'Responde AFIRMATIVAMENTE',   short: 'Sí',        tone: 'green' },
+        NEGATIVE_ANSWER: { label: 'Responde NEGATIVAMENTE',     short: 'No',        tone: 'flame' },
+        TENSE:           { label: 'Cambia el TIEMPO VERBAL',    short: 'Tiempo',    tone: 'blue' },
+        CUSTOM:          { label: 'Sigue la instrucción',       short: 'Libre',     tone: 'purple' },
+    };
+    const transformOf = (r) => TRANSFORMS[r?.transform] || TRANSFORMS.CUSTOM;
+    const toneOf = (t, r) => t[transformOf(r).tone] || t.purple;
+
+    // Cápsula de la consigna. El color ES la instrucción: se lee de un vistazo
+    // aunque el alumno no alcance a leer el texto desde su lugar.
+    const Chip = ({ t, r, big, style }) => {
+        const ac = toneOf(t, r);
+        return (
+            <span style={{
+                display: 'inline-block', padding: big ? '9px 18px' : '5px 11px',
+                borderRadius: 999, background: `linear-gradient(150deg, ${ac.f}, ${ac.e})`,
+                color: '#fff', boxShadow: `0 3px 0 ${ac.e}`,
+                fontFamily: FRED, fontWeight: 600, fontSize: big ? 14 : 11,
+                letterSpacing: '.08em', textTransform: 'uppercase',
+                maxWidth: '100%', wordBreak: 'break-word', ...style
+            }}>{big ? instructionOf(r) : transformOf(r).short}</span>
+        );
+    };
+    // ── Consigna vs. nota ────────────────────────────────────────────────
+    // Estos tres tipos NO se entienden solos: "Pregunta con WH" no dice cuál WH,
+    // "Cambia el TIEMPO VERBAL" no dice a cuál, y "Instrucción libre" no dice nada.
+    // Ahí el `note` del teacher ES la consigna y tiene que verse ANTES de tirar —
+    // el dashboard incluso lo valida como obligatorio. En los otros cuatro tipos la
+    // etiqueta se basta sola, así que el `note` queda libre para revelarse DESPUÉS.
+    const NEEDS_NOTE = new Set(['WH', 'TENSE', 'CUSTOM']);
+    const instructionOf = (r) => (NEEDS_NOTE.has(r?.transform) && (r?.note || '').trim())
+        ? r.note.trim()
+        : transformOf(r).label;
+
+    // ── Oraciones de dos partes: ¿cuál se transforma? ─────────────────────
+    // "We would fly to Japan if we had enough money." → NEGATIVA: solo cambia
+    // la parte del would; "if we had enough money" se queda igual. El chip dice
+    // "Transforma a NEGATIVA" y el alumno no sabe si negar las dos. No se le pide
+    // nada al dashboard: se re-deriva de la ronda. Se parte la original en el
+    // conector y se busca cuál de las dos mitades pasa INTACTA a la respuesta
+    // canónica — esa es la que se queda igual, y se le dice al alumno.
+    // Solo en las consignas que transforman una parte y copian la otra; en las
+    // de responder y cambiar el tiempo cambian personas o tiempos de las dos.
+    const KEEP_TRANSFORMS = new Set(['NEGATIVE', 'AFFIRMATIVE_FROM_NEG', 'QUESTION', 'WH']);
+    // Sin "and" / "or": unen sustantivos tan seguido como oraciones ("salt and pepper").
+    const CLAUSE_LINKS = new Set(['if', 'unless', 'because', 'when', 'while', 'although', 'though',
+        'before', 'after', 'since', 'until', 'but', 'so', 'whenever']);
+    const flat = (s) => (s || '').toLowerCase().replace(/[’‘]/g, "'").replace(/[.,;:!?¡¿"“”]/g, ' ').replace(/\s+/g, ' ').trim();
+    const keptPartOf = (r) => {
+        if (!KEEP_TRANSFORMS.has(r?.transform)) return null;
+        const src = (r.original || '').trim().replace(/[.?!]+$/, '');
+        const answer = ' ' + flat((r.expected || [])[0]) + ' ';
+        const words = src.split(/\s+/);
+        const low = words.map(w => flat(w));
+        const cuts = [];
+        // "If X, Y": la primera parte termina en la coma.
+        if (CLAUSE_LINKS.has(low[0])) {
+            const c = words.findIndex((w, i) => i > 0 && /,$/.test(w));
+            if (c > 0) cuts.push(c + 1);
+        }
+        low.forEach((w, i) => { if (i > 1 && CLAUSE_LINKS.has(w)) cuts.push(i); });
+        for (const k of cuts) {
+            const a = words.slice(0, k).join(' ').replace(/,$/, ''), b = words.slice(k).join(' ');
+            if (a.split(' ').length < 3 || b.split(' ').length < 3) continue;
+            const aIn = answer.includes(' ' + flat(a) + ' '), bIn = answer.includes(' ' + flat(b) + ' ');
+            if (aIn !== bIn) return aIn ? a : b;
+        }
+        return null;
+    };
+    const KeepHint = ({ t, r }) => {
+        const part = keptPartOf(r);
+        if (!part) return null;
+        return (
+            <p style={{ fontFamily: NUN, fontWeight: 700, fontSize: 13, color: t.ink2, textAlign: 'center', lineHeight: 1.35, marginTop: 8, wordBreak: 'break-word' }}>
+                Solo se transforma una parte: <span style={{ color: t.ink }}>«{part}»</span> se queda igual.
+            </p>
+        );
+    };
+
+    // Lo que se revela AL CONTESTAR: pista gratis si falló, dato si acertó.
+    // `tip` es el campo propio para esto; si no hay, se usa el `note` — pero solo
+    // cuando no está haciendo de consigna, o se leería dos veces lo mismo.
+    const afterNoteOf = (r) => (r?.tip || '').trim()
+        || (NEEDS_NOTE.has(r?.transform) ? '' : (r?.note || '').trim());
+
+    // La consigna completa, como la ve el alumno, para el árbitro con IA.
+    const arbiterInstructionOf = (r) => {
+        const note = (r?.note || '').trim(), kept = keptPartOf(r);
+        let s = transformOf(r).label;
+        if (NEEDS_NOTE.has(r?.transform) && note) s += ` (${note})`;
+        if (kept) s += `. Solo se transforma una parte: «${kept}» se queda igual.`;
+        return s;
+    };
+
+    // ── Los 4 asientos de la Arena ───────────────────────────────────────
+    // El color ES la identidad: el dardo del alumno en el tablero, su chip en el
+    // marcador y su cuadrante son del mismo color. Por eso no hay avatares.
+    const SEATS = [
+        { id: 'p1', hex: '#818cf8', dark: '#3730a3', bright: '#a5b4fc', chip: 'bg-indigo-500',  text: 'text-indigo-300',  ring: 'ring-indigo-400',  border: 'border-indigo-500',  soft: 'bg-indigo-500/15' },
+        { id: 'p2', hex: '#fb7185', dark: '#9f1239', bright: '#fda4af', chip: 'bg-rose-500',    text: 'text-rose-300',    ring: 'ring-rose-400',    border: 'border-rose-500',    soft: 'bg-rose-500/15' },
+        { id: 'p3', hex: '#34d399', dark: '#065f46', bright: '#6ee7b7', chip: 'bg-emerald-500', text: 'text-emerald-300', ring: 'ring-emerald-400', border: 'border-emerald-500', soft: 'bg-emerald-500/15' },
+        { id: 'p4', hex: '#fbbf24', dark: '#92400e', bright: '#fcd34d', chip: 'bg-amber-500',   text: 'text-amber-300',   ring: 'ring-amber-400',   border: 'border-amber-500',   soft: 'bg-amber-500/15' },
+    ];
+    const seatMeta = (id) => SEATS.find(s => s.id === id) || SEATS[0];
+    const seatIndex = (id) => Math.max(0, SEATS.findIndex(s => s.id === id));
+
+    const TIMER_OPTIONS = [30, 45, 60, 0];   // 0 = sin reloj, avanza el teacher
+    const genCode = () => Math.floor(1000 + Math.random() * 9000).toString();
+
+    // El color del asiento es la identidad del DARDO; el emoji es la del alumno.
+    // Misma lista que lingomatch para que el alumno se reconozca entre juegos.
+    const AVATARS = ['😎','🤩','🦊','🦁','🐯','🐼','🦋','🦄','🐉','🧙','🥷','🤖','👽','🐬','🦅','🎸','🏆','👑','⚡','🔥','🌙','🌈','💎','🚀','🎯','🎮','🍀','🌟','🦚','🤓'];
+    const DEFAULT_AVATAR = '🎯';
+
+    // ── El andamio de la pista ───────────────────────────────────────────
+    // Mismo recurso que el "andamio" de fortress.html: deja la primera letra de
+    // cada palabra y cambia el resto por un punto medio, conservando espacios y
+    // puntuación. Da el número de palabras, por dónde arranca cada una y la
+    // estructura (apóstrofes, "?"), sin regalar una sola palabra completa.
+    const scaffold = (text) => (text || '').split(/(\s+)/).map(tok => {
+        if (/^\s*$/.test(tok)) return tok;
+        let first = true;
+        return [...tok].map(ch => {
+            if (!/[a-zA-ZáéíóúñüÁÉÍÓÚÑÜ]/.test(ch)) return ch;
+            if (first) { first = false; return ch; }
+            return '·';
+        }).join('');
+    }).join('');
+
+    // ── Sonido (WebAudio, sin assets) ────────────────────────────────────
+    // UN SOLO AudioContext para toda la partida. Antes cada beep creaba el suyo:
+    // los navegadores topan en ~6 contextos por pestaña y a partir de ahí el
+    // juego se queda mudo sin avisar de nada.
+    let _actx = null;
+    const actx = () => {
+        try {
+            if (!_actx) _actx = new (window.AudioContext || window.webkitAudioContext)();
+            if (_actx.state === 'suspended') _actx.resume().catch(() => {});
+            return _actx;
+        } catch (e) { return null; }
+    };
+    // iOS solo deja crear/reanudar audio dentro de un gesto del usuario. Se llama
+    // desde los botones de entrar y empezar para dejarlo destrabado toda la sesión
+    // — si no, el alumno se pierde la ovación porque él no tocó nada al arrancar.
+    const unlockAudio = () => { actx(); };
+
+    // Envolvente exponencial. Nunca llega a 0: exponentialRamp lo prohíbe.
+    const shape = (g, t0, peak, attack, decay) => {
+        g.gain.setValueAtTime(0.0001, t0);
+        g.gain.exponentialRampToValueAtTime(Math.max(peak, .0002), t0 + attack);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + attack + decay);
+    };
+
+    // Ráfaga de ruido filtrada — el "cuerpo" de todo impacto
+    const noiseHit = (c, t0, { freq, q, type, peak, decay, dur }) => {
+        const len = Math.max(1, Math.floor(c.sampleRate * dur));
+        const buf = c.createBuffer(1, len, c.sampleRate);
+        const d = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+        const src = c.createBufferSource(); src.buffer = buf;
+        const f = c.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
+        const g = c.createGain();
+        src.connect(f); f.connect(g); g.connect(c.destination);
+        shape(g, t0, peak, .002, decay);
+        src.start(t0); src.stop(t0 + dur);
+    };
+
+    const tone = (c, t0, { freq, type = 'sine', peak = .2, decay = .2, glideTo = null }) => {
+        const o = c.createOscillator(), g = c.createGain();
+        o.type = type; o.frequency.setValueAtTime(freq, t0);
+        if (glideTo) o.frequency.exponentialRampToValueAtTime(glideTo, t0 + decay);
+        o.connect(g); g.connect(c.destination);
+        shape(g, t0, peak, .004, decay);
+        o.start(t0); o.stop(t0 + decay + .06);
+    };
+
+    const beep = (freq, dur, type = 'sine', vol = .2) => {
+        const c = actx(); if (!c) return;
+        tone(c, c.currentTime, { freq, type, peak: vol, decay: dur });
+    };
+
+    // CORCHO — se clavó en el tablero. Golpe sordo y corto: "thock".
+    const playCork = () => { const c = actx(); if (!c) return; const t = c.currentTime;
+        noiseHit(c, t, { freq: 430, q: .8, type: 'lowpass', peak: .5, decay: .07, dur: .12 });
+        tone(c, t, { freq: 150, type: 'sine', peak: .3, decay: .13, glideTo: 90 });
+    };
+
+    // MADERA DURA — pegó en el aro de los números, fuera de anillo. Seco y agudo: "tok".
+    const playWood = () => { const c = actx(); if (!c) return; const t = c.currentTime;
+        noiseHit(c, t, { freq: 1500, q: 1.6, type: 'bandpass', peak: .45, decay: .045, dur: .09 });
+        tone(c, t, { freq: 330, type: 'triangle', peak: .18, decay: .06, glideTo: 210 });
+    };
+
+    // METAL — el alambre del centro. Campana inarmónica: el 10 tiene que sonar
+    // distinto a todo lo demás o el premio no se siente premio.
+    const playMetal = () => { const c = actx(); if (!c) return; const t = c.currentTime;
+        noiseHit(c, t, { freq: 3200, q: 1, type: 'highpass', peak: .26, decay: .04, dur: .07 });
+        [[1046, .24, .95], [1571, .19, .78], [2352, .14, .6], [3140, .09, .45], [4190, .05, .3]]
+            .forEach(([f, p, d]) => tone(c, t + .002, { freq: f, type: 'sine', peak: p, decay: d }));
+        tone(c, t, { freq: 145, type: 'sine', peak: .22, decay: .12, glideTo: 95 });
+    };
+
+    // SE FUE DE LARGO — silbido que se aleja y un golpe lejano contra la pared.
+    const playMiss = () => { const c = actx(); if (!c) return; const t = c.currentTime;
+        tone(c, t, { freq: 900, type: 'sawtooth', peak: .1, decay: .5, glideTo: 120 });
+        noiseHit(c, t + .5, { freq: 850, q: 1.2, type: 'bandpass', peak: .16, decay: .08, dur: .14 });
+    };
+
+    // OVACIÓN — aplausos y gente animando, sintetizados. Cada palmada es un pico
+    // que decae rapidísimo; muchos encimados al azar suenan a multitud. Debajo,
+    // dos sierras graves y muy filtradas hacen el murmullo del público.
+    const playCrowd = (dur = 2.4) => {
+        const c = actx(); if (!c) return; const t = c.currentTime;
+        const sr = c.sampleRate;
+        const len = Math.floor(sr * dur);
+        const buf = c.createBuffer(2, len, sr);
+        // En muestras/segundo, no por muestra: un iPhone a 48 kHz y una laptop a
+        // 44.1 kHz deben oír la misma multitud, no una un 9% más densa.
+        const CLAPS_PER_SEC = 62;          // se distinguen; más denso suena a estática
+        const CLAP_MS = 8;
+        const pClap = CLAPS_PER_SEC / sr;
+        const decay = Math.exp(-1 / (CLAP_MS / 1000 * sr));
+        for (let ch = 0; ch < 2; ch++) {
+            const d = buf.getChannelData(ch);
+            let e = 0;
+            for (let i = 0; i < len; i++) {
+                if (Math.random() < pClap) e = 1;   // arranca una palmada
+                e *= decay;                         // y decae
+                d[i] = (Math.random() * 2 - 1) * e;
+            }
+        }
+        const src = c.createBufferSource(); src.buffer = buf;
+        const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1900; bp.Q.value = .7;
+        const g = c.createGain();
+        src.connect(bp); bp.connect(g); g.connect(c.destination);
+        g.gain.setValueAtTime(.0001, t);
+        g.gain.exponentialRampToValueAtTime(.5, t + .18);
+        g.gain.setValueAtTime(.5, t + dur * .55);
+        g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+        src.start(t); src.stop(t + dur);
+
+        [86, 91].forEach(f => {
+            const o = c.createOscillator(), lp = c.createBiquadFilter(), og = c.createGain();
+            o.type = 'sawtooth'; o.frequency.value = f;
+            lp.type = 'lowpass'; lp.frequency.value = 340;
+            o.connect(lp); lp.connect(og); og.connect(c.destination);
+            og.gain.setValueAtTime(.0001, t);
+            og.gain.exponentialRampToValueAtTime(.05, t + .3);
+            og.gain.exponentialRampToValueAtTime(.0001, t + dur * .92);
+            o.start(t); o.stop(t + dur);
+        });
+    };
+
+    const playWrong = () => beep(135, .2, 'square', .2);
+    const playTick  = () => beep(880, .04, 'square', .1);
+
+    // Sin música: la intro de 15 s se quitó (21-nov-2026, Israel no la quiere).
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // DIANA — SVG con los 20 sectores reales
+    // ═══════════════════════════════════════════════════════════════════════
+    // Círculos concéntricos de colores lee a "diagrama". Una diana de verdad
+    // son 20 sectores alternados con sus anillos de doble y triple; con las
+    // proporciones reales (radios en mm del reglamento, escalados a R=100)
+    // el dibujo se reconoce al instante.
+    const BOARD_VB   = 244;            // viewBox cuadrado
+    const C          = BOARD_VB / 2;   // centro
+    const R_INNER_BULL = 3.7, R_OUTER_BULL = 9.4;
+    const R_TREBLE_IN = 58.2, R_TREBLE_OUT = 62.9;
+    const R_DOUBLE_IN = 95.3, R_DOUBLE_OUT = 100;
+    const R_RIM = 116;
+
+    // Orden real del tablero, en el sentido de las manecillas desde el 20 (arriba)
+    const NUMBERS = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5];
+    const SECTOR  = 360 / 20;
+
+    const CREAM = '#e7dcc0', BLACK = '#17130f', RED = '#b32d26', GREEN = '#12703c', WIRE = '#9ca3af';
+
+    const pt = (deg, r) => {
+        const a = (deg - 90) * Math.PI / 180;   // -90 → 0° apunta hacia arriba
+        return [C + r * Math.cos(a), C + r * Math.sin(a)];
+    };
+    // Anillo entre dos radios acotado por un sector angular
+    const wedge = (a0, a1, r0, r1) => {
+        const [x0, y0] = pt(a0, r1), [x1, y1] = pt(a1, r1);
+        const [x2, y2] = pt(a1, r0), [x3, y3] = pt(a0, r0);
+        return `M${x0} ${y0} A${r1} ${r1} 0 0 1 ${x1} ${y1} L${x2} ${y2} A${r0} ${r0} 0 0 0 ${x3} ${y3} Z`;
+    };
+
+    // `quadrants`: en la Arena, cada asiento es dueño de 90° del tablero. Se pinta
+    // un arco de su color en el aro para que se lea de un vistazo de quién es cada
+    // zona — sin eso, cuatro dardos de colores en un tablero son solo ruido.
+    const Dartboard = React.memo(({ quadrants = null }) => {
+        const beds = [];
+        for (let i = 0; i < 20; i++) {
+            const a0 = i * SECTOR - SECTOR / 2;
+            const a1 = a0 + SECTOR;
+            const dark = i % 2 === 1;                       // alterna crema / negro
+            const single = dark ? BLACK : CREAM;
+            const ring   = dark ? RED : GREEN;              // en sector negro el doble/triple es rojo
+            beds.push(
+                <g key={i}>
+                    <path d={wedge(a0, a1, R_OUTER_BULL, R_TREBLE_IN)} fill={single} />
+                    <path d={wedge(a0, a1, R_TREBLE_IN, R_TREBLE_OUT)} fill={ring} />
+                    <path d={wedge(a0, a1, R_TREBLE_OUT, R_DOUBLE_IN)} fill={single} />
+                    <path d={wedge(a0, a1, R_DOUBLE_IN, R_DOUBLE_OUT)} fill={ring} />
+                </g>
+            );
+        }
+        return (
+            <svg viewBox={`0 0 ${BOARD_VB} ${BOARD_VB}`} className="w-full h-full block" aria-hidden="true">
+                <defs>
+                    <radialGradient id="dbLight" cx="38%" cy="30%" r="78%">
+                        <stop offset="0%"   stopColor="#fff" stopOpacity=".22" />
+                        <stop offset="55%"  stopColor="#fff" stopOpacity="0" />
+                        <stop offset="100%" stopColor="#000" stopOpacity=".45" />
+                    </radialGradient>
+                    <radialGradient id="dbRim" cx="40%" cy="28%" r="80%">
+                        <stop offset="0%" stopColor="#3a3a3a" /><stop offset="100%" stopColor="#0b0b0b" />
+                    </radialGradient>
+                </defs>
+
+                {/* Aro exterior con los números */}
+                <circle cx={C} cy={C} r={R_RIM} fill="url(#dbRim)" />
+                <circle cx={C} cy={C} r={R_RIM} fill="none" stroke="#000" strokeOpacity=".7" strokeWidth="2" />
+                {NUMBERS.map((n, i) => {
+                    const [x, y] = pt(i * SECTOR, (R_DOUBLE_OUT + R_RIM) / 2 + 1);
+                    return (
+                        <text key={n} x={x} y={y} fill="#efe7d2" fontSize="11.5" fontWeight="800"
+                              textAnchor="middle" dominantBaseline="central"
+                              style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", letterSpacing: '.5px' }}>
+                            {n}
+                        </text>
+                    );
+                })}
+
+                {beds}
+
+                {/* Bull */}
+                <circle cx={C} cy={C} r={R_OUTER_BULL} fill={GREEN} />
+                <circle cx={C} cy={C} r={R_INNER_BULL} fill={RED} />
+
+                {/* Araña de alambre: radios + circunferencias de cada anillo */}
+                <g stroke={WIRE} strokeOpacity=".55" fill="none">
+                    {Array.from({ length: 20 }, (_, i) => {
+                        const a = i * SECTOR - SECTOR / 2;
+                        const [x0, y0] = pt(a, R_OUTER_BULL), [x1, y1] = pt(a, R_DOUBLE_OUT);
+                        return <line key={i} x1={x0} y1={y0} x2={x1} y2={y1} strokeWidth=".7" />;
+                    })}
+                    {[R_OUTER_BULL, R_TREBLE_IN, R_TREBLE_OUT, R_DOUBLE_IN, R_DOUBLE_OUT].map(r => (
+                        <circle key={r} cx={C} cy={C} r={r} strokeWidth=".7" />
+                    ))}
+                </g>
+
+                {/* Cuadrantes de la Arena: arco de color en el aro + línea divisoria */}
+                {quadrants && (
+                    <g>
+                        {quadrants.map((q, i) => q && (
+                            <path key={i} d={wedge(i * 90 + 2, (i + 1) * 90 - 2, R_RIM - 4.5, R_RIM - .5)}
+                                  fill={q} opacity=".95" />
+                        ))}
+                        {[0, 90, 180, 270].map(a => {
+                            const [x0, y0] = pt(a, R_OUTER_BULL), [x1, y1] = pt(a, R_RIM);
+                            return <line key={a} x1={x0} y1={y0} x2={x1} y2={y1}
+                                         stroke="#fff" strokeOpacity=".16" strokeWidth="1" strokeDasharray="3 4" />;
+                        })}
+                    </g>
+                )}
+
+                {/* Luz de sala: volumen sin texturas externas */}
+                <circle cx={C} cy={C} r={R_RIM} fill="url(#dbLight)" pointerEvents="none" />
+            </svg>
+        );
+    });
+
+    // ── Dardo ────────────────────────────────────────────────────────────
+    // `c` = plumas. En 1P siempre rojo; en la Arena, el color del asiento.
+    const RED_FLIGHT = { hex: '#dc2626', dark: '#991b1b', bright: '#ef4444' };
+    const Dart = ({ size = 46, dim = false, c = RED_FLIGHT }) => (
+        <svg width={size} height={size * 2.1} viewBox="0 0 24 50" className="block"
+             style={{ filter: dim ? 'saturate(.55) brightness(.75)' : 'drop-shadow(2px 5px 5px rgba(0,0,0,.65))' }}>
+            {/* punta (mira hacia arriba, al tablero) */}
+            <path d="M12 0 L10.4 7 H13.6 L12 0Z" fill="#d4d4d8" />
+            {/* barril con moleteado */}
+            <rect x="10.1" y="7" width="3.8" height="15" rx="1" fill="#a1a1aa" />
+            {[9, 11.5, 14, 16.5, 19].map(y => <rect key={y} x="10.1" y={y} width="3.8" height=".9" fill="#52525b" />)}
+            {/* caña */}
+            <rect x="11" y="22" width="2" height="12" fill="#3f3f46" />
+            {/* plumas */}
+            <path d="M11.4 33 L4 48 H11.4 Z" fill={c.hex} />
+            <path d="M12.6 33 L20 48 H12.6 Z" fill={c.dark} />
+            <path d="M11.4 33 L4 48 H8 Z" fill={c.bright} opacity=".7" />
+            <rect x="11.2" y="33" width="1.6" height="15" fill="#27272a" />
+        </svg>
+    );
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // MOCK — se usa sin ?id=. En producción el banco lo arma dashboard-darts.html.
+    // ═══════════════════════════════════════════════════════════════════════
+    const MOCK = {
+        title: 'Modal Verbs & Present Simple',
+        rounds: [
+            { original: "I need to shower before work.",            transform: 'NEGATIVE',    expected: ["I don't need to shower before work.", "I do not need to shower before work.", "Before work I don't need to shower.", "Before work I do not need to shower."] },
+            { original: "She needs to prepare for the meeting.",     transform: 'QUESTION',    expected: ["Does she need to prepare for the meeting?"] },
+            { original: "Can you pick up the kids from school?",     transform: 'AFFIRMATIVE', expected: ["Yes, I can pick up the kids from school.", "I can pick up the kids from school.", "Sure, I can pick up the kids from school."] },
+            { original: "I will send you an email.",                 transform: 'NEGATIVE',    expected: ["I won't send you an email.", "I will not send you an email.", "I'll not send you an email."] },
+            { original: "You drive to work every day.",              transform: 'QUESTION',    expected: ["Do you drive to work every day?"] },
+            { original: "He finished the report last night.",        transform: 'WH', note: 'Pregunta: ¿CUÁNDO?', expected: ["When did he finish the report?"] },
+            { original: "They are waiting outside.",                 transform: 'NEGATIVE_ANSWER', note: 'Responde NEGATIVAMENTE (oración completa)', expected: ["No, they aren't waiting outside.", "No, they are not waiting outside.", "They aren't waiting outside.", "They are not waiting outside.", "No, they're not waiting outside.", "They're not waiting outside."] },
+            { original: "We watch movies on Sundays.",               transform: 'TENSE', note: 'Cámbialo a: lo que vimos', expected: ["We watched movies on Sundays.", "On Sundays we watched movies."] },
+        ]
+    };
+
+    const rnd = (a, b) => a + Math.random() * (b - a);
+
+    // Radio del anillo donde se clava el dardo.
+    const radiusFor = (ringKey) => {
+        if (ringKey === 'bull')   return rnd(0, R_INNER_BULL * .45);
+        if (ringKey === 'treble') return rnd(R_TREBLE_IN - 2, R_TREBLE_OUT + 2);
+        if (ringKey === 'outer')  return rnd(R_DOUBLE_IN - 3, R_DOUBLE_OUT + 1);
+        return rnd(R_DOUBLE_OUT + 3.5, R_RIM - 6);   // 'board': ahorillado, en el aro
+    };
+
+    // Dónde se clava el dardo según el anillo. Devuelve % relativos al tablero
+    // para posicionar el wrapper con left/top.
+    const landingSpot = (ringKey) => {
+        let deg;
+        if (ringKey === 'bull') {
+            // El 10 SIEMPRE al centro: es el premio, no se rifa.
+            deg = rnd(0, 360);
+        } else {
+            // 9 y 8 caen en su anillo pero en un sector distinto cada vez, y con
+            // holgura para pisar el borde: si siempre pegan igual, se acaba el chiste.
+            deg = Math.floor(rnd(0, 20)) * SECTOR + rnd(-7.5, 7.5);
+        }
+        const [x, y] = pt(deg, radiusFor(ringKey));
+        return {
+            left: (x / BOARD_VB) * 100,
+            top:  (y / BOARD_VB) * 100,
+            // Ladeo: ningún dardo real queda perfectamente vertical.
+            tilt: ringKey === 'bull' ? rnd(-7, 7) : rnd(-22, 22)
+        };
+    };
+
+    // Arena: el mismo tiro, pero acotado a los 90° del asiento. Así cuatro dardos
+    // del mismo anillo nunca se encinman y se ve a quién pertenece cada uno.
+    // El bull es la excepción: es un punto, no cabe repartirlo — se abre un poco
+    // el radio para que los cuatro quepan alrededor del centro.
+    const landingSpotIn = (ringKey, seatIdx) => {
+        const deg = seatIdx * 90 + rnd(9, 81);
+        const r   = ringKey === 'bull' ? rnd(2.2, R_OUTER_BULL - 1.2) : radiusFor(ringKey);
+        const [x, y] = pt(deg, r);
+        return { left: (x / BOARD_VB) * 100, top: (y / BOARD_VB) * 100, tilt: rnd(-20, 20) };
+    };
+
+    // ── Modal del QR (idéntico al de lingomatch) ─────────────────────────
+    const QrModal = ({ url, onClose }) => {
+        const qr = `https://api.qrserver.com/v1/create-qr-code/?size=260x260&data=${encodeURIComponent(url)}&bgcolor=09090b&color=ffffff&qzone=2`;
+        return (
+            <div className="fixed inset-0 z-[200] bg-black/85 flex items-center justify-center p-6" onClick={onClose}>
+                <div className="bg-zinc-900 border-2 border-red-600 rounded-3xl p-7 text-center max-w-xs w-full" onClick={e => e.stopPropagation()}>
+                    <p className="text-lg font-black text-white mb-4">📱 Escanea para entrar</p>
+                    <img src={qr} alt="QR" className="rounded-2xl mx-auto w-56 h-56 border-4 border-zinc-800"/>
+                    <p className="mt-4 text-[10px] text-zinc-500 font-mono break-all">{url}</p>
+                    <button onClick={onClose} className="mt-4 w-full bg-zinc-800 hover:bg-zinc-700 text-zinc-300 font-bold py-2.5 rounded-xl transition-colors">Cerrar</button>
+                </div>
+            </div>
+        );
+    };
+
+    // Alto visible real y desplazamiento que iOS le mete a la ventana.
+    //
+    // `top` es el que provocaba el hueco negro: al abrir el teclado, iOS corre la
+    // ventana VISIBLE hacia abajo por su cuenta para destapar el input, pero el
+    // caparazón sigue anclado arriba de la ventana de layout — así que su mitad de
+    // arriba se sale de cuadro y debajo queda un vacío del tamaño del desplazamiento.
+    //
+    // Se re-mide SOLO en 'resize' (el teclado entrando o saliendo), nunca en 'scroll'.
+    // Escuchar 'scroll' era el temblor: compensar el desplazamiento mueve la pantalla,
+    // mover la pantalla dispara otro 'scroll', y el lazo se muerde la cola en cuanto
+    // el dedo arrastra. Como iOS acomoda la ventana DESPUÉS de redimensionar, se
+    // vuelve a leer un par de veces mientras la animación del teclado se asienta.
+    const useViewport = () => {
+        const [m, setM] = useState({ h: null, top: 0 });
+        useEffect(() => {
+            const vv = window.visualViewport;
+            if (!vv) return;
+            let settle = [];
+            // Teclado cerrado a mano (el alumno lo baja sin escribir): iOS deja la
+            // ventana de layout corrida hacia arriba — el translateY de cuando
+            // estaba abierto alargó el documento y nadie la regresa. La pantalla
+            // se quedaba subida con un hueco abajo. Sin teclado (alto visible =
+            // alto de la ventana) no hay nada que destapar: se regresa a 0.
+            const sample = () => {
+                const closed = vv.height >= window.innerHeight - 1;
+                if (closed && (window.scrollY || document.documentElement.scrollTop)) window.scrollTo(0, 0);
+                setM({ h: vv.height, top: closed ? 0 : Math.round(vv.offsetTop) });
+            };
+            const onResize = () => {
+                sample();
+                settle.forEach(clearTimeout);
+                settle = [120, 320, 600].map(ms => setTimeout(sample, ms));
+            };
+            onResize();
+            vv.addEventListener('resize', onResize);
+            // Al soltar el input (bajar el teclado) se vuelve a medir aunque el
+            // 'resize' llegue tarde o no llegue.
+            document.addEventListener('focusout', onResize);
+            return () => {
+                vv.removeEventListener('resize', onResize);
+                document.removeEventListener('focusout', onResize);
+                settle.forEach(clearTimeout);
+            };
+        }, []);
+        return m;
+    };
+
+    const shell = (vp) => ({
+        height: vp.h ? `${vp.h}px` : '100dvh',
+        transform: `translateY(${vp.top}px)`
+    });
+
+    const goHub = () => {
+        if (FROM_BOOK) { window.location.href = window.PERIPLO_HOME_URL || 'student_book.html'; return; }
+        if (STUDENT) {
+            const S = window.PeriploSolo;
+            // Si venía de una misión del Patio, exit() la cierra SIN contarla como
+            // jugada. Solo se llama cuando de verdad va a navegar.
+            if (S && S.exit && ((S.isActive && S.isActive()) || (S.isStudent && S.isStudent()))) { S.exit(); return; }
+            window.location.href = 'student_portal.html';
+            return;
+        }
+        window.location.href = 'hub.html';
+    };
+
+    // Tarjeta centrada de las pantallas de arranque. Vive FUERA del componente a
+    // propósito: definida adentro, React la trataría como un tipo nuevo en cada
+    // render y remontaría todo su contenido — el input del código perdería el
+    // foco en cada tecla.
+    // El contenedor tiene ALTO DEFINIDO y es él quien hace scroll; la tarjeta se
+    // centra con `my-auto`. Con `justify-center` + `min-height`, cuando la tarjeta
+    // no cabe el sobrante se reparte arriba y abajo y queda inalcanzable: no hay
+    // scroll en ningún lado y el principio de la tarjeta se pierde bajo la isla.
+    // Los márgenes automáticos, en cambio, se colapsan a 0 en cuanto falta
+    // espacio, así que centran cuando sobra y no estorban cuando no.
+    const Frame = ({ vp, t, children }) => (
+        <div className="w-screen flex flex-col items-center overflow-y-auto custom-scrollbar p-4 px-safe"
+             style={{ ...shell(vp), background: t.bg,
+                      paddingTop: 'max(16px, calc(env(safe-area-inset-top, 0px) + 20px))',
+                      paddingBottom: 'max(16px, env(safe-area-inset-bottom))' }}>
+            <div className="w-full max-w-sm flex flex-col overflow-hidden fade-in my-auto"
+                 style={{ background: t.card, borderRadius: 30, boxShadow: t.cardShadow }}>
+                {children}
+            </div>
+        </div>
+    );
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // MODO 1 JUGADOR — la práctica de siempre
+    // ═══════════════════════════════════════════════════════════════════════
+    function SoloGame({ bank, onMenu }) {
+        const [deck, setDeck]       = useState([]);
+        const [gameState, setGameState] = useState('welcome'); // welcome | playing | victory
+        const [idx, setIdx]         = useState(0);
+        const [attempts, setAttempts] = useState(0);
+        const [input, setInput]     = useState('');
+        const [coins, setCoins]     = useState(0);
+        const [results, setResults] = useState([]);   // { ring | null, pts }
+        const [thrown, setThrown]   = useState([]);   // dardos clavados en el tablero
+        const [flying, setFlying]   = useState(null); // { miss: true } mientras vuela el fallido
+        const [hinted, setHinted]   = useState(false); // pidió pista en esta ronda
+        const [copying, setCopying] = useState(false); // debe transcribir la respuesta, sin puntos
+        const [feedback, setFeedback] = useState(null); // { tone, text, answer? }
+        const [locked, setLocked]   = useState(false);
+        const [shaking, setShaking] = useState(false);
+        // Guarda EL TEXTO que falló, no un booleano: mientras el input siga siendo
+        // idéntico a eso, el dardo no se puede volver a lanzar. Sin esto un fallo sin
+        // nota no cambiaba nada en pantalla salvo el rojo, y re-lanzar lo mismo
+        // quedaba a un toque de distancia.
+        const [missedText, setMissedText] = useState(null);
+        const [noteOpen, setNoteOpen] = useState(false); // la nota del teacher, ya revelada
+        const [awaitingNext, setAwaitingNext] = useState(false); // resuelto: espera "Siguiente"
+        // El árbitro con IA está revisando. NO se deshabilita el input (cerraría el
+        // teclado en iOS): solo se frena el tiro.
+        const [judging, setJudging] = useState(false);
+        // El sonido dejó de ser un interruptor de este juego: es la preferencia
+        // global que se prende y apaga desde la hoja de Pausa (periplo-sound.js).
+        // Aquí solo se refleja, para que los efectos sigan consultando `muted`.
+        const [muted, setMuted]     = useState(() => !!(window.PERIPLO_SOUND && window.PERIPLO_SOUND.isMuted()));
+        useEffect(() => window.PERIPLO_SOUND && window.PERIPLO_SOUND.subscribe(setMuted), []);
+        const [entering, setEntering] = useState(false);   // la diana entrando en escena
+        const vp = useViewport();
+        const [t, setThemeKey] = useTheme();
+
+        const inputRef  = useRef(null);
+        const pageRef   = useRef(null);
+        const panelRef  = useRef(null);
+
+        // Baja la página hasta que la zona de respuesta arranque justo arriba: se ven
+        // la consigna, la oración y el input en ese orden. Ir al final del scroll no
+        // sirve — con el teclado abierto el panel mide más que lo visible y el final
+        // dejaría el input fuera de cuadro por arriba. Solo baja, nunca sube.
+        // Tocar la barra tambien mueve la camara: hasta ahora solo se acomodaba
+        // sola al lanzar y al cambiar de ronda, asi que si el alumno subia a ver
+        // la diana y luego picaba el input, el teclado se abria y la vista se
+        // quedaba donde estaba. Se repite cuando el teclado termina de subir:
+        // hasta entonces no ha cambiado el alto visible y la cuenta sale corta.
+        const focusAnswerZone = () => { showAnswerZone(true); setTimeout(() => showAnswerZone(true), 320); };
+
+        // `exacto` = el alumno pidio ver la zona (toco la barra): se encuadra en los
+        // dos sentidos. Sin el, solo baja: la llamada automatica de cada ronda no
+        // debe jalarlo de regreso si el ya se habia movido a proposito dentro del panel.
+        const showAnswerZone = (exacto) => {
+            const p = pageRef.current, z = panelRef.current;
+            if (!p || !z) return;
+            const delta = z.getBoundingClientRect().top - p.getBoundingClientRect().top;
+            if (exacto ? Math.abs(delta) > 2 : delta > 2) p.scrollTo({ top: p.scrollTop + delta, behavior: 'smooth' });
+        };
+        // El teclado abriendose cambia el alto visible: si el input es el que
+        // tiene el foco, se vuelve a encuadrar con la medida nueva.
+        useEffect(() => {
+            if (document.activeElement === inputRef.current) showAnswerZone(true);
+        }, [vp.h]);
+
+        const fieldName = useRef(G.randomFieldName());
+        const timers    = useRef([]);
+        const clearTimers = () => { timers.current.forEach(clearTimeout); timers.current = []; };
+        const later = (fn, ms) => { timers.current.push(setTimeout(fn, ms)); };
+        useEffect(() => () => clearTimers(), []);
+
+        const focusInput = () => { try { inputRef.current?.focus({ preventScroll: true }); } catch (e) { inputRef.current?.focus(); } };
+
+        const goBack = goHub;
+
+        // La cámara sigue el turno. Al lanzar, el teclado baja y la página sube a la
+        // diana para ver clavarse el dardo; cuando el input vuelve a estar habilitado,
+        // regresa el teclado y la página baja sola a la zona de respuesta. Va en un
+        // efecto y no en el handler porque focus() sobre un input disabled no hace
+        // nada, y durante el vuelo el input SÍ está disabled.
+        useEffect(() => {
+            if (gameState !== 'playing') return;
+            if (locked) {
+                try { inputRef.current?.blur(); } catch (e) {}
+                pageRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+            } else {
+                focusInput();
+                // El teclado tarda en subir: se baja la página cuando ya cambió el alto.
+                later(showAnswerZone, 260);
+            }
+        }, [gameState, locked, idx, copying]);
+
+        // ── Ciclo de partida ─────────────────────────────────────────────
+        const startGame = useCallback(() => {
+            clearTimers();
+            // Este click es el gesto de usuario que destraba el audio en iOS.
+            unlockAudio();
+            if (!muted) playCrowd(1.9);
+            setEntering(true);
+            later(() => setEntering(false), 1000);
+            // ORDEN DEL TEACHER, no aleatorio — igual que fortress.html. El
+            // dashboard deja subir y bajar cada ronda para graduar la dificultad.
+            setDeck([...(bank?.rounds || [])]);
+            setGameState('playing');
+            setIdx(0); setAttempts(0); setInput(''); setCoins(0);
+            setResults([]); setThrown([]); setFlying(null);
+            setHinted(false); setCopying(false);
+            setFeedback(null); setLocked(false); setShaking(false);
+            setMissedText(null); setNoteOpen(false); setAwaitingNext(false);
+            later(focusInput, 120);
+        }, [bank, muted]);
+
+        // "Reiniciar" de la hoja de Pausa rehace la partida con el mazo ya cargado,
+        // en vez de recargar la página entera.
+        useEffect(() => { window.PeriploGamebar && window.PeriploGamebar.onRestart(startGame); }, [startGame]);
+
+        const round = deck[idx];
+
+        // Estrellas (ver la ficha): monedas del total posible (diana a la primera 10, con pista
+        // máximo 8, copiar 0) → ≥90 % ⭐⭐⭐ · ≥70 % ⭐⭐ · terminar ⭐. Aquí y no en advance(),
+        // porque ahí las monedas de la última ronda todavía no se han sumado.
+        const starsN = BP ? BP.pctStars(coins, deck.length * 10) : 1;
+        useEffect(() => {
+            if (gameState === 'victory' && FROM_BOOK) BP.markReto('darts', starsN);
+        }, [gameState]);
+
+        // audioUrl = mp3 de ElevenLabs de la frase ★ (expected[0]), generado por
+        // scripts/update-phrase-audio.js. Si el mazo no lo trae, speak() cae al TTS
+        // del navegador igual que antes — pasarlo es seguro en mazos viejos.
+        // SIN gatear con `muted`: ese es el canal de ambiente. La pronunciación
+        // tiene el suyo, y periplo-audio.js ya lo respeta por dentro. Filtrar
+        // aquí haría que apagar la música callara también la voz — exactamente
+        // el precio que los dos interruptores existen para no cobrar.
+        const speak = (text, audioUrl) => { if (text) window.PERIPLO_AUDIO?.speak(text, 'en-US', audioUrl); };
+
+        const advance = useCallback(() => {
+            const next = idx + 1;
+            if (next >= deck.length) {
+                setGameState('victory');
+                // En Darts no se pierde: terminar la ronda es superar el reto de la casilla.
+                // markReto va en el efecto de 'victory' (necesita las monedas ya sumadas).
+                try { window.confetti && window.confetti({ particleCount: 130, spread: 78, origin: { y: .6 } }); } catch (e) {}
+                if (!muted) playCrowd(2.6);
+                return;
+            }
+            // Los dardos de la ronda anterior se quedan clavados: el tablero se
+            // llena a lo largo de la partida y se ve el historial del tiro.
+            setIdx(next); setAttempts(0); setInput(''); setFeedback(null);
+            setMissedText(null); setNoteOpen(false); setAwaitingNext(false);
+            setFlying(null); setLocked(false); setHinted(false); setCopying(false);
+            // el foco lo devuelve el efecto de arriba, ya con el input habilitado
+        }, [idx, deck.length, muted]);
+
+        // `also`: la respuesta del alumno, cuando no estaba en la lista y la aceptó el árbitro.
+        // `tip`: Gemini la aceptó como "near" (bien, pero menos común): un dato extra, no corrección.
+        const onHit = useCallback((also, tip) => {
+            const ring = RINGS[Math.min(attempts, RINGS.length - 1)];
+            setLocked(true);
+            setThrown(t => [...t, { ...landingSpot(ring.key), id: `${idx}-${attempts}`, hit: true }]);
+            setCoins(c => c + ring.pts);
+            setResults(r => [...r, { ring: ring.key, pts: ring.pts, hinted }]);
+            // answer + audioUrl van también en el acierto (no solo en el fallo): son
+            // lo que hace aparecer la frase con su botón de 🔊, para que el alumno la
+            // repita las veces que quiera antes de dar "Siguiente". Sin esto la frase
+            // se oía UNA vez, a los 420 ms, y no había forma de volver a escucharla.
+            setFeedback({
+                tone: 'good',
+                text: `${ring.label} · ${ring.note} · +${ring.pts} 🪙`,
+                detail: also ? `Tu forma también está bien: “${also}”` + (typeof tip === 'string' && tip.trim() ? ` ${tip.trim()}` : '') : null,
+                answer: (round.expected || [])[0],
+                audioUrl: round.audioUrl,
+            });
+            // La nota del teacher se revela aquí: ya no es consigna, es el dato que
+            // se lleva quien acertó ("recuerda que esta es una forma común de pedir").
+            setNoteOpen(true);
+            if (!muted) (ring.key === 'bull' ? playMetal : playCork)();
+            later(() => speak((round.expected || [])[0], round.audioUrl), 420);
+            // NO se avanza solo. La ronda se queda con la respuesta correcta a la
+            // vista y la nota abierta hasta que el alumno da "Siguiente": avanzar a
+            // los 2.1 s le arrancaba de los ojos justo lo que tenía que leer.
+            later(() => setAwaitingNext(true), 900);
+            later(() => showAnswerZone(true), 1500);   // la página baja sola a leer
+        }, [attempts, idx, round, muted, hinted]);
+
+        // `why`: el porqué de Gemini, si lo revisó y lo rechazó. Va abajo del aviso.
+        const onMiss = useCallback((why) => {
+            const whyText = (typeof why === "string" && why.trim()) || null;
+            const n = attempts + 1;
+            setAttempts(n);
+            setShaking(false);
+            requestAnimationFrame(() => setShaking(true));
+            later(() => setShaking(false), MISS_HOLD);
+            // El rojo NO se va con la vibración: se queda hasta que el alumno vuelve
+            // a teclear. Es lo que le deja ver que escribió "behidn" y no "behind".
+            setMissedText(input);
+            // Pista gratis: la nota del teacher se abre al primer fallo.
+            setNoteOpen(true);
+            if (!muted) playWrong();
+
+            if (n >= MAX_ATTEMPTS) {
+                // Tercer fallo: el dardo se va de largo y se revela la respuesta.
+                setLocked(true);
+                setFlying({ miss: true });
+                if (!muted) later(playMiss, 120);
+                setResults(r => [...r, { ring: null, pts: 0, hinted }]);
+                setFeedback({ tone: 'bad', text: 'Se fue de largo. La respuesta era:', detail: whyText, answer: (round.expected || [])[0], audioUrl: round.audioUrl });
+                later(() => speak((round.expected || [])[0], round.audioUrl), 900);
+                if (hinted) {
+                    // Ya se le dio pista y aun así falló: que la escriba antes de
+                    // seguir. Sin puntos, pero la produce al menos una vez — que
+                    // es de lo que se trataba el ejercicio.
+                    later(() => { setLocked(false); setCopying(true); setInput(''); setMissedText(null); }, 1400);
+                } else {
+                    // Tampoco se avanza solo: la respuesta revelada y la nota se
+                    // quedan hasta que el alumno da "Siguiente".
+                    later(() => setAwaitingNext(true), 1400);
+                    later(() => showAnswerZone(true), 1600);
+                }
+            } else {
+                setFeedback({ tone: 'warn', text: n === 1 ? 'Casi. Te quedan 2 dardos.' : 'Último dardo…', detail: whyText });
+                // El texto NO se borra. Antes se limpiaba al terminar el rojo y el
+                // alumno perdía la evidencia de su error justo cuando iba a leerla:
+                // ahora corrige sobre lo que escribió.
+                later(focusInput, MISS_HOLD);
+            }
+        }, [attempts, round, muted, hinted, input]);   // input: es el texto que se guarda como fallido
+
+        // Error de dedo ("wjen" por "when"): el alumno SÍ sabía la respuesta, así
+        // que no se le cobra el dardo. Se le dice qué tecleó mal y el mismo candado
+        // del fallo (missedText) lo obliga a corregirlo antes de volver a tirar.
+        // Qué cuenta como typo y qué no lo decide G.typoCheck — no aquí.
+        const onTypo = useCallback((typo) => {
+            setShaking(false);
+            requestAnimationFrame(() => setShaking(true));
+            later(() => setShaking(false), MISS_HOLD);
+            setMissedText(input);
+            setFeedback({ tone: 'warn', text: typo.kind === 'known' ? 'Ojo con esta palabra — no te cuesta dardo.' : 'Fue un typo — este no te cuesta dardo.', detail: typo.message });
+            later(focusInput, MISS_HOLD);
+        }, [input]);
+
+        // Pedir pista NO cuesta monedas: cuesta PUNTOS. Manda directo al tercer
+        // dardo, o sea que lo máximo que puede sacar la ronda es 8. Es el precio
+        // correcto para este juego: el marcador ES el anillo donde se clava.
+        const askHint = useCallback(() => {
+            if (hinted || locked || copying) return;
+            setHinted(true);
+            setAttempts(a => Math.max(a, MAX_ATTEMPTS - 1));
+            setFeedback({ tone: 'warn', text: `Pista pedida — esta ronda vale máximo ${RINGS[RINGS.length - 1].pts} 🪙` });
+        }, [hinted, locked, copying]);
+
+        const throwDart = useCallback(() => {
+            if (!input.trim() || locked || !round || judging) return;
+            // El mismo texto que ya fallo no se vuelve a lanzar — ni por Enter.
+            if (missedText !== null) return;
+            // En modo transcripción ya no hay puntos en juego: solo se comprueba
+            // que la haya escrito bien para poder pasar.
+            if (copying) {
+                if (G.matches(round.expected, input)) { advance(); }
+                else {
+                    setShaking(false); requestAnimationFrame(() => setShaking(true)); later(() => setShaking(false), 380);
+                    // La respuesta revelada se queda en el feedback (la está copiando):
+                    // el typo solo se le agrega abajo.
+                    const typo = G.typoCheck(round.expected, input, { extraWords: round.original });
+                    setFeedback(f => f && ({ ...f, detail: typo ? typo.message : null }));
+                }
+                return;
+            }
+            if (G.matches(round.expected, input)) { onHit(); return; }
+            const typo = G.typoCheck(round.expected, input, { extraWords: round.original });
+            if (typo) { onTypo(typo); return; }
+            if (!QUIZ_ID) { onMiss(); return; }   // demo sin banco: no hay dónde guardar el caché
+            // onHit/onMiss se quedan con este `input` aunque el alumno teclee mientras revisa.
+            const said = input.trim();
+            setJudging(true);
+            setFeedback({ tone: 'warn', text: 'Gemini está revisando tu respuesta…' });
+            judgeCall({
+                kind: 'transform', uid: TEACHER_UID, quizId: QUIZ_ID,
+                original: round.original, instruction: arbiterInstructionOf(round),
+                accepted: round.expected, answer: said,
+            }).then(r => r || {}, () => ({})).then(v => {
+                setJudging(false);
+                if (v.ok) onHit(said, v.verdict === 'near' ? v.tip : ''); else onMiss(v.why);
+            });
+        }, [input, locked, round, copying, missedText, judging, onHit, onMiss, onTypo, advance]);
+
+        // ── Pantallas ────────────────────────────────────────────────────
+        if (gameState === 'welcome') return (
+            <WelcomeScreen
+                emoji="🎯" title="Grammar Darts" subtitle="Transforma y tira" accent="flame"
+                meta={`${bank?.rounds?.length || 0} ${(bank?.mod && bank.mod !== 'A1') ? 'throws' : 'tiros'}`}
+                rules={(bank?.mod && bank.mod !== 'A1') ? [   // A1 (o sin nivel) en español; A2+ en inglés
+                    { e: '🎯', t: <>Change the sentence <b>the way the color says</b>.</> },
+                    { e: '🪙', t: <>You have <b>3 darts</b>: +10, +9, +8.</> },
+                    { e: '💡', t: <>Don't know? Tap <b>No sé</b>: it helps, but the round is worth 8.</> },
+                    { e: '💨', t: <>Miss all 3 and you see the answer.</> },
+                ] : [
+                    { e: '🎯', t: <>Cambia la oración <b>como pide el color</b>.</> },
+                    { e: '🪙', t: <>Tienes <b>3 dardos</b>: +10, +9 y +8.</> },
+                    { e: '💡', t: <>¿No sabes? Toca <b>No sé</b>: te ayuda, pero la ronda vale 8.</> },
+                    { e: '💨', t: <>Si fallas los 3, ves la respuesta.</> },
+                ]}
+                heading={(bank?.mod && bank.mod !== 'A1') ? 'How to play' : undefined}
+                cta={(bank?.mod && bank.mod !== 'A1') ? "Let's throw!" : '¡A tirar!'} onStart={startGame}
+                onBack={onMenu || undefined} />
+        );
+
+        if (gameState === 'victory') {
+            const bulls = results.filter(r => r.ring === 'bull').length;
+            const hits  = results.filter(r => r.ring).length;
+            const max   = deck.length * 10;
+            return (
+                <div className="w-screen flex flex-col px-safe fade-in overflow-hidden"
+                     style={{ ...shell(vp), background: t.bg }}>
+                    <div className="shrink-0 flex flex-col items-center text-center px-6 pb-3"
+                         style={{ paddingTop: 'max(24px, calc(env(safe-area-inset-top, 0px) + 20px))' }}>
+                        <div style={{ fontSize: 52, lineHeight: 1, marginBottom: 6 }}>🏆</div>
+                        <h2 style={{ fontFamily: FRED, fontWeight: 700, fontSize: 26, color: t.ink, marginBottom: 4 }}>¡Ronda terminada!</h2>
+                        <p style={{ fontFamily: NUN, fontWeight: 700, fontSize: 14, color: t.ink2 }}>
+                            <span style={{ fontFamily: FRED, fontWeight: 700, fontSize: 19, color: t.yellow.f }}>{coins}</span>
+                            <span> / {max} 🪙</span>
+                            <span style={{ color: t.faint, margin: '0 7px' }}>·</span>
+                            Dianas: <span style={{ fontFamily: FRED, fontWeight: 700, color: t.green.f }}>{bulls}</span>
+                            <span style={{ color: t.faint, margin: '0 7px' }}>·</span>
+                            Aciertos: <span style={{ fontFamily: FRED, fontWeight: 700, color: t.green.f }}>{hits}</span>/{deck.length}
+                        </p>
+                        {BP && (
+                            <div style={{ marginTop: 10 }}>
+                                <p aria-label={`${starsN} de 3 estrellas`} style={{ fontSize: 30, lineHeight: 1, letterSpacing: 4 }}>
+                                    {[0, 1, 2].map(i => <span key={i} style={{ opacity: i < starsN ? 1 : .2, filter: i < starsN ? 'none' : 'grayscale(1)' }}>⭐</span>)}
+                                </p>
+                                <p style={{ fontFamily: NUN, fontWeight: 700, fontSize: 12.5, color: t.ink2, marginTop: 6, lineHeight: 1.45 }}>
+                                    {BP.pctWhy(starsN, n => `junta ${n} monedas posibles: diana a la primera y sin pista`)}
+                                </p>
+                            </div>
+                        )}
+                    </div>
+
+                    <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar w-full max-w-lg mx-auto px-4">
+                        <p style={{ ...GLBL, fontSize: 10, color: t.faint, padding: '4px 0 8px' }}>Tiros</p>
+                        <div className="flex flex-col gap-2 pb-4">
+                            {deck.map((r, i) => {
+                                const res = results[i];
+                                return (
+                                    <div key={i} style={{ background: t.card, borderRadius: 18, padding: '10px 12px', boxShadow: `0 3px 0 ${t.cardEdge}`, display: 'flex', alignItems: 'center', gap: 10 }}>
+                                        <Chip t={t} r={r} style={{ flexShrink: 0 }}/>
+                                        <div style={{ flex: 1, minWidth: 0 }}>
+                                            <p style={{ fontFamily: NUN, fontWeight: 600, fontSize: 11.5, color: t.ink2, lineHeight: 1.3, wordBreak: 'break-word' }}>{r.original}</p>
+                                            {(r.expected || [])[0] && (
+                                                <p style={{ fontFamily: FRED, fontWeight: 600, fontSize: 14, color: t.ink, lineHeight: 1.3, marginTop: 2, wordBreak: 'break-word' }}>{r.expected[0]}</p>
+                                            )}
+                                        </div>
+                                        <span style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 5 }}>
+                                            {res?.hinted && <span style={{ fontSize: 12 }} title="Pediste pista">💡</span>}
+                                            {res?.ring
+                                                ? <span style={{ fontFamily: FRED, fontWeight: 700, fontSize: 13, color: t.green.f }}>+{res.pts}</span>
+                                                : <span style={{ fontFamily: FRED, fontWeight: 700, fontSize: 13, color: t.flame.f }}>0</span>}
+                                        </span>
+                                        {/* Escuchar la ★ al final, por si quieren oírla (voz EST9 del voice map). */}
+                                        {(r.expected || [])[0] && (
+                                            <button onClick={() => speak(r.expected[0], r.audioUrl)} aria-label="Escuchar" className="g-tile"
+                                                style={{
+                                                    '--c2': t.cardEdge, flexShrink: 0, width: 44, height: 44, borderRadius: 13,
+                                                    background: t.cardSub, border: 'none', color: t.blue.f, cursor: 'pointer',
+                                                    display: 'flex', alignItems: 'center', justifyContent: 'center'
+                                                }}>
+                                                <Ico d={P_SOUND} size={18} sw={2.4}/>
+                                            </button>
+                                        )}
+                                    </div>
+                                );
+                            })}
+                        </div>
+                    </div>
+
+                    <div className="shrink-0 w-full max-w-xs mx-auto px-4 pt-3 flex flex-col gap-2.5"
+                         style={{ paddingBottom: 'max(16px, env(safe-area-inset-bottom))' }}>
+                        <Btn3D t={t} tone="flame" big onClick={startGame} style={{ width: '100%' }}>Tirar otra ronda</Btn3D>
+                        {FROM_BOOK && (
+                            <Btn3D t={t} big onClick={goBack} style={portalBtn(t)}>🏠 Volver al portal</Btn3D>
+                        )}
+                        {STUDENT && !FROM_BOOK && window.PeriploSolo && (
+                            <Btn3D t={t} tone="green" big onClick={() => window.PeriploSolo.complete()} style={window.PeriploSolo.isActive() ? { width: '100%' } : portalBtn(t)}>
+                                {window.PeriploSolo.isActive() ? '🎉 Reclamar recompensa' : '🏠 Volver al portal'}
+                            </Btn3D>
+                        )}
+                        {!FROM_BOOK && (
+                            <button onClick={goBack} style={{ width: '100%', border: 'none', background: 'transparent', cursor: 'pointer', padding: 10, fontFamily: NUN, fontWeight: 800, fontSize: 13, color: t.ink2 }}>
+                                {STUDENT ? 'Volver al portal' : 'Salir al hub'}
+                            </button>
+                        )}
+                    </div>
+                </div>
+            );
+        }
+
+        // ─────────────────────────── PARTIDA ─────────────────────────────
+        if (!round) return null;
+        const tr = transformOf(round);
+        const progress = (idx / deck.length) * 100;
+        // La respuesta en rojo bloquea el tiro: hasta que el alumno la toque, el botón
+        // se apaga y dice qué hacer. Sin esto, un fallo sin nota no cambiaba nada en
+        // pantalla y volver a lanzar lo mismo quedaba a un toque.
+        const needsFix = missedText !== null && !awaitingNext;
+
+        return (
+            <div className="w-screen flex flex-col overflow-hidden px-safe"
+                 style={{ ...shell(vp), background: t.bg }}>
+
+                {/* ── ENCABEZADO — único elemento con el inset de la isla ── */}
+                <header style={{
+                    flexShrink: 0, display: 'flex', alignItems: 'center', gap: 8,
+                    paddingTop: 'max(12px, calc(env(safe-area-inset-top, 0px) + 20px))', paddingRight: 12, paddingBottom: 10, paddingLeft: 12,
+                    background: t.navBg, borderBottom: `1px solid ${t.navEdge}`, backdropFilter: 'blur(8px)'
+                }}>
+                    <PBadge t={t} onClick={goBack}/>
+
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                        <p style={{ fontFamily: FRED, fontWeight: 700, fontSize: 17, color: t.ink, lineHeight: 1.1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            Grammar Darts
+                        </p>
+                        <p style={{ fontFamily: NUN, fontWeight: 700, fontSize: 12, color: t.ink2, marginTop: 2 }}>
+                            Transforma y tira
+                        </p>
+                    </div>
+
+                    <div style={{
+                        flexShrink: 0, height: 44, display: 'flex', alignItems: 'center', gap: 5, padding: '0 12px',
+                        borderRadius: 14, background: t.card, boxShadow: `0 3px 0 ${t.cardEdge}`,
+                        fontFamily: FRED, fontWeight: 700, fontSize: 16, color: t.ink
+                    }}>🪙 {coins}</div>
+
+
+
+                    <RoundBtn t={t} onClick={() => window.PeriploGamebar && window.PeriploGamebar.open()} label="Pausa">
+                        <Ico d={P_PAUSE} size={20} sw={3} color={t.ink2}/>
+                    </RoundBtn>
+                </header>
+
+                {/* ── HUD: dardos restantes · tiro · sonido ── */}
+                <div style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 10, padding: '8px 14px 6px', background: t.navBg }}>
+                    <div style={{ display: 'flex', gap: 5, flexShrink: 0 }} aria-label="Dardos restantes">
+                        {[0, 1, 2].map(i => (
+                            <div key={i} style={{
+                                width: 11, height: 11, borderRadius: 999, transition: 'background .2s',
+                                background: i < attempts ? t.faint : t.flame.f
+                            }} />
+                        ))}
+                    </div>
+                    <span style={{ ...GLBL, fontSize: 10, color: t.faint }}>Tiro {idx + 1} de {deck.length}</span>
+                    <span style={{ marginLeft: 'auto', display: 'flex', gap: 6 }}>
+
+                    </span>
+                </div>
+
+                <div style={{ flexShrink: 0, height: 8, margin: '0 14px 8px', borderRadius: 999, background: t.cardSub, overflow: 'hidden' }}>
+                    <div style={{ height: '100%', width: `${progress}%`, borderRadius: 999, background: `linear-gradient(90deg, ${t.flame.f}, ${t.flame.e})`, transition: 'width .5s' }}/>
+                </div>
+
+                {/* ── CUERPO ── */}
+                <div ref={pageRef} className="flex-1 min-h-0 overflow-y-auto overscroll-contain custom-scrollbar
+                                              flex flex-col lg:flex-row lg:overflow-hidden">
+
+                    {/* ═══ LA DIANA ═══ */}
+                    <div className="wall board-lane relative overflow-hidden flex items-center justify-center p-3
+                                    border-b lg:border-b-0 lg:border-r border-zinc-800">
+                        {/* Contenedor cuadrado: la diana nunca se deforma. */}
+                        <div className={`relative aspect-square h-full max-h-full max-w-full ${entering ? 'board-enter' : ''}`}>
+                            <Dartboard />
+
+                            {/* Dardos ya clavados — se acumulan a lo largo de la partida */}
+                            {thrown.map((d, i) => (
+                                <div key={d.id} className="absolute pointer-events-none"
+                                     style={{
+                                         left: `${d.left}%`, top: `${d.top}%`,
+                                         // La punta del SVG está en (50%, 0), así que translate(-50%,0)
+                                         // la deja EXACTAMENTE en el punto de impacto. El giro va sobre
+                                         // ese mismo punto para que ladear el dardo no lo despegue.
+                                         transform: `translate(-50%, 0) rotate(${d.tilt}deg)`,
+                                         transformOrigin: '50% 0'
+                                     }}>
+                                    <div className={i === thrown.length - 1 ? 'dart-throw' : ''}>
+                                        <Dart size={28} dim={i !== thrown.length - 1} />
+                                    </div>
+                                    {i === thrown.length - 1 && (
+                                        <span className="hit-ring absolute left-1/2 top-0 w-6 h-6 -ml-3 -mt-3 rounded-full border-2 border-white/70" />
+                                    )}
+                                </div>
+                            ))}
+
+                            {/* Dardo fallido: sale de cuadro */}
+                            {flying?.miss && (
+                                <div className="absolute left-1/2 top-1/2 pointer-events-none" style={{ transform: 'translate(-50%,-50%)' }}>
+                                    <div className="dart-miss"><Dart size={34} /></div>
+                                </div>
+                            )}
+                        </div>
+                    </div>
+
+                    {/* ═══ CONSIGNA + RESPUESTA ═══ */}
+                    {/* Alto natural: es la parte de abajo de la página, no un panel que
+                        se encoge. Solo en pantalla ancha vuelve a ser columna con scroll propio. */}
+                    <div ref={panelRef} className="shrink-0 lg:flex-1 lg:min-h-0 lg:overflow-y-auto custom-scrollbar
+                                    px-4 py-3 flex flex-col gap-2.5 lg:justify-center lg:max-w-lg lg:mx-auto lg:w-full"
+                         style={{ background: t.bg, borderTop: `1px solid ${t.line}`, paddingBottom: 'max(12px, env(safe-area-inset-bottom))' }}>
+
+                        {/* Consigna: el chip de color ES la instrucción */}
+                        <div className="flex flex-col items-center">
+                            <span key={`${idx}-${attempts}`} className={`chip-pop ${shaking ? 'shake-x' : ''}`} style={{ maxWidth: '100%' }}>
+                                <Chip t={t} r={round} big/>
+                            </span>
+                            <KeepHint t={t} r={round}/>
+                        </div>
+
+                        {/* LA NOTA DEL TEACHER — se abre al contestar, nunca antes.
+                            Fallaste: es pista gratis para el siguiente dardo.
+                            Acertaste: es el dato que te llevas de la ronda. */}
+                        {noteOpen && afterNoteOf(round) && (
+                            <div className="fade-in" style={{ background: t.cardSub, borderRadius: 20, padding: '10px 16px', boxShadow: `0 3px 0 ${t.cardEdge}` }}>
+                                <p style={{ ...GLBL, fontSize: 9, marginBottom: 3, color: awaitingNext ? t.green.f : t.yellow.e }}>
+                                    {awaitingNext ? 'Nota' : 'Pista gratis'}
+                                </p>
+                                <p style={{ fontFamily: NUN, fontWeight: 700, fontSize: 13.5, color: t.ink, lineHeight: 1.45, wordBreak: 'break-word' }}>
+                                    {afterNoteOf(round)}
+                                </p>
+                            </div>
+                        )}
+
+                        {/* La oración original */}
+                        <Card t={t} style={{ textAlign: 'center', padding: '16px 16px' }}>
+                            <p style={{ fontFamily: FRED, fontWeight: 600, color: t.ink, lineHeight: 1.3, wordBreak: 'break-word', fontSize: 'clamp(17px, 4.6vw, 23px)' }}>
+                                “{round.original}”
+                            </p>
+                        </Card>
+
+                        {/* ANDAMIO de la pista — se queda visible hasta cambiar de ronda */}
+                        {hinted && !copying && (
+                            <div className="fade-in" style={{ background: t.cardSub, borderRadius: 20, padding: '12px 16px', boxShadow: `0 3px 0 ${t.cardEdge}` }}>
+                                <p style={{ ...GLBL, fontSize: 9, color: t.blue.f, marginBottom: 4 }}>Pista</p>
+                                <p style={{ color: t.ink, fontWeight: 700, lineHeight: 1.5, wordBreak: 'break-word',
+                                            fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+                                            fontSize: 'clamp(14px, 4vw, 19px)', letterSpacing: '.06em' }}>
+                                    {scaffold((round.expected || [])[0])}
+                                </p>
+                            </div>
+                        )}
+
+                        {/* Input: teclado real. autoCapitalize y autoCorrect apagados para que
+                            el móvil no "corrija" la gramática que se está evaluando.
+                            text-base = 16px, evita el zoom de iOS. NO_AUTOFILL + name
+                            aleatorio matan el menú de tarjetas guardadas de Chrome. */}
+                        <input
+                            ref={inputRef}
+                            type="text"
+                            value={input}
+                            // Basta con que el texto cambie para volver a habilitar el tiro:
+                            // borrar una letra lo cumple, y agregar la palabra que faltaba
+                            // tambien — exigir SOLO borrar dejaria atorado a quien fallo
+                            // por omision.
+                            onChange={(e) => { const v = e.target.value; setInput(v); if (missedText !== null && v !== missedText) setMissedText(null); }}
+                            onKeyDown={(e) => { if (e.key === 'Enter') throwDart(); }}
+                            onFocus={focusAnswerZone}
+                            placeholder={copying ? 'Escríbela tal cual para continuar…' : 'Escribe tu respuesta…'}
+                            disabled={locked}
+                            name={fieldName.current} id={fieldName.current}
+                            autoCapitalize="off" autoCorrect="off" spellCheck={false}
+                            {...G.NO_AUTOFILL}
+                            className={shaking ? 'shake-x' : ''}
+                            style={{
+                                width: '100%', fontSize: 16, fontFamily: FRED, fontWeight: 500,
+                                padding: '14px 16px', borderRadius: 18, outline: 'none',
+                                background: t.card, color: t.ink,
+                                // Al quedar en espera el input NO se atenua: la respuesta escrita es
+                                // justo lo que el alumno tiene que releer junto con la nota.
+                                border: `3px solid ${(awaitingNext && feedback?.tone === 'good') ? t.green.f : (shaking || missedText !== null) ? t.flame.f : t.line}`,
+                                boxShadow: t.cardShadow, transition: 'border-color .15s',
+                                opacity: (locked && !awaitingNext) ? .5 : 1
+                            }}
+                        />
+
+                        {/* Un solo botón que cambia de papel: mientras hay dardos es
+                            "Lanzar"; con la respuesta en rojo se apaga y pide corregir;
+                            cuando la ronda ya se resolvió es "Siguiente", y es el alumno
+                            quien decide cuándo pasar. */}
+                        {/* Una sola fila: "No sé" (pista) a la izquierda y "Lanzar" a la derecha.
+                            Sin pista disponible, el botón principal ocupa todo el ancho. */}
+                        <div style={{ display: 'flex', gap: 10, alignItems: 'stretch' }}>
+                        {!hinted && !copying && !awaitingNext && (
+                            <button onClick={askHint} disabled={locked} className="g-tile" aria-label={`No sé, pista (bajas a ${RINGS[RINGS.length - 1].pts} monedas)`}
+                                style={{
+                                    '--c2': t.cardEdge, flex: 1, minWidth: 0, padding: '11px 10px', borderRadius: 16,
+                                    background: t.card, border: 'none', color: t.blue.f, cursor: 'pointer',
+                                    display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7,
+                                    fontFamily: FRED, fontWeight: 700, fontSize: 17
+                                }}>
+                                <Ico d={P_BULB} size={19} sw={2.4}/> No sé
+                            </button>
+                        )}
+                        <Btn3D t={t} big style={{ flex: 1, minWidth: 0, paddingLeft: 12, paddingRight: 12, whiteSpace: 'nowrap' }}
+                               tone={awaitingNext ? 'green' : copying ? 'blue' : 'flame'}
+                               onClick={awaitingNext ? advance : throwDart}
+                               disabled={awaitingNext ? false : (needsFix || !input.trim() || locked || judging)}>
+                            {awaitingNext ? (
+                                <>{idx + 1 >= deck.length ? 'Ver resultados' : 'Siguiente'}<Ico d={P_CHEV} size={19} sw={2.4} color="#fff"/></>
+                            ) : needsFix ? (
+                                <><Ico d={P_X} size={18} sw={2.6} color="#fff"/>Revisa el error</>
+                            ) : (
+                                <><Ico d={P_SEND} size={19} sw={2.4} color="#fff"/>{locked ? 'Lanzando…' : copying ? 'Continuar' : 'Lanzar'}</>
+                            )}
+                        </Btn3D>
+                        </div>
+
+                        {/* Feedback: alto reservado para que el botón no brinque */}
+                        <div className="min-h-[3rem] flex items-center justify-center">
+                            {feedback && (
+                                <div key={feedback.text + (feedback.detail || '')} className="drop-in" style={{
+                                        width: '100%', borderRadius: 20, padding: '11px 16px', textAlign: 'center',
+                                        background: t.card, boxShadow: `0 3px 0 ${feedback.tone === 'good' ? t.green.e : feedback.tone === 'bad' ? t.flame.e : t.yellow.e}`
+                                    }}>
+                                    <p style={{ fontFamily: FRED, fontWeight: 600, fontSize: 14, lineHeight: 1.35, wordBreak: 'break-word',
+                                                color: feedback.tone === 'good' ? t.green.f : feedback.tone === 'bad' ? t.flame.f : t.yellow.e }}>
+                                        {feedback.text}
+                                    </p>
+                                    {/* El typo: qué tecla se le fue y cuál era la palabra */}
+                                    {feedback.detail && (
+                                        <p style={{ fontFamily: NUN, fontWeight: 700, fontSize: 13.5, color: t.ink, lineHeight: 1.4, marginTop: 4, wordBreak: 'break-word' }}>
+                                            {feedback.detail}
+                                        </p>
+                                    )}
+                                    {feedback.answer && (
+                                        <div className="flex items-center justify-center gap-2" style={{ marginTop: 8, paddingTop: 8, borderTop: `1px solid ${t.line}` }}>
+                                            <p style={{ minWidth: 0, fontFamily: FRED, fontWeight: 600, fontSize: 15, color: t.ink, lineHeight: 1.3, wordBreak: 'break-word' }}>{feedback.answer}</p>
+                                            <button onClick={() => window.PERIPLO_AUDIO?.speak(feedback.answer, 'en-US', feedback.audioUrl)} aria-label="Escuchar" className="g-tile"
+                                                style={{
+                                                    '--c2': t.cardEdge, flexShrink: 0, width: 34, height: 34, borderRadius: 11,
+                                                    background: t.cardSub, border: 'none', color: t.blue.f, cursor: 'pointer',
+                                                    display: 'flex', alignItems: 'center', justifyContent: 'center'
+                                                }}>
+                                                <Ico d={P_SOUND} size={16} sw={2.4}/>
+                                            </button>
+                                        </div>
+                                    )}
+                                    {/* Otras formas de decir lo mismo — solo al acertar, y solo
+                                        las 2 siguientes en el orden que ya blinda expected[0]:
+                                        ★ sujeto sustituido → completa → cortante. */}
+                                    {feedback.tone === 'good' && (round.expected || []).length > 1 && (
+                                        <p style={{ fontFamily: NUN, fontWeight: 600, fontSize: 11.5, color: t.ink2, lineHeight: 1.35,
+                                                    marginTop: 8, paddingTop: 8, borderTop: `1px solid ${t.line}`, wordBreak: 'break-word' }}>
+                                            Otras respuestas aceptadas: {(round.expected || []).slice(1, 3).join(' · ')}
+                                        </p>
+                                    )}
+                                </div>
+                            )}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        );
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // ARENA — hasta 4 jugadores, misma oración al mismo tiempo
+    // ═══════════════════════════════════════════════════════════════════════
+    // Reglas (las de Israel, tal cual):
+    //   · Todos reciben la misma oración y tienen el mismo reloj.
+    //   · Mandar es definitivo — no se puede des-mandar.
+    //   · Al vencer el reloj se manda lo que haya escrito, aunque esté a medias.
+    //   · Si NADIE acierta, se repite la oración valiendo un punto menos (10→9→8).
+    //   · En cuanto ALGUIEN acierta, la ronda se cierra: el que acertó se lleva el
+    //     valor del intento y el que falló se lleva 7 (su dardo pegó, pero afuera).
+    //   · Si nadie acierta en los 3 intentos, 0 para todos y se revela la respuesta.
+    //   · La pantalla de resultados NO avanza sola: espera al teacher.
+    function Arena({ user, initialRoom, initialCode, isStudentJoin, avatar, onMenu }) {
+        const [code, setCode]   = useState(initialCode || '');
+        const [room, setRoom]   = useState(initialRoom || null);
+        const [input, setInput] = useState('');
+        // El sonido dejó de ser un interruptor de este juego: es la preferencia
+        // global que se prende y apaga desde la hoja de Pausa (periplo-sound.js).
+        // Aquí solo se refleja, para que los efectos sigan consultando `muted`.
+        const [muted, setMuted] = useState(() => !!(window.PERIPLO_SOUND && window.PERIPLO_SOUND.isMuted()));
+        useEffect(() => window.PERIPLO_SOUND && window.PERIPLO_SOUND.subscribe(setMuted), []);
+        const [showQr, setShowQr] = useState(false);
+        const [copied, setCopied] = useState(false);
+        const [left, setLeft]   = useState(null);
+        const vp = useViewport();
+        const [t, setThemeKey] = useTheme();
+
+        const inputRef  = useRef(null);
+        const pageRef   = useRef(null);
+        const panelRef  = useRef(null);
+
+        // Baja la página hasta que la zona de respuesta arranque justo arriba: se ven
+        // la consigna, la oración y el input en ese orden. Ir al final del scroll no
+        // sirve — con el teclado abierto el panel mide más que lo visible y el final
+        // dejaría el input fuera de cuadro por arriba. Solo baja, nunca sube.
+        // Tocar la barra tambien mueve la camara: hasta ahora solo se acomodaba
+        // sola al lanzar y al cambiar de ronda, asi que si el alumno subia a ver
+        // la diana y luego picaba el input, el teclado se abria y la vista se
+        // quedaba donde estaba. Se repite cuando el teclado termina de subir:
+        // hasta entonces no ha cambiado el alto visible y la cuenta sale corta.
+        const focusAnswerZone = () => { showAnswerZone(true); setTimeout(() => showAnswerZone(true), 320); };
+
+        // `exacto` = el alumno pidio ver la zona (toco la barra): se encuadra en los
+        // dos sentidos. Sin el, solo baja: la llamada automatica de cada ronda no
+        // debe jalarlo de regreso si el ya se habia movido a proposito dentro del panel.
+        const showAnswerZone = (exacto) => {
+            const p = pageRef.current, z = panelRef.current;
+            if (!p || !z) return;
+            const delta = z.getBoundingClientRect().top - p.getBoundingClientRect().top;
+            if (exacto ? Math.abs(delta) > 2 : delta > 2) p.scrollTo({ top: p.scrollTop + delta, behavior: 'smooth' });
+        };
+        // El teclado abriendose cambia el alto visible: si el input es el que
+        // tiene el foco, se vuelve a encuadrar con la medida nueva.
+        useEffect(() => {
+            if (document.activeElement === inputRef.current) showAnswerZone(true);
+        }, [vp.h]);
+
+        const fieldName = useRef(G.randomFieldName());
+        const gradingRef = useRef(false);
+        const startedRef = useRef(0);
+        const roomRef   = useRef(null);
+        roomRef.current = room;
+
+        // Si el teacher recarga la pestaña a media clase, la sala sigue viva en
+        // Firestore pero este cliente perdería el código. Se guarda para poder
+        // volver a entrar desde el menú.
+        useEffect(() => { if (code) sessionStorage.setItem('darts_room', code); }, [code]);
+
+        // ── Suscripción a la sala ────────────────────────────────────────
+        useEffect(() => {
+            if (!code) return;
+            const unsub = onSnapshot(doc(db, ROOMS_PATH, code), (snap) => {
+                if (!snap.exists()) { sessionStorage.removeItem('darts_room'); alert('La sala se cerró.'); onMenu(); return; }
+                setRoom(snap.data());
+            });
+            return () => unsub();
+        }, [code]);
+
+        const isHost   = !!room && room.hostUid === user?.uid;
+        const seated   = useMemo(() => (room?.players || []).filter(p => p.occupied), [room?.players]);
+        const mySeat   = (room?.players || []).find(p => p.uid === user?.uid && p.occupied) || null;
+        const myMeta   = mySeat ? seatMeta(mySeat.id) : null;
+        const subs     = room?.submissions || {};
+        const iSubmitted = !!(mySeat && subs[mySeat.id]);
+        const roundObj = room?.rounds?.[room?.idx] || null;
+        const attemptRing = RINGS[Math.min(room?.attempt || 0, RINGS.length - 1)];
+        const roundKey = `${room?.idx}-${room?.attempt}`;
+
+        // ── Reloj ────────────────────────────────────────────────────────
+        // Se cuenta con el reloj LOCAL desde que este cliente ve empezar la ronda,
+        // no restando contra un timestamp del host: los relojes de dos dispositivos
+        // pueden ir minutos desfasados y el alumno vería 45 s o 0 s de salida. El
+        // cierre de la ronda igual lo decide el host, así que un par de décimas de
+        // diferencia entre pantallas no cambia el resultado.
+        useEffect(() => {
+            if (room?.gameState !== 'live' || !room?.seconds) { setLeft(null); startedRef.current = 0; return; }
+            startedRef.current = Date.now();
+            setLeft(room.seconds);
+            const t = setInterval(() => {
+                const el = (Date.now() - startedRef.current) / 1000;
+                setLeft(Math.max(0, Math.ceil(room.seconds - el)));
+            }, 250);
+            return () => clearInterval(t);
+        }, [roundKey, room?.gameState, room?.seconds]);
+
+        useEffect(() => {
+            if (!muted && room?.gameState === 'live' && left > 0 && left <= 5) playTick();
+        }, [left]);
+
+        // ── Enviar (definitivo) ──────────────────────────────────────────
+        const submit = useCallback(async (text) => {
+            const r = roomRef.current;
+            if (!r || !mySeat || r.gameState !== 'live' || r.submissions?.[mySeat.id]) return;
+            await updateDoc(doc(db, ROOMS_PATH, code), {
+                [`submissions.${mySeat.id}`]: { text: (text ?? '').trim(), at: Date.now() }
+            });
+        }, [code, mySeat]);
+
+        // Se acabó el reloj: se manda lo que haya, aunque sea vacío.
+        // El ref evita mandarlo varias veces: entre que se escribe y llega el
+        // snapshot de vuelta pasan unos milisegundos en los que `iSubmitted`
+        // todavía es false y este efecto volvería a dispararse.
+        const autoSentRef = useRef('');
+        useEffect(() => {
+            if (room?.gameState === 'live' && room?.seconds && startedRef.current && left === 0
+                && mySeat && !iSubmitted && autoSentRef.current !== roundKey) {
+                autoSentRef.current = roundKey;
+                submit(input);
+            }
+        }, [left, room?.gameState, mySeat, iSubmitted, roundKey]);
+
+        // La cámara sigue el turno, igual que en práctica: escribiendo, abajo; ya
+        // lanzado, arriba en la diana para ver dónde se clavó el dardo de cada quien.
+        useEffect(() => {
+            if (room?.gameState === 'live' && mySeat && !iSubmitted) {
+                try { inputRef.current?.focus({ preventScroll: true }); } catch (e) {}
+                const id = setTimeout(showAnswerZone, 260);
+                return () => clearTimeout(id);
+            }
+            if (iSubmitted) pageRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+        }, [roundKey, room?.gameState, iSubmitted, mySeat]);
+
+        useEffect(() => { if (room?.gameState === 'live') { setInput(''); gradingRef.current = false; } }, [roundKey, room?.gameState]);
+
+        // ── Calificación (SOLO el host) ──────────────────────────────────
+        // Un único juez evita que dos clientes escriban resultados distintos, y de
+        // paso impide que el navegador del alumno decida si su propia respuesta
+        // estuvo bien.
+        const grade = useCallback(async () => {
+            const r = roomRef.current;
+            if (!r || gradingRef.current || r.gameState !== 'live') return;
+            gradingRef.current = true;
+
+            const seatedNow = r.players.filter(p => p.occupied);
+            const round = r.rounds[r.idx];
+            const ring  = RINGS[Math.min(r.attempt, RINGS.length - 1)];
+            const allSubs = { ...(r.submissions || {}) };
+            seatedNow.forEach(p => { if (!allSubs[p.id]) allSubs[p.id] = { text: '', at: Date.now(), auto: true }; });
+
+            const res = {}; let anyCorrect = false;
+            seatedNow.forEach(p => {
+                const txt = allSubs[p.id].text || '';
+                const ok  = !!txt.trim() && G.matches(round.expected, txt);
+                if (ok) anyCorrect = true;
+                res[p.id] = { correct: ok, text: txt };
+            });
+
+            const lastAttempt = r.attempt >= MAX_ATTEMPTS - 1;
+            const over = anyCorrect || lastAttempt;
+
+            const players  = r.players.map(p => ({ ...p }));
+            const thrown   = [...(r.thrown || [])];
+            if (over) {
+                seatedNow.forEach(p => {
+                    let pts = 0, key = null;
+                    if (res[p.id].correct)      { pts = ring.pts;        key = ring.key; }
+                    else if (anyCorrect)        { pts = BOARD_RING.pts;  key = BOARD_RING.key; }
+                    res[p.id].pts = pts; res[p.id].ring = key;
+                    const pl = players.find(x => x.id === p.id);
+                    pl.score = (pl.score || 0) + pts;
+                    if (key) thrown.push({
+                        id: `${r.idx}-${r.attempt}-${p.id}`, seat: p.id, ring: key,
+                        ...landingSpotIn(key, seatIndex(p.id))
+                    });
+                });
+            }
+
+            await updateDoc(doc(db, ROOMS_PATH, code), {
+                gameState: 'reveal', submissions: allSubs, players, thrown,
+                graded: {
+                    res, anyCorrect, over, attempt: r.attempt,
+                    ringKey: ring.key, ringPts: ring.pts,
+                    answer: over ? ((round.expected || [])[0] || '') : '', audioUrl: over ? (round.audioUrl || '') : ''
+                }
+            });
+        }, [code]);
+
+        // El host cierra el intento cuando ya mandaron todos, o cuando venció el
+        // reloj (con un respiro para el que mandó justo en el segundo 0).
+        useEffect(() => {
+            if (!isHost || room?.gameState !== 'live') return;
+            const seatedNow = (room.players || []).filter(p => p.occupied);
+            if (!seatedNow.length) return;
+            const missing = seatedNow.filter(p => !(room.submissions || {})[p.id]);
+            if (!missing.length) { grade(); return; }
+            if (!room.seconds || !room.deadline) return;   // sin reloj: manda el teacher
+            const t = setTimeout(grade, Math.max(300, room.deadline + 2500 - Date.now()));
+            return () => clearTimeout(t);
+        }, [isHost, room?.gameState, room?.submissions, room?.deadline, room?.players]);
+
+        // ── Cuenta regresiva de arranque ─────────────────────────────────
+        // Cada cliente corre su propia secuencia 3·2·1·GO al ver la fase; el que
+        // decide cuándo empieza el reloj de verdad es el host, con un solo write.
+        // Así nadie depende del reloj del vecino y todos ven GO con menos de
+        // medio segundo de diferencia.
+        const [count, setCount] = useState(null);
+        useEffect(() => {
+            if (room?.gameState !== 'countdown') { setCount(null); return; }
+            const steps = [3, 2, 1, '¡GO!'];
+            let i = 0; setCount(steps[0]);
+            if (!muted) playCrowd(2.9);
+            const t = setInterval(() => {
+                i++;
+                if (i < steps.length) { setCount(steps[i]); if (!muted) playTick(); }
+                else clearInterval(t);
+            }, 800);
+            return () => clearInterval(t);
+        }, [room?.gameState]);
+
+        useEffect(() => {
+            if (!isHost || room?.gameState !== 'countdown') return;
+            const t = setTimeout(() => {
+                updateDoc(doc(db, ROOMS_PATH, code), {
+                    gameState: 'live', deadline: Date.now() + (room.seconds || 0) * 1000
+                });
+            }, 3400);   // 3 × 800 ms + el "¡GO!" en pantalla
+            return () => clearTimeout(t);
+        }, [isHost, room?.gameState]);
+
+        // Cierre de la partida: la ovación y el confeti van en un efecto sobre el
+        // estado de la sala, no en el click del teacher — así los cuatro alumnos
+        // los ven, no nada más quien apretó el botón.
+        useEffect(() => {
+            if (room?.gameState !== 'end') return;
+            try { window.confetti && window.confetti({ particleCount: 150, spread: 80, origin: { y: .6 } }); } catch (e) {}
+            if (!muted) playCrowd(3);
+        }, [room?.gameState]);
+
+        // Sonido del veredicto
+        const lastRevealRef = useRef('');
+        useEffect(() => {
+            if (room?.gameState !== 'reveal' || !room?.graded) return;
+            const k = `${room.idx}-${room.graded.attempt}`;
+            if (lastRevealRef.current === k) return;
+            lastRevealRef.current = k;
+            if (muted) return;
+            if (room.graded.anyCorrect) {
+                (room.graded.ringKey === 'bull' ? playMetal : playCork)();
+                // Los que fallaron pegaron en la madera del aro: se oye después,
+                // como los dardos que siguen llegando al tablero.
+                const outs = Object.values(room.graded.res || {}).filter(r => !r.correct).length;
+                for (let i = 0; i < outs; i++) setTimeout(playWood, 190 + i * 130);
+            }
+            else if (room.graded.over) playMiss();
+            else playWrong();
+        }, [room?.gameState, room?.graded, muted]);
+
+        // ── Controles del teacher ────────────────────────────────────────
+        // No arranca en 'live': pasa por 'countdown' para que nadie se encuentre
+        // un reloj de 45 s corriendo sin haber leído nada.
+        const startArena = async () => {
+            unlockAudio();
+            await updateDoc(doc(db, ROOMS_PATH, code), {
+                gameState: 'countdown', idx: 0, attempt: 0, submissions: {}, graded: null,
+                thrown: [], deadline: 0,
+                players: room.players.map(p => ({ ...p, score: 0 }))
+            });
+        };
+
+        const nextShot = async () => {
+            const g = room.graded;
+            const base = { gameState: 'live', submissions: {}, graded: null, deadline: Date.now() + (room.seconds || 0) * 1000 };
+            if (!g?.over) {
+                await updateDoc(doc(db, ROOMS_PATH, code), { ...base, attempt: room.attempt + 1 });
+                return;
+            }
+            const ni = room.idx + 1;
+            if (ni >= room.rounds.length) {
+                await updateDoc(doc(db, ROOMS_PATH, code), { gameState: 'end', graded: null });
+                return;
+            }
+            await updateDoc(doc(db, ROOMS_PATH, code), { ...base, idx: ni, attempt: 0 });
+        };
+
+        const setSeconds = async (s) => { await updateDoc(doc(db, ROOMS_PATH, code), { seconds: s }); };
+
+        const takeSeat = async (seatId) => {
+            const mine = room.players.find(p => p.uid === user?.uid);
+            if (mine && mine.id === seatId) {
+                // Soltar mi lugar (el teacher lo usa para quedarse solo de árbitro)
+                await updateDoc(doc(db, ROOMS_PATH, code), {
+                    players: room.players.map(p => p.uid === user?.uid ? { ...p, occupied: false, uid: null, name: '', emoji: '' } : p)
+                });
+                return;
+            }
+            unlockAudio();   // el alumno no aprieta nada al arrancar: este es su gesto
+            const myName = (localStorage.getItem('periplo_student_name') || '').trim() || (isHost ? 'Teacher' : `Jugador ${seatId.replace('p', '')}`);
+            const myEmoji = avatar || DEFAULT_AVATAR;
+            await updateDoc(doc(db, ROOMS_PATH, code), {
+                players: room.players.map(p =>
+                    p.id === seatId               ? { ...p, occupied: true, uid: user.uid, name: myName, emoji: myEmoji }
+                  : p.uid === user?.uid           ? { ...p, occupied: false, uid: null, name: '', emoji: '' }
+                  : p)
+            });
+        };
+
+        const studentUrl = () => {
+            const sp = new URLSearchParams({ student: 'true', code });
+            if (room?.quizId) sp.set('id', room.quizId);
+            if (TEACHER_UID !== 'teacher_builder_001') sp.set('uid', TEACHER_UID);
+            return `${location.origin}${location.pathname}?${sp.toString()}`;
+        };
+        const copyLink = () => {
+            navigator.clipboard.writeText(studentUrl());
+            setCopied(true); setTimeout(() => setCopied(false), 1800);
+        };
+
+        // ── Piezas de UI compartidas ─────────────────────────────────────
+        // Se invocan como funciones — renderBoard() — y NO como <Board/>: un
+        // componente definido dentro de otro es un tipo distinto en cada render,
+        // y React remontaría su subárbol cuatro veces por segundo (el reloj
+        // re-renderiza), reiniciando la animación del dardo sin parar.
+        // Ficha del jugador: el círculo del color de su dardo con su emoji dentro.
+        const seatBadge = (p, px) => {
+            const s = seatMeta(p.id);
+            return <span className="shrink-0 rounded-full flex items-center justify-center border border-black/30 leading-none"
+                         style={{ background: s.hex, width: px, height: px, fontSize: px * .58 }}>{p.emoji || ''}</span>;
+        };
+
+        const quadrantColors = useMemo(() => SEATS.map(s => {
+            const p = (room?.players || []).find(x => x.id === s.id);
+            return p?.occupied ? s.hex : null;
+        }), [room?.players]);
+
+        const renderBoard = () => {
+            const thrown = room?.thrown || [];
+            const freshPrefix = room?.graded ? `${room.idx}-${room.graded.attempt}-` : '__none__';
+            const flyAway = room?.gameState === 'reveal' && room?.graded?.over && !room?.graded?.anyCorrect;
+            return (
+                <div className="wall board-lane relative overflow-hidden flex items-center justify-center p-2 sm:p-3
+                                border-b lg:border-b-0 lg:border-r border-zinc-800">
+                    <div className={`relative aspect-square h-full max-h-full max-w-full ${room?.gameState === 'countdown' ? 'board-enter' : ''}`}>
+                        <Dartboard quadrants={quadrantColors} />
+                        {thrown.map(d => {
+                            const s = seatMeta(d.seat);
+                            const fresh = String(d.id).startsWith(freshPrefix);
+                            return (
+                                <div key={d.id} className="absolute pointer-events-none"
+                                     style={{ left: `${d.left}%`, top: `${d.top}%`,
+                                              transform: `translate(-50%, 0) rotate(${d.tilt}deg)`,
+                                              transformOrigin: '50% 0' }}>
+                                    <div className={fresh ? 'dart-throw' : ''}>
+                                        <Dart size={26} dim={!fresh} c={s} />
+                                    </div>
+                                    {fresh && <span className="hit-ring absolute left-1/2 top-0 w-6 h-6 -ml-3 -mt-3 rounded-full border-2 border-white/70" />}
+                                </div>
+                            );
+                        })}
+                        {/* Nadie la sacó en los 3 intentos: todos los dardos se van de largo */}
+                        {flyAway && seated.map((p, i) => (
+                            <div key={p.id} className="absolute left-1/2 top-1/2 pointer-events-none"
+                                 style={{ transform: `translate(-50%,-50%) rotate(${(i - 1.5) * 9}deg)` }}>
+                                <div className="dart-miss" style={{ animationDelay: `${i * .12}s` }}>
+                                    <Dart size={30} c={seatMeta(p.id)} />
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            );
+        };
+
+        const renderScoreboard = () => (
+            <div className="shrink-0 flex items-stretch gap-1.5 px-2 sm:px-3 py-1.5 overflow-x-auto custom-scrollbar"
+                 style={{ background: t.navBg, borderBottom: `1px solid ${t.navEdge}` }}>
+                {seated.map(p => {
+                    const s = seatMeta(p.id);
+                    const done = !!subs[p.id];
+                    const me = mySeat?.id === p.id;
+                    return (
+                        <div key={p.id}
+                             className="shrink-0 flex items-center gap-2"
+                             style={{
+                                 borderRadius: 13, padding: '6px 10px', background: t.card,
+                                 boxShadow: done && room?.gameState === 'live' ? `0 3px 0 ${t.green.e}` : `0 3px 0 ${t.cardEdge}`,
+                                 outline: me ? `2px solid ${t.blue.f}` : 'none'
+                             }}>
+                            {seatBadge(p, 18)}
+                            <span style={{ fontFamily: FRED, fontWeight: 600, fontSize: 12.5, color: t.ink, maxWidth: 86, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name || '—'}</span>
+                            <span style={{ fontFamily: FRED, fontWeight: 700, fontSize: 12.5, color: t.yellow.f }}>{p.score || 0}</span>
+                            {room?.gameState === 'live' && (
+                                done ? <CheckCircle2 size={12} className="text-emerald-400 shrink-0"/>
+                                     : <span className="w-2 h-2 rounded-full bg-zinc-700 animate-pulse shrink-0"/>
+                            )}
+                        </div>
+                    );
+                })}
+            </div>
+        );
+
+        const renderHeader = (sub) => (
+            <header style={{
+                flexShrink: 0, display: 'flex', alignItems: 'center', gap: 8,
+                paddingTop: 'max(12px, calc(env(safe-area-inset-top, 0px) + 20px))', paddingRight: 12, paddingBottom: 10, paddingLeft: 12,
+                background: t.navBg, borderBottom: `1px solid ${t.navEdge}`, backdropFilter: 'blur(8px)'
+            }}>
+                <PBadge t={t} onClick={goHub}/>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                    <p style={{ fontFamily: FRED, fontWeight: 700, fontSize: 17, color: t.ink, lineHeight: 1.1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        Darts Arena
+                    </p>
+                    <p style={{ fontFamily: NUN, fontWeight: 700, fontSize: 12, color: t.ink2, marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{sub}</p>
+                </div>
+                {code && (
+                    <div style={{
+                        flexShrink: 0, height: 44, display: 'flex', alignItems: 'center', padding: '0 12px',
+                        borderRadius: 14, background: t.card, boxShadow: `0 3px 0 ${t.cardEdge}`,
+                        fontFamily: FRED, fontWeight: 700, fontSize: 14, letterSpacing: '.12em', color: t.ink2
+                    }}>#{code}</div>
+                )}
+
+                {/* Botón de MÚSICA Y EFECTOS. Antes solo tocaba el estado local
+                    (que el subscribe de abajo pisaba al primer cambio global) y
+                    además cortaba la voz. Ahora mueve el canal de ambiente y ya:
+                    la pronunciación tiene su propio interruptor en Ajustes, y
+                    silenciar el ambiente no debe costarle al alumno el audio con
+                    el que estudia. */}
+                <RoundBtn t={t} onClick={() => window.PERIPLO_SOUND && window.PERIPLO_SOUND.toggle()} label="Música y efectos">
+                    <Ico d={muted ? P_MUTE : P_SOUND} size={19} sw={2.6} color={t.ink2}/>
+                </RoundBtn>
+            </header>
+        );
+
+        // ── Pantallas ────────────────────────────────────────────────────
+        if (!room) return (
+            <div className="min-h-screen-safe w-screen flex items-center justify-center" style={{ background: t.bg }}>
+                <div className="w-12 h-12 rounded-full animate-spin"
+                     style={{ border: `4px solid ${t.line}`, borderTopColor: t.flame.f }} />
+            </div>
+        );
+
+        // ═══ LOBBY ═══
+        if (room.gameState === 'roles') {
+            return (
+                <div className="min-h-[100dvh] flex flex-col bg-zinc-950 px-safe">
+                    {showQr && <QrModal url={studentUrl()} onClose={() => setShowQr(false)}/>}
+                    {renderHeader('Sala abierta')}
+                    <div className="flex-1 overflow-y-auto custom-scrollbar">
+                        <div className="max-w-lg mx-auto px-4 py-4 pb-8 space-y-3.5" style={{ paddingBottom: 'max(2rem, env(safe-area-inset-bottom))' }}>
+
+                            <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 text-center">
+                                <p className="text-red-400 font-bold text-[11px] uppercase tracking-widest mb-3 truncate">🎯 {room.title}</p>
+                                <h2 className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-2">Código de sala</h2>
+                                <div className="text-5xl font-black text-white tracking-[0.22em] bg-zinc-950 py-4 rounded-xl border border-zinc-800 shadow-inner">{code}</div>
+                                {isHost && (
+                                    <div className="flex gap-2 justify-center mt-4">
+                                        <button onClick={copyLink} className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-emerald-400 rounded-full font-bold text-xs flex items-center gap-1.5 transition-colors">
+                                            <Link2 size={14}/> {copied ? '¡Copiado!' : 'Copiar link'}
+                                        </button>
+                                        <button onClick={() => setShowQr(true)} className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-red-400 rounded-full font-bold text-xs flex items-center gap-1.5 transition-colors">
+                                            <QrCode size={14}/> QR
+                                        </button>
+                                    </div>
+                                )}
+                            </div>
+
+                            <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5">
+                                <p className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-3 text-center">
+                                    {isHost ? 'Toma un lugar para jugar, o arranca solo como árbitro' : 'Toca un lugar para entrar'}
+                                </p>
+                                <div className="grid grid-cols-2 gap-2.5">
+                                    {room.players.map(p => {
+                                        const s = seatMeta(p.id);
+                                        const isMe = p.uid === user?.uid;
+                                        const taken = p.occupied && !isMe;
+                                        return (
+                                            <button key={p.id} onClick={() => takeSeat(p.id)} disabled={taken}
+                                                className={`btn-juicy p-3 rounded-xl font-black flex items-center gap-2 text-sm transition-all border-b-4
+                                                    ${taken ? 'bg-zinc-950 border-zinc-900 text-zinc-600 opacity-50 cursor-not-allowed'
+                                                    : isMe ? `${s.chip} border-black text-white ring-2 ring-white scale-[1.03] shadow-lg`
+                                                           : 'bg-zinc-800 border-zinc-950 text-zinc-300 hover:bg-zinc-700'}`}>
+                                                {p.occupied ? seatBadge(p, 22) : <span className="w-5 h-5 rounded-full shrink-0 border border-black/30" style={{ background: s.hex }} />}
+                                                <span className="truncate">{p.occupied ? (p.name || 'Jugador') : `Lugar ${p.id.replace('p', '')}`}</span>
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                            </div>
+
+                            {isHost && (
+                                <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5">
+                                    <p className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-3 text-center flex items-center justify-center gap-1.5">
+                                        <Timer size={13}/> Tiempo por tiro
+                                    </p>
+                                    <div className="grid grid-cols-4 gap-2">
+                                        {TIMER_OPTIONS.map(s => (
+                                            <button key={s} onClick={() => setSeconds(s)}
+                                                className={`py-2.5 rounded-xl font-black text-xs border-2 transition-all
+                                                    ${room.seconds === s ? 'bg-red-600 border-red-600 text-white shadow-md' : 'bg-zinc-950 border-zinc-700 text-zinc-400 hover:border-red-500 hover:text-red-300'}`}>
+                                                {s ? `${s}s` : 'Sin reloj'}
+                                            </button>
+                                        ))}
+                                    </div>
+                                    <p className="text-[10px] text-zinc-600 text-center mt-2.5 leading-snug">
+                                        Al vencer el reloj se manda lo que cada quien tenga escrito. Con “Sin reloj”, el tiro cierra cuando todos mandan.
+                                    </p>
+                                </div>
+                            )}
+
+                            {isHost ? (
+                                seated.length ? (
+                                    <button onClick={startArena}
+                                        className="btn-juicy w-full bg-red-600 text-white font-black py-4 rounded-2xl border-red-900 flex items-center justify-center gap-2 text-base uppercase tracking-widest shadow-lg">
+                                        <Play fill="currentColor" size={18}/> Empezar ({seated.length})
+                                    </button>
+                                ) : (
+                                    <p className="text-zinc-500 font-bold text-center text-xs uppercase tracking-widest py-4">Esperando jugadores…</p>
+                                )
+                            ) : (
+                                <p className="text-red-400 font-bold text-center text-xs uppercase tracking-widest py-4 animate-pulse">Esperando a que el profe arranque…</p>
+                            )}
+
+                            {!isStudentJoin && (
+                                <button onClick={onMenu} className="w-full py-2 text-zinc-600 font-bold text-xs hover:text-zinc-400 uppercase tracking-widest">
+                                    ← Salir de la sala
+                                </button>
+                            )}
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        // ═══ FINAL ═══
+        if (room.gameState === 'end') {
+            const ranking = [...seated].sort((a, b) => (b.score || 0) - (a.score || 0));
+            const maxPts = (room.rounds?.length || 0) * 10;
+            return (
+                <div className="w-screen flex flex-col px-safe fade-in overflow-hidden"
+                     style={{ ...shell(vp), background: t.bg }}>
+                    <div className="shrink-0 flex flex-col items-center text-center px-6 pb-3"
+                         style={{ paddingTop: 'max(24px, calc(env(safe-area-inset-top, 0px) + 20px))' }}>
+                        <div style={{ fontSize: 52, lineHeight: 1, marginBottom: 6 }}>🏆</div>
+                        <h2 style={{ fontFamily: FRED, fontWeight: 700, fontSize: 26, color: t.ink, marginBottom: 4 }}>¡Se acabaron los dardos!</h2>
+                        <p style={{ ...GLBL, fontSize: 10, color: t.faint }}>{room.rounds.length} tiros · máximo {maxPts} 🪙</p>
+                    </div>
+                    <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar w-full max-w-md mx-auto px-4">
+                        <div className="flex flex-col gap-2.5 pb-4">
+                            {ranking.map((p, i) => {
+                                const s = seatMeta(p.id);
+                                return (
+                                    <div key={p.id} style={{
+                                            display: 'flex', alignItems: 'center', gap: 11, borderRadius: 20, padding: '13px 16px',
+                                            background: t.card, boxShadow: i === 0 ? `0 4px 0 ${t.yellow.e}` : `0 3px 0 ${t.cardEdge}`
+                                        }}>
+                                        <span style={{ width: 22, textAlign: 'center', fontFamily: FRED, fontWeight: 700, color: t.faint }}>{i + 1}</span>
+                                        {seatBadge(p, 24)}
+                                        <span style={{ flex: 1, minWidth: 0, fontFamily: FRED, fontWeight: 600, fontSize: 16, color: t.ink, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name || 'Jugador'}</span>
+                                        {i === 0 && <span style={{ fontSize: 16 }}>👑</span>}
+                                        <span style={{ fontFamily: FRED, fontWeight: 700, fontSize: 19, color: t.yellow.f }}>{p.score || 0}</span>
+                                    </div>
+                                );
+                            })}
+                        </div>
+                    </div>
+                    <div className="shrink-0 w-full max-w-xs mx-auto px-4 pt-3 flex flex-col gap-2.5"
+                         style={{ paddingBottom: 'max(16px, env(safe-area-inset-bottom))' }}>
+                        {isHost && (
+                            <Btn3D t={t} tone="flame" big onClick={startArena} style={{ width: '100%' }}>Otra partida con los mismos</Btn3D>
+                        )}
+                        <button onClick={goHub} style={{ width: '100%', border: 'none', background: 'transparent', cursor: 'pointer', padding: 10, fontFamily: NUN, fontWeight: 800, fontSize: 13, color: t.ink2 }}>
+                            {STUDENT ? 'Volver al portal' : 'Salir al hub'}
+                        </button>
+                    </div>
+                </div>
+            );
+        }
+
+        // ═══ LIVE / REVEAL ═══
+        if (!roundObj) return null;
+        const tr = transformOf(roundObj);
+        const g  = room.graded;
+        const isReveal   = room.gameState === 'reveal';
+        const isCounting = room.gameState === 'countdown';
+        const urgent = room.seconds && left <= 5 && left > 0;
+
+        return (
+            <div className="w-screen flex flex-col overflow-hidden px-safe"
+                 style={{ ...shell(vp), background: t.bg }}>
+
+                {renderHeader(isCounting ? 'Prepárense…' : isReveal ? 'Resultados del tiro' : `Intento ${room.attempt + 1} · vale ${attemptRing.pts} 🪙`)}
+                {renderScoreboard()}
+
+                {/* Reloj / estado del tiro */}
+                <div className="shrink-0 flex items-center justify-between gap-3 px-3 sm:px-4 py-1.5 bg-zinc-950 border-b border-zinc-900">
+                    <p className="text-[9px] font-black uppercase tracking-[.15em] text-zinc-500 shrink-0">
+                        Tiro <span className="text-zinc-300 tabular-nums">{room.idx + 1}/{room.rounds.length}</span>
+                    </p>
+                    <div className="flex items-center gap-1 shrink-0" aria-label="Dardos del tiro">
+                        {[0, 1, 2].map(i => (
+                            <div key={i} className={`w-2.5 h-2.5 rounded-full transition-colors ${i < room.attempt ? 'bg-zinc-800' : 'bg-red-500 shadow-[0_0_6px_rgba(239,68,68,.6)]'}`} />
+                        ))}
+                    </div>
+                    {room.gameState === 'live' && room.seconds ? (
+                        <span className={`shrink-0 font-black tabular-nums text-base ${urgent ? 'text-red-400 tick-pulse' : 'text-zinc-300'}`}>
+                            {String(Math.floor(left / 60)).padStart(2, '0')}:{String(left % 60).padStart(2, '0')}
+                        </span>
+                    ) : (
+                        <span className="shrink-0 text-[9px] font-black uppercase tracking-[.15em] text-zinc-600">
+                            {isCounting ? 'Listos' : isReveal ? 'En pausa' : 'Sin reloj'}
+                        </span>
+                    )}
+                </div>
+
+                {room.gameState === 'live' && !!room.seconds && (
+                    <div className="w-full h-1 bg-zinc-900 shrink-0">
+                        <div className={`h-full transition-all duration-300 ${urgent ? 'bg-red-500' : 'bg-gradient-to-r from-red-700 to-red-500'}`}
+                             style={{ width: `${(left / room.seconds) * 100}%` }}/>
+                    </div>
+                )}
+
+                <div ref={pageRef} className="flex-1 min-h-0 overflow-y-auto overscroll-contain custom-scrollbar
+                                              flex flex-col lg:flex-row lg:overflow-hidden">
+                    {renderBoard()}
+
+                    {/* Alto natural: es la parte de abajo de la página, no un panel que
+                        se encoge. Solo en pantalla ancha vuelve a ser columna con scroll propio. */}
+                    <div ref={panelRef} className="shrink-0 lg:flex-1 lg:min-h-0 lg:overflow-y-auto custom-scrollbar
+                                    px-4 py-3 flex flex-col gap-2.5 lg:justify-center lg:max-w-lg lg:mx-auto lg:w-full"
+                         style={{ background: t.bg, borderTop: `1px solid ${t.line}`, paddingBottom: 'max(12px, env(safe-area-inset-bottom))' }}>
+
+                        {/* ─── CUENTA REGRESIVA ─── */}
+                        {/* Ni la consigna ni la oración se asoman todavía: la gracia
+                            es que la primera frase aparezca justo en el GO. */}
+                        {isCounting ? (
+                            <Card t={t} className="fade-in" style={{ padding: '30px 24px', textAlign: 'center' }}>
+                                <p style={{ fontFamily: NUN, fontWeight: 700, fontSize: 15, color: t.ink2, lineHeight: 1.35, marginBottom: 14 }}>
+                                    La primera frase aparecerá en…
+                                </p>
+                                <p key={String(count)} className="count-pop font-black tabular-nums leading-none"
+                                   style={{ fontFamily: FRED, fontSize: 'clamp(64px, 22vw, 128px)',
+                                            color: count === '¡GO!' ? t.green.f : t.flame.f }}>
+                                    {count ?? 3}
+                                </p>
+                            </Card>
+                        ) : (
+                            <>
+                                <div className="flex flex-col items-center">
+                                    <span key={roundKey} className="chip-pop" style={{ maxWidth: '100%' }}>
+                                        <Chip t={t} r={roundObj} big/>
+                                    </span>
+                                    <KeepHint t={t} r={roundObj}/>
+                                </div>
+
+                                <Card t={t} style={{ textAlign: 'center', padding: '16px 16px' }}>
+                                    <p style={{ fontFamily: FRED, fontWeight: 600, color: t.ink, lineHeight: 1.3, wordBreak: 'break-word', fontSize: 'clamp(16px, 4.4vw, 22px)' }}>
+                                        “{roundObj.original}”
+                                    </p>
+                                </Card>
+                            </>
+                        )}
+
+                        {/* ─── LIVE ─── */}
+                        {!isReveal && !isCounting && (
+                            mySeat ? (
+                                iSubmitted ? (
+                                    <div className={`fade-in rounded-2xl px-4 py-4 border text-center ${myMeta.soft} ${myMeta.border}`}>
+                                        <CheckCircle2 size={22} className="mx-auto mb-1.5 text-emerald-400"/>
+                                        <p className="text-white font-black text-sm break-words">“{subs[mySeat.id]?.text || '(en blanco)'}”</p>
+                                        <p className="text-zinc-400 text-[11px] font-bold mt-1.5">Ya está tirado. Esperando a los demás…</p>
+                                    </div>
+                                ) : (
+                                    <>
+                                        <input
+                                            ref={inputRef} type="text" value={input}
+                                            onChange={(e) => setInput(e.target.value)}
+                                            onKeyDown={(e) => { if (e.key === 'Enter' && input.trim()) submit(input); }}
+                                            placeholder="Escribe tu respuesta…"
+                                            name={fieldName.current} id={fieldName.current}
+                                            autoCapitalize="off" autoCorrect="off" spellCheck={false}
+                                            {...G.NO_AUTOFILL}
+                                            style={{
+                                                width: '100%', fontSize: 16, fontFamily: FRED, fontWeight: 500,
+                                                padding: '14px 16px', borderRadius: 18, outline: 'none',
+                                                background: t.card, color: t.ink,
+                                                border: `3px solid ${t.line}`, boxShadow: t.cardShadow
+                                            }}
+                                        />
+                                        <Btn3D t={t} tone="flame" big onClick={() => submit(input)} disabled={!input.trim()} style={{ width: '100%' }}>
+                                            <Ico d={P_SEND} size={19} sw={2.4} color="#fff"/> Lanzar dardo
+                                        </Btn3D>
+                                        <p style={{ textAlign: 'center', fontFamily: NUN, fontWeight: 700, fontSize: 11, color: t.faint, lineHeight: 1.35 }}>
+                                            Una vez lanzado no se puede corregir. Si se acaba el tiempo, se manda lo que lleves escrito.
+                                        </p>
+                                    </>
+                                )
+                            ) : !isHost ? (
+                                // Alguien que llegó tarde y no alcanzó lugar. NO puede ver
+                                // las respuestas de los demás: las tendría gratis.
+                                <div className="rounded-2xl px-4 py-5 border bg-zinc-900 border-zinc-800 text-center">
+                                    <p className="text-zinc-300 font-black text-sm mb-1">Estás de espectador</p>
+                                    <p className="text-zinc-500 text-[11px] font-medium leading-snug">
+                                        Los cuatro lugares están ocupados o entraste con el tiro empezado.
+                                        Pídele al profe que te aparte un lugar para la siguiente partida.
+                                    </p>
+                                </div>
+                            ) : (
+                                // Vista del teacher-árbitro: quién ya mandó y qué escribió
+                                <div className="flex flex-col gap-2">
+                                    <p className="text-[10px] font-black uppercase tracking-widest text-zinc-600 text-center">Respuestas que van llegando</p>
+                                    {seated.map(p => {
+                                        const s = seatMeta(p.id);
+                                        const sub = subs[p.id];
+                                        return (
+                                            <div key={p.id} className={`rounded-2xl px-3.5 py-2.5 border flex items-center gap-2.5 ${sub ? `${s.soft} ${s.border}` : 'bg-zinc-900 border-zinc-800'}`}>
+                                                {seatBadge(p, 20)}
+                                                <span className="text-[11px] font-black text-zinc-300 shrink-0 truncate max-w-[70px]">{p.name}</span>
+                                                <span className="flex-1 min-w-0 text-sm font-bold text-white break-words">
+                                                    {sub ? (sub.text || <span className="text-zinc-600 italic font-medium">(en blanco)</span>)
+                                                         : <span className="text-zinc-600 italic font-medium">escribiendo…</span>}
+                                                </span>
+                                                {sub && (G.matches(roundObj.expected, sub.text || '')
+                                                    ? <CheckCircle2 size={15} className="text-emerald-400 shrink-0"/>
+                                                    : <XCircle size={15} className="text-red-500/80 shrink-0"/>)}
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            )
+                        )}
+
+                        {/* Un jugador sentado que YA mandó también quiere ver quién falta */}
+                        {!isReveal && !isCounting && mySeat && iSubmitted && (
+                            <div className="flex flex-wrap justify-center gap-1.5">
+                                {seated.filter(p => p.id !== mySeat.id).map(p => {
+                                    const s = seatMeta(p.id);
+                                    return (
+                                        <span key={p.id} className={`text-[10px] font-black px-2.5 py-1 rounded-full border flex items-center gap-1.5
+                                                                     ${subs[p.id] ? `${s.soft} ${s.border} text-zinc-200` : 'bg-zinc-900 border-zinc-800 text-zinc-500'}`}>
+                                            {seatBadge(p, 15)}
+                                            {p.name} {subs[p.id] ? '✔' : '…'}
+                                        </span>
+                                    );
+                                })}
+                            </div>
+                        )}
+
+                        {/* El teacher puede cerrar el tiro antes de tiempo */}
+                        {!isReveal && !isCounting && isHost && (
+                            <button onClick={grade}
+                                className="w-full py-2.5 rounded-2xl font-black text-[11px] uppercase tracking-wider transition-all active:scale-95
+                                           bg-zinc-900 border border-zinc-700 text-zinc-300 hover:bg-zinc-800 hover:border-zinc-600">
+                                Cerrar el tiro ya
+                            </button>
+                        )}
+
+                        {/* ─── REVEAL ─── */}
+                        {isReveal && g && (
+                            <div className="flex flex-col gap-2 drop-in">
+                                {seated.map(p => {
+                                    const s = seatMeta(p.id);
+                                    const r = g.res?.[p.id] || {};
+                                    const ok = r.correct;
+                                    // En la arena mandar es definitivo: el typo SÍ cuenta como fallo.
+                                    // Solo se señala, para que sepa que la tenía y en qué se le fue el dedo.
+                                    const typo = !ok && r.text && roundObj ? G.typoCheck(roundObj.expected, r.text, { extraWords: roundObj.original }) : null;
+                                    return (
+                                        <div key={p.id} className={`rounded-2xl px-3.5 py-2.5 border flex items-center gap-2.5
+                                            ${ok ? 'bg-emerald-950/50 border-emerald-500/45' : 'bg-zinc-900 border-zinc-800'}`}>
+                                            {seatBadge(p, 20)}
+                                            <span className="text-[11px] font-black text-zinc-300 shrink-0 truncate max-w-[70px]">{p.name}</span>
+                                            <span className="flex-1 min-w-0">
+                                                <span className={`block text-sm font-bold break-words ${ok ? 'text-emerald-200' : 'text-zinc-400 line-through decoration-red-500/60'}`}>
+                                                    {r.text || <span className="text-zinc-600 italic font-medium no-underline">(en blanco)</span>}
+                                                </span>
+                                                {typo && (
+                                                    <span className="block mt-0.5 text-[11px] font-bold leading-snug text-amber-300/90 break-words">
+                                                        Typo: {typo.message}
+                                                    </span>
+                                                )}
+                                            </span>
+                                            {g.over ? (
+                                                <span className={`shrink-0 font-black tabular-nums text-sm ${r.pts >= 8 ? 'text-emerald-400' : r.pts ? 'text-amber-400' : 'text-zinc-600'}`}>
+                                                    +{r.pts || 0}
+                                                </span>
+                                            ) : (
+                                                <XCircle size={15} className="text-red-500/80 shrink-0"/>
+                                            )}
+                                        </div>
+                                    );
+                                })}
+
+                                {/* Veredicto del tiro */}
+                                {!g.over ? (
+                                    <div className="rounded-2xl px-4 py-3 border bg-amber-950/50 border-amber-500/35 text-center">
+                                        <p className="text-amber-300 font-black text-[13px] leading-snug">
+                                            Nadie la sacó. Van otra vez — el siguiente dardo vale {RINGS[Math.min(g.attempt + 1, RINGS.length - 1)].pts} 🪙
+                                        </p>
+                                    </div>
+                                ) : g.anyCorrect ? (
+                                    <div className="rounded-2xl px-4 py-3 border bg-emerald-950/50 border-emerald-500/40 text-center">
+                                        <div className="flex items-center justify-center gap-2 flex-wrap">
+                                            <p className="text-white font-black text-sm break-words min-w-0">{g.answer}</p>
+                                            <button onClick={() => window.PERIPLO_AUDIO?.speak(g.answer, 'en-US', g.audioUrl)} aria-label="Escuchar"
+                                                className="shrink-0 w-8 h-8 rounded-full bg-zinc-900 border border-zinc-700 text-zinc-300 flex items-center justify-center active:scale-95 transition">
+                                                <Volume2 size={14}/>
+                                            </button>
+                                        </div>
+                                        <p className="text-emerald-400/80 text-[10px] font-black uppercase tracking-widest mt-1.5">
+                                            {ringByKey(g.ringKey)?.label} · {g.ringPts} 🪙 · quien falló se lleva {BOARD_RING.pts}
+                                        </p>
+                                    </div>
+                                ) : (
+                                    <div className="rounded-2xl px-4 py-3 border bg-red-950/50 border-red-500/40 text-center">
+                                        <p className="text-red-300 font-black text-[12px] mb-1">Se fueron los tres dardos. La respuesta era:</p>
+                                        <div className="flex items-center justify-center gap-2 flex-wrap">
+                                            <p className="text-white font-black text-sm break-words min-w-0">{g.answer}</p>
+                                            <button onClick={() => window.PERIPLO_AUDIO?.speak(g.answer, 'en-US', g.audioUrl)} aria-label="Escuchar"
+                                                className="shrink-0 w-8 h-8 rounded-full bg-zinc-900 border border-zinc-700 text-zinc-300 flex items-center justify-center active:scale-95 transition">
+                                                <Volume2 size={14}/>
+                                            </button>
+                                        </div>
+                                    </div>
+                                )}
+
+                                {/* La pausa es del teacher: aquí no corre ningún reloj */}
+                                {isHost ? (
+                                    <button onClick={nextShot}
+                                        className="w-full py-3.5 rounded-2xl font-black text-xs uppercase tracking-[.15em] transition-all active:scale-95
+                                                   text-white shadow-lg flex items-center justify-center gap-2 bg-red-600 hover:bg-red-500 shadow-red-600/25">
+                                        {!g.over ? <>Repetir — vale {RINGS[Math.min(g.attempt + 1, RINGS.length - 1)].pts} 🪙</>
+                                                 : room.idx + 1 >= room.rounds.length ? <>Ver resultados <Trophy size={15}/></>
+                                                 : <>Siguiente tiro <ArrowRight size={15}/></>}
+                                    </button>
+                                ) : (
+                                    <p className="text-center text-zinc-500 text-[11px] font-black uppercase tracking-widest py-2 animate-pulse">
+                                        En pausa — el profe decide cuándo seguir
+                                    </p>
+                                )}
+                            </div>
+                        )}
+                    </div>
+                </div>
+            </div>
+        );
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // RAÍZ — carga el banco, resuelve el modo y reparte
+    // ═══════════════════════════════════════════════════════════════════════
+    function DartsRoot() {
+        const [bank, setBank]       = useState(null);
+        const [loading, setLoading] = useState(true);
+        const [user, setUser]       = useState(null);
+        const [mode, setMode]       = useState(null);            // null | 'solo' | 'arena'
+        const [arenaCode, setArenaCode] = useState('');
+        const [arenaRoom, setArenaRoom] = useState(null);
+        const [joinCode, setJoinCode]   = useState(URL_CODE);
+        const [name, setName] = useState(() => localStorage.getItem('periplo_student_name') || '');
+        const [savedCode, setSavedCode] = useState(() => sessionStorage.getItem('darts_room') || '');
+        const [avatar, setAvatar] = useState(() => localStorage.getItem('periplo_student_emoji') || DEFAULT_AVATAR);
+        const [busy, setBusy] = useState(false);
+        const [err, setErr]   = useState('');
+        const vp = useViewport();
+        const [t] = useTheme();
+
+        // Auth anónima: las salas viven en Firestore y hasta el alumno necesita
+        // identidad para ocupar un lugar.
+        useEffect(() => {
+            const unsub = onAuthStateChanged(auth, (u) => {
+                if (u) setUser(u);
+                else signInAnonymously(auth).catch(e => console.error('auth anónima:', e));
+            });
+            return () => unsub();
+        }, []);
+
+        // ── Carga del banco ──────────────────────────────────────────────
+        useEffect(() => {
+            const load = async () => {
+                try {
+                    if (QUIZ_ID) {
+                        const snap = await getDoc(doc(db, `artifacts/periplo-app-v1/users/${TEACHER_UID}/quizzes`, QUIZ_ID));
+                        const d = snap.exists() ? snap.data() : null;
+                        const rounds = d?.rounds || d?.content?.rounds || [];
+                        setBank(rounds.length ? { title: d.title || 'Grammar Darts', rounds, mod: d.bank?.mod || null } : MOCK);
+                    } else {
+                        setBank(MOCK);
+                    }
+                } catch (e) { console.error(e); setBank(MOCK); }
+                setLoading(false);
+            };
+            load();
+        }, []);
+
+        // El Patio del portal lanza con ?solo=1 → directo a la práctica, sin menú.
+        useEffect(() => { if (AUTO_SOLO && bank && !mode) setMode('solo'); }, [bank, mode]);
+
+        const saveName   = (n) => { setName(n); localStorage.setItem('periplo_student_name', n.trim()); };
+        const saveAvatar = (a) => { setAvatar(a); localStorage.setItem('periplo_student_emoji', a); };
+
+        // ── Crear sala (teacher) ─────────────────────────────────────────
+        const createRoom = async () => {
+            if (!user || !bank) return;
+            setBusy(true); setErr('');
+            try {
+                // Los códigos son de 4 dígitos y la colección es compartida con los
+                // otros juegos: hay que comprobar que esté libre antes de escribir.
+                let c = '';
+                for (let i = 0; i < 6; i++) {
+                    const cand = genCode();
+                    const s = await getDoc(doc(db, ROOMS_PATH, cand));
+                    if (!s.exists()) { c = cand; break; }
+                }
+                if (!c) { setErr('No se pudo apartar un código. Intenta otra vez.'); setBusy(false); return; }
+
+                await setDoc(doc(db, ROOMS_PATH, c), {
+                    game: GAME_TAG, quizId: QUIZ_ID || null, uid: TEACHER_UID,
+                    hostUid: user.uid, title: bank.title || 'Grammar Darts',
+                    gameState: 'roles', seconds: 45,
+                    // El deck se copia a la sala: así todos ven exactamente las mismas
+                    // oraciones en el mismo orden aunque el teacher edite el banco a
+                    // media clase, y el alumno no necesita leer el quiz del teacher.
+                    rounds: bank.rounds, idx: 0, attempt: 0,
+                    submissions: {}, graded: null, thrown: [], deadline: 0,
+                    players: SEATS.map((s, i) => ({ id: s.id, name: '', score: 0, occupied: false, uid: null })),
+                    createdAt: Date.now()
+                });
+                setArenaCode(c); setArenaRoom(null); setMode('arena');
+            } catch (e) { console.error(e); setErr('No se pudo crear la sala.'); }
+            setBusy(false);
+        };
+
+        // ── Entrar a sala (alumno) ───────────────────────────────────────
+        // El nombre y el avatar los recoge la pantalla compartida (periplo-join.js)
+        // y los deja guardados; aquí solo llega el código ya validado en forma.
+        const joinRoom = async ({ code, name: nick, emoji }) => {
+            const c = (code || '').trim();
+            if (c.length < 4) { setErr('El código son 4 dígitos.'); return; }
+            unlockAudio();
+            setBusy(true); setErr('');
+            try {
+                const snap = await getDoc(doc(db, ROOMS_PATH, c));
+                if (!snap.exists()) { setErr('Ese código no existe.'); setBusy(false); return; }
+                const data = snap.data();
+                if (data.game !== GAME_TAG) { setErr('Ese código es de otro juego.'); setBusy(false); return; }
+                if (nick) setName(nick);
+                if (emoji) setAvatar(emoji);
+                setArenaCode(c); setArenaRoom(data); setMode('arena');
+            } catch (e) { console.error(e); setErr('No se pudo entrar a la sala.'); }
+            setBusy(false);
+        };
+
+        const backToMenu = () => { sessionStorage.removeItem('darts_room'); setMode(null); setArenaCode(''); setArenaRoom(null); };
+
+        // Volver a una sala que quedó abierta (recargaste la pestaña)
+        const resumeRoom = async () => {
+            const c = savedCode;
+            setBusy(true); setErr('');
+            try {
+                const snap = await getDoc(doc(db, ROOMS_PATH, c));
+                if (!snap.exists() || snap.data().game !== GAME_TAG) {
+                    sessionStorage.removeItem('darts_room'); setSavedCode(''); setErr('Esa sala ya no existe.');
+                } else { setArenaCode(c); setArenaRoom(snap.data()); setMode('arena'); }
+            } catch (e) { console.error(e); setErr('No se pudo volver a la sala.'); }
+            setBusy(false);
+        };
+
+        // ── Pantallas de arranque ────────────────────────────────────────
+        if (loading || !user) return (
+            <div className="min-h-screen-safe w-screen flex items-center justify-center" style={{ background: t.bg }}>
+                <div className="w-12 h-12 rounded-full animate-spin"
+                     style={{ border: `4px solid ${t.line}`, borderTopColor: t.flame.f }} />
+            </div>
+        );
+
+        if (mode === 'solo')  return <SoloGame bank={bank} onMenu={AUTO_SOLO ? null : backToMenu} />;
+        if (mode === 'arena') return <Arena user={user} initialCode={arenaCode} initialRoom={arenaRoom}
+                                            isStudentJoin={STUDENT} avatar={avatar} onMenu={backToMenu} />;
+
+        // ═══ MENÚ ═══
+        // Alumno: pantalla de entrada COMPARTIDA (periplo-join.js) — la misma en
+        // todos los juegos de "En Clase". El link del Patio (?solo=1) ni pasa por aquí.
+        if (STUDENT) return (
+            <JoinScreen
+                emoji="🎯" title="Darts Arena" subtitle="Misma frase, 3 dardos" accent="flame"
+                rules={[
+                    { e: '⏱️', t: 'Todos reciben la misma oración y el mismo reloj.' },
+                    { e: '🚀', t: 'Lanzar es definitivo: no se puede corregir.' },
+                    { e: '🪙', t: '1er dardo 10 · 2º 9 · 3º 8. Si otro acierta y tú no, te llevas 7.' },
+                ]}
+                busy={busy} error={err} onJoin={joinRoom} />
+        );
+
+        // Teacher: elegir modo
+        return (
+            <Frame vp={vp} t={t}>
+                <div className="p-6 sm:p-7 flex flex-col items-center overflow-y-auto custom-scrollbar min-h-0">
+                    <div className="w-20 h-20 mb-4 shrink-0"><Dartboard /></div>
+                    <h2 style={{ fontFamily: FRED, fontWeight: 700, fontSize: 26, color: t.ink, textAlign: 'center', marginBottom: 4 }}>Grammar Darts</h2>
+                    <p style={{ ...GLBL, fontSize: 10, color: t.faint, textAlign: 'center', marginBottom: 20, maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        {bank?.title} · {bank?.rounds?.length || 0} tiros
+                    </p>
+
+                    <div className="w-full flex flex-col gap-3">
+                        <Btn3D t={t} tone="blue" big onClick={() => setMode('solo')} style={{ width: '100%', flexDirection: 'column', gap: 2 }}>
+                            <span>🎯 Práctica</span>
+                            <span style={{ fontFamily: NUN, fontWeight: 700, fontSize: 11.5, opacity: .85 }}>Un jugador · 3 dardos por oración</span>
+                        </Btn3D>
+                        <Btn3D t={t} tone="flame" big onClick={createRoom} disabled={busy} style={{ width: '100%', flexDirection: 'column', gap: 2 }}>
+                            <span>👥 {busy ? 'Abriendo…' : 'Arena'}</span>
+                            <span style={{ fontFamily: NUN, fontWeight: 700, fontSize: 11.5, opacity: .85 }}>Hasta 4 alumnos · misma oración, mismo reloj</span>
+                        </Btn3D>
+                        {savedCode && (
+                            <button onClick={resumeRoom} disabled={busy} className="g-tile"
+                                style={{
+                                    '--c2': t.cardEdge, width: '100%', padding: '11px 14px', borderRadius: 16,
+                                    background: t.cardSub, border: 'none', color: t.ink2, cursor: 'pointer',
+                                    fontFamily: FRED, fontWeight: 600, fontSize: 14
+                                }}>
+                                ↩ Volver a la sala #{savedCode}
+                            </button>
+                        )}
+                    </div>
+                    {err && <p style={{ fontFamily: NUN, fontWeight: 800, fontSize: 12.5, color: t.flame.f, marginTop: 12, textAlign: 'center' }}>{err}</p>}
+                </div>
+                <div className="w-full p-4 shrink-0" style={{ borderTop: `1px solid ${t.line}`, paddingBottom: 'max(16px, env(safe-area-inset-bottom))' }}>
+                    <button onClick={goHub} style={{ width: '100%', border: 'none', background: 'transparent', cursor: 'pointer', padding: 8, fontFamily: NUN, fontWeight: 800, fontSize: 13, color: t.ink2 }}>
+                        ← {STUDENT ? 'Volver al portal' : 'Volver al hub'}
+                    </button>
+                </div>
+            </Frame>
+        );
+    }
+
+    createRoot(document.getElementById('root')).render(<DartsRoot />);
+</script>
+<script src="periplo-gamebar.js"></script>
+</body>
+</html>

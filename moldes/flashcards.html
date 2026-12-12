@@ -1,0 +1,1348 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Flashcards Pro | Periplo</title>
+    <!-- ── Preconnect a los orígenes de Firebase ──────────────────────
+         Sin esto, el DNS + TLS de estos orígenes no arranca hasta el final de
+         la cascada (después de tailwind, de babel, y de que babel compile el
+         JSX). Para entonces el watchdog de Firestore —10s, y se declara offline
+         si no responde— ya lleva rato corriendo. Esto lo adelanta al <head>. -->
+    <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+    <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
+    <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin>
+    <!-- Tipografías del portal del alumno: Fredoka para títulos y botones,
+         Nunito para el cuerpo. Mismas que carga periplo-join.js. -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <script src="vendor/tailwind.js"></script>
+    <script>
+        tailwind.config = { darkMode: 'class' };
+        document.documentElement.classList.add('dark');
+    </script>
+    <script type="importmap">
+    {
+      "imports": {
+        "react": "./vendor/react.js",
+        "react/jsx-runtime": "./vendor/react.js",
+        "react-dom/client": "./vendor/react.js",
+        "lucide-react": "./vendor/lucide-react.js",
+        "firebase/app": "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js",
+        "firebase/auth": "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js",
+        "firebase/firestore": "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js"
+      }
+    }
+    </script>
+    <script src="vendor/babel.min.js"></script>
+    <link rel="stylesheet" href="periplo.css">
+    <script src="periplo-sky.js"></script>
+    <script src="periplo-config.js"></script>
+    <script src="periplo-sound.js"></script>
+    <script src="periplo-audio.js"></script>
+    <script src="periplo-solo.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800;900&display=swap');
+        /* Previene scroll y rebotes en móviles */
+        body { font-family: 'Plus Jakarta Sans', sans-serif; background-color: #09090b; overflow: hidden; overscroll-behavior-y: none; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #3f3f46; border-radius: 4px; }
+
+        /* ── Skin "mobile-game" — mismo que student_portal ────────────────
+           Los colores NO viven aquí: vienen de THEMES por estilo inline, para
+           que claro/oscuro cambien en caliente. Aquí solo va el relieve. */
+        /* Ficha de libreta: la raya de color arriba y el rayado del cuerpo. Los
+           colores llegan por variable desde el tema, no van fijos aqui, o en modo
+           claro se verian como manchas negras. */
+        .card-ruled {
+            background-image:
+                linear-gradient(to bottom, transparent 3.9rem, var(--rule-accent) 3.9rem, var(--rule-accent) 4.05rem, transparent 4.05rem),
+                linear-gradient(to bottom, var(--rule) 1px, transparent 1px);
+            background-size: 100% 100%, 100% 2.5rem;
+            background-position: 0 0, 0 6.6rem;
+        }
+
+        .g-btn { transition: transform .07s ease, box-shadow .07s ease;
+                 box-shadow: 0 5px 0 var(--c2), 0 8px 16px rgba(0,0,0,.16); }
+        .g-btn:hover  { filter: brightness(1.04); }
+        .g-btn:active { transform: translateY(5px); box-shadow: 0 0 0 var(--c2), 0 2px 5px rgba(0,0,0,.18); }
+        .g-btn:disabled { filter: grayscale(.5) opacity(.55); box-shadow: 0 5px 0 var(--c2); cursor: not-allowed; }
+
+        .g-tile { transition: transform .08s ease, box-shadow .08s ease;
+                  box-shadow: 0 3px 0 var(--c2); }
+        .g-tile:active   { transform: translateY(3px); box-shadow: 0 0 0 var(--c2); }
+        .g-tile:disabled { opacity: .45; box-shadow: 0 3px 0 var(--c2); cursor: not-allowed; }
+
+        button, input { font-family: 'Fredoka', sans-serif; }
+        /* Utilidades para SafeArea en iOS */
+        .pb-safe { padding-bottom: env(safe-area-inset-bottom, 20px); }
+        .min-h-screen-safe { min-height: 100vh; min-height: 100dvh; }
+    </style>
+    <!-- Pinta el <html> antes de que React arranque: sin esto el primer
+         cuadro deja la safe area en blanco y en iOS se alcanza a ver. -->
+    <script id="paint-chrome-boot">(function(){try{
+        var d = localStorage.getItem('periplo-portal-theme') === 'dark';
+        var S = window.PERIPLO_SKY, c = S && (d ? S.dark : S.light)[S.now()];
+        document.documentElement.style.background = c ? c.bg.match(/#[0-9a-fA-F]{6}/g).pop() : (d ? '#120F26' : '#F6DEB4');   // cielo de la hora
+    }catch(e){}})();</script>
+</head>
+<body>
+    <div id="root"></div>
+    <script type="text/babel" data-type="module">
+        import React, { useState, useEffect, useCallback, useRef } from 'react';
+        import { createRoot } from 'react-dom/client';
+        import { initializeApp } from 'firebase/app';
+        import { getAuth, signInAnonymously, onAuthStateChanged } from 'firebase/auth';
+        import { getFirestore, doc, getDoc } from 'firebase/firestore';
+        import { Volume2, CheckCircle2, XCircle, CircleDashed, Check, X, Trophy, Pause, Play, RefreshCw, ArrowLeft, BookOpen, Dumbbell, BrainCircuit } from 'lucide-react';
+
+        const app = initializeApp(window.PERIPLO_FIREBASE_CONFIG);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        // ── SONIDOS (Web Audio API, sintetizados — sin archivos, se graban en pantalla) ──
+        const SFX = (() => {
+            let ctx = null;
+            const ac = () => { if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)(); return ctx; };
+            // toca una nota: freq Hz, dur seg, tipo de onda, volumen
+            const tone = (freq, start, dur, type = 'sine', vol = 0.22) => {
+                const c = ac();
+                const o = c.createOscillator(), g = c.createGain();
+                o.type = type; o.frequency.value = freq;
+                o.connect(g); g.connect(c.destination);
+                const t = c.currentTime + start;
+                g.gain.setValueAtTime(0, t);
+                g.gain.linearRampToValueAtTime(vol, t + 0.015);
+                g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+                o.start(t); o.stop(t + dur + 0.02);
+            };
+            return {
+                // Celebración: acorde ascendente alegre (do-mi-sol-do agudo)
+                success: () => { try { [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(f, i * 0.09, 0.35, 'triangle', 0.2)); } catch(e){} },
+                // Acierto individual: "ding" corto y brillante
+                ding:    () => { try { tone(880, 0, 0.18, 'triangle', 0.18); tone(1318.5, 0.05, 0.18, 'triangle', 0.14); } catch(e){} },
+                // Error: grave corto y seco
+                error:   () => { try { tone(160, 0, 0.28, 'sawtooth', 0.16); tone(120, 0.04, 0.28, 'sawtooth', 0.14); } catch(e){} },
+                // Voltear tarjeta: clic suave
+                flip:    () => { try { tone(440, 0, 0.07, 'sine', 0.1); } catch(e){} },
+            };
+        })();
+
+        // Modo especial: ?mode=verbs → frente presente, reverso pasado + participio
+        const FC_MODE = new URLSearchParams(window.location.search).get('mode') || 'normal';
+        const IS_VERBS = FC_MODE === 'verbs';
+
+        // Modo alumno. Manda la URL; PeriploSolo lo confirma cuando el juego se
+        // abrio desde una mision del Patio, donde el link no siempre trae ?student.
+        const isStudent = new URLSearchParams(window.location.search).get('student') === 'true'
+            || !!(window.PeriploSolo && window.PeriploSolo.isStudent && window.PeriploSolo.isStudent());
+
+        // Visual de la tarjeta: imagen real si existe (imageData), si no el emoji.
+    const FRED = "Fredoka, 'Plus Jakarta Sans', sans-serif";
+    const NUN  = "Nunito, 'Plus Jakarta Sans', sans-serif";
+
+    // ── Tokens del portal del alumno ─────────────────────────────────────
+    // Copiados tal cual de student_portal.jsx. Si allá cambian, aquí también:
+    // el alumno pasa del portal al juego sin sentir que cambió de aplicación.
+    const THEMES = {
+        light: {
+            name: 'Day', dark: false,
+            bg: 'radial-gradient(120% 80% at 50% -10%, #FFF4DD 0%, #FCEAC9 55%, #F6DEB4 100%)',
+            ink: '#33303B', ink2: '#8A8295', faint: '#B6AEBC',
+            card: '#FFFFFF', cardSub: '#FBF4EA', line: 'rgba(50,40,30,0.08)',
+            cardEdge: '#EAD9BE',
+            cardShadow: '0 4px 0 #EAD9BE, 0 12px 22px rgba(150,110,50,0.12)',
+            softShadow: '0 8px 20px rgba(150,110,50,0.10)',
+            flame: { f: '#FF6A3D', e: '#D8431A' }, green: { f: '#22B26A', e: '#178A4F' },
+            blue:  { f: '#3B9BF0', e: '#1F73C9' }, yellow:{ f: '#FFC22E', e: '#E29400' },
+            purple:{ f: '#8B6CF0', e: '#6747D2' }, pink:  { f: '#FF5C8A', e: '#DB335F' },
+            navBg: 'rgba(255,255,255,0.92)', navEdge: 'rgba(50,40,30,0.07)',
+        },
+        dark: {
+            name: 'Night', dark: true,
+            bg: 'radial-gradient(120% 80% at 50% -10%, #2A2150 0%, #1B1638 50%, #120F26 100%)',
+            ink: '#FBF7FF', ink2: '#A79FC9', faint: '#6E668F',
+            card: '#2A2350', cardSub: '#221C44', line: 'rgba(255,255,255,0.09)',
+            cardEdge: '#15102E',
+            cardShadow: '0 4px 0 #15102E, 0 12px 24px rgba(0,0,0,0.4)',
+            softShadow: '0 10px 26px rgba(0,0,0,0.4)',
+            flame: { f: '#FF7A45', e: '#C9461C' }, green: { f: '#2ED27E', e: '#19914F' },
+            blue:  { f: '#54A9FF', e: '#2E72CC' }, yellow:{ f: '#FFCE3D', e: '#D89C00' },
+            purple:{ f: '#A98BFF', e: '#7553E0' }, pink:  { f: '#FF6E9E', e: '#D43E72' },
+            navBg: 'rgba(36,30,68,0.94)', navEdge: 'rgba(255,255,255,0.08)',
+        },
+    };
+    if (window.PERIPLO_SKY) window.PERIPLO_SKY.tint(THEMES);   // fondo = cielo de la hora del libro (periplo-sky.js)
+    const GLBL = { fontFamily: FRED, fontWeight: 600, fontSize: 11, letterSpacing: '.13em', textTransform: 'uppercase' };
+
+    const safeGet = (k, d) => { try { return localStorage.getItem(k) || d; } catch (e) { return d; } };
+    const safeSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+
+    // El navegador pinta lo que queda FUERA del cuerpo (la safe area de iOS)
+    // con el fondo del <html>, no con el del <body>. Por eso abajo asomaba una
+    // franja blanca: el body si llevaba el tema, el html no. El color que toca
+    // el borde de la pantalla es la ultima parada del degradado.
+    const edgeColor = (bg) => {
+        const m = String(bg).match(/#[0-9a-fA-F]{3,8}/g);
+        return m ? m[m.length - 1] : bg;
+    };
+    const paintChrome = (bg) => {
+        const borde = edgeColor(bg);
+        try {
+            document.documentElement.style.background = borde;
+            document.body.style.background = bg;
+            let meta = document.querySelector('meta[name="theme-color"]');
+            if (!meta) { meta = document.createElement('meta'); meta.name = 'theme-color'; document.head.appendChild(meta); }
+            meta.setAttribute('content', borde);
+        } catch (e) {}
+    };
+
+    // El tema se comparte con el portal por localStorage: si el alumno lo puso en
+    // modo noche allá, el juego abre en modo noche.
+    const useTheme = () => {
+        const [themeKey, setThemeKey] = useState(() => safeGet('periplo-portal-theme', 'light'));
+        // El tema ya no se cambia desde el banner: vive en la hoja de Pausa
+        // (periplo-gamebar.js), la única superficie que TODOS los juegos comparten.
+        // Aquí solo se escucha lo que se decidió allá.
+        useEffect(() => {
+            const onTheme = e => setThemeKey(e.detail === 'dark' ? 'dark' : 'light');
+            window.addEventListener('periplo:theme', onTheme);
+            return () => window.removeEventListener('periplo:theme', onTheme);
+        }, []);
+        const t = THEMES[themeKey] || THEMES.light;
+        useEffect(() => {
+            safeSet('periplo-portal-theme', themeKey);
+            paintChrome(t.bg);
+        }, [themeKey]);
+        return [t, setThemeKey];
+    };
+
+    // ── Primitivos visuales ──────────────────────────────────────────────
+    // Van FUERA de los componentes a propósito: definidos adentro, su identidad
+    // cambiaría en cada render y React remontaría el subárbol — el input perdería
+    // el foco y la animación del dardo se reiniciaría sola.
+    const Btn3D = ({ t, tone = 'flame', big, disabled, onClick, children, style, className = '' }) => {
+        const ac = t[tone] || t.flame;
+        return (
+            <button onClick={onClick} disabled={disabled} className={`g-btn ${className}`}
+                style={{
+                    '--c': ac.f, '--c2': ac.e,
+                    background: `linear-gradient(150deg, ${ac.f}, ${ac.e})`,
+                    border: 'none', cursor: 'pointer', color: '#fff',
+                    borderRadius: big ? 20 : 16, padding: big ? '16px 22px' : '12px 16px',
+                    fontFamily: FRED, fontWeight: 600, fontSize: big ? 19 : 15,
+                    display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 9,
+                    ...style
+                }}>{children}</button>
+        );
+    };
+
+    // Botón redondo del encabezado. 44px: el mínimo que un dedo acierta.
+    const RoundBtn = ({ t, onClick, label, children }) => (
+        <button onClick={onClick} aria-label={label} className="g-tile"
+            style={{
+                '--c2': t.cardEdge, width: 44, height: 44, borderRadius: 14, flexShrink: 0,
+                background: t.card, border: 'none', color: t.ink2, cursor: 'pointer',
+                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                fontFamily: FRED, fontWeight: 700, fontSize: 15
+            }}>{children}</button>
+    );
+
+    const Card = ({ t, children, style, innerRef }) => (
+        <div ref={innerRef} style={{
+            background: t.card, borderRadius: 24, padding: 18, boxShadow: t.cardShadow, ...style
+        }}>{children}</div>
+    );
+
+    // La P del encabezado: la salida rápida al portal, igual que en la pantalla
+    // de instrucciones. Es un botón también para el alumno — lo lleva a SU portal.
+    const PBadge = ({ t, onClick }) => (
+        <button onClick={onClick} aria-label="Volver al portal" className="g-tile"
+            style={{
+                '--c2': t.purple.e, width: 44, height: 44, flexShrink: 0, borderRadius: 14, border: 'none',
+                background: `linear-gradient(150deg, ${t.purple.f}, ${t.purple.e})`, cursor: 'pointer',
+                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                color: '#fff', fontFamily: FRED, fontWeight: 700, fontSize: 19
+            }}>P</button>
+    );
+
+    // Iconos de trazo grueso: se ven a distancia y en pantalla proyectada.
+    const Ico = ({ d, size = 22, sw = 2.6, color = 'currentColor' }) => (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color}
+             strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round"><path d={d}/></svg>
+    );
+    const P_PAUSE = 'M8 5v14M16 5v14';
+    const P_BULB  = 'M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.8 1 1.5 1 2.5h6c0-1 .3-1.7 1-2.5A6 6 0 0 0 12 3Z';
+    const P_SOUND = 'M4 9v6h4l5 4V5L8 9H4Zm12 .5a4 4 0 0 1 0 5m2.5-7.5a7 7 0 0 1 0 10';
+    const P_MUTE  = 'M4 9v6h4l5 4V5L8 9H4Zm11 1 5 5m0-5-5 5';
+    const P_SEND  = 'M4 12l16-8-6 16-2.5-6L4 12Z';
+    const P_REDO  = 'M3 12a9 9 0 1 0 3-6.7M3 4v5h5';
+    const P_BACK  = 'M15 6l-6 6 6 6';
+    const P_CHEV  = 'M9 6l6 6-6 6';
+    const P_PLAY  = 'M7 4l12 8-12 8V4Z';
+    const P_X     = 'M6 6l12 12M18 6L6 18';
+    const P_CHECK = 'M5 13l4 4L19 7';
+
+        const CardVisual = ({ card, size = 'big' }) => {
+            const cls = size === 'big' ? 'w-28 h-28 sm:w-32 sm:h-32 rounded-3xl object-cover shadow-lg'
+                      : size === 'back' ? 'w-16 h-16 sm:w-20 sm:h-20 rounded-2xl object-cover shadow-md'
+                      : 'w-full h-full rounded-xl object-cover';
+            if (card?.imageData) {
+                return <img src={card.imageData} alt="" className={cls} draggable="false" />;
+            }
+            // nowrap: hay tarjetas de dos o tres emojis y si se envuelven se salen.
+            const fs = size === 'big' ? 'text-6xl sm:text-7xl' : size === 'back' ? 'text-4xl sm:text-5xl' : 'text-2xl sm:text-3xl';
+            return <div className={fs + ' select-none'} style={{ whiteSpace: 'nowrap' }}>{card?.emojis}</div>;
+        };
+
+        // --- COMPONENTE DE MINI JUEGOS ---
+        // NOTA: en la rama inglés la palabra que el alumno APRENDE (y por tanto deletrea
+        // en los minijuegos) es wordEn; wordEs es la traducción/pista.
+        // Corazones del ahorcado. Cinco errores y la palabra se revela: el alumno
+        // no se queda atorado, pero la palabra regresa a la cola del mazo.
+        const HANGMAN_LIVES = 5;
+
+        const MiniGameModal = ({ miniGame, onComplete }) => {
+            const [t] = useTheme();
+            const [inputs, setInputs] = useState(miniGame.cards.map(() => ''));
+            const [errors, setErrors] = useState(miniGame.cards.map(() => false));
+            const [step, setStep] = useState(0);
+            const [guessed, setGuessed] = useState([]);
+            const [shake, setShake] = useState(false);
+            const [isReviewing, setIsReviewing] = useState(false);
+            const [success, setSuccess] = useState(false);
+            // Ahorcado: corazones de la palabra en curso, palabras que se acabaron
+            // sin sacarla, y la respuesta revelada mientras se pasa a la siguiente.
+            const [lives, setLives] = useState(HANGMAN_LIVES);
+            const bodyRef = useRef(null);
+
+            // Deja el campo enfocado dentro de una banda comoda del contenedor,
+            // con aire abajo para que se vea que sigue habiendo mas.
+            const traerAlaVista = (el) => {
+                const box = bodyRef.current;
+                if (!box || !el) return;
+                const b = box.getBoundingClientRect(), r = el.getBoundingClientRect();
+                const aire = Math.min(90, b.height / 3);
+                let delta = 0;
+                if (r.bottom > b.bottom - aire) delta = r.bottom - (b.bottom - aire);
+                else if (r.top < b.top + 16) delta = r.top - (b.top + 16);
+                if (Math.abs(delta) < 2) return;
+                box.scrollTo({ top: box.scrollTop + delta, behavior: 'smooth' });
+            };
+            // El teclado tarda en subir en movil: se repite ya con el alto nuevo.
+            const alEnfocar = (ev) => {
+                const el = ev.currentTarget;
+                traerAlaVista(el);
+                setTimeout(() => traerAlaVista(el), 320);
+            };
+            const [failedCards, setFailedCards] = useState([]);
+            const [revealed, setRevealed] = useState(null);
+
+            useEffect(() => {
+                setInputs(miniGame.cards.map(() => ''));
+                setErrors(miniGame.cards.map(() => false));
+                setStep(0);
+                setGuessed([]);
+                setIsReviewing(false);
+                setSuccess(false);
+                setLives(HANGMAN_LIVES);
+                setFailedCards([]);
+                setRevealed(null);
+            }, [miniGame]);
+
+            // Muestra una celebración y luego completa (para que el alumno sepa que acertó)
+            const celebrateAndComplete = () => {
+                SFX.success();
+                setSuccess(true);
+                setTimeout(() => onComplete(failedCards), 1100);
+            };
+
+            const verifyTextGames = () => {
+                let hasError = false;
+                const newErrors = inputs.map((inp, idx) => {
+                    const normalize = (str) => str.toLowerCase().split(/[\s/]+/).filter(Boolean).sort().join('');
+                    const target = miniGame.data[idx]?.target || miniGame.cards[idx].wordEn;
+                    const isWrong = normalize(inp) !== normalize(target);
+                    if (isWrong) hasError = true;
+                    return isWrong;
+                });
+                setErrors(newErrors);
+                if (!hasError) celebrateAndComplete();
+                else SFX.error();
+            };
+
+            const handleInputChange = (idx, val) => {
+                const newInputs = [...inputs];
+                newInputs[idx] = val;
+                setInputs(newInputs);
+                const newErrors = [...errors];
+                newErrors[idx] = false;
+                setErrors(newErrors);
+            };
+
+            const handleTF = (guess) => {
+                if (guess === miniGame.data[step].isTrue) {
+                    if (step + 1 >= miniGame.cards.length) celebrateAndComplete();
+                    else { SFX.ding(); setStep(step + 1); }
+                } else {
+                    SFX.error();
+                    setShake(true);
+                    setTimeout(() => setShake(false), 400);
+                }
+            };
+
+            // Avanza a la siguiente palabra del ahorcado, o cierra el ejercicio.
+            // `fallada` es la carta que se acabo sin sacar: se guarda para
+            // devolverla a la cola del mazo al cerrar.
+            const nextHangmanWord = (fallada) => {
+                const pendientes = fallada ? [...failedCards, fallada] : failedCards;
+                if (fallada) setFailedCards(pendientes);
+                if (step + 1 >= miniGame.cards.length) {
+                    // Si fallo alguna, no hay celebracion: se cierra y esas vuelven al mazo.
+                    if (pendientes.length) { setTimeout(() => onComplete(pendientes), 900); return; }
+                    celebrateAndComplete();
+                    return;
+                }
+                SFX.ding();
+                setStep(step + 1);
+                setGuessed([]);
+                setLives(HANGMAN_LIVES);
+                setRevealed(null);
+            };
+
+            const handleKeyClick = (key) => {
+                if (guessed.includes(key) || revealed) return;
+                const newGuessed = [...guessed, key];
+                setGuessed(newGuessed);
+
+                const targetWord = miniGame.data[step]?.target || miniGame.cards[step].wordEn;
+                const wordChars = targetWord.toLowerCase().split('');
+                const requiredChars = wordChars.filter(c => c !== ' ' && c !== '/');
+                // sonido por tecla: ding si la letra está en la palabra, error suave si no
+                if (targetWord.toLowerCase().includes(key)) SFX.flip(); else SFX.error();
+                const isWordComplete = requiredChars.every(c => newGuessed.includes(c));
+
+                if (isWordComplete) { setTimeout(() => nextHangmanWord(null), 500); return; }
+
+                // Letra que no esta en la palabra: se va un corazon. Al quedarse sin
+                // corazones se enseña la respuesta y la palabra regresa al mazo, para
+                // que el ejercicio pueda seguir sin dejarla sin aprender.
+                if (!targetWord.toLowerCase().includes(key)) {
+                    const quedan = lives - 1;
+                    setLives(quedan);
+                    if (quedan <= 0) {
+                        setRevealed(targetWord);
+                        setGuessed([...new Set([...newGuessed, ...wordChars])]);
+                        setTimeout(() => nextHangmanWord(miniGame.cards[step]), 2200);
+                    }
+                }
+            };
+
+            const renderAnagramGame = () => (
+                <div className="w-full flex flex-col gap-4">
+                    <p style={{ fontFamily: NUN, fontWeight: 600, fontSize: 14, color: t.ink2, textAlign: 'center', marginBottom: 8, padding: '0 16px' }}>Rearrange the letters to form the correct word.</p>
+                    {miniGame.cards.map((card, idx) => (
+                        <div key={card.id} className="flex flex-col gap-1">
+                            <div className="text-center">
+                                <span style={{ fontFamily: FRED, fontWeight: 600, fontSize: 16, color: t.ink }}>{miniGame.data[idx]?.hint}</span>
+                                {miniGame.data[idx]?.label && <span style={{ ...GLBL, fontSize: 10, color: t.purple.f, marginLeft: 8 }}>({miniGame.data[idx].label})</span>}
+                            </div>
+                            <div style={{ fontFamily: FRED, fontWeight: 700, fontSize: 21, letterSpacing: '.3em', color: t.blue.f, textAlign: 'center', textTransform: 'uppercase' }}>
+                                {miniGame.data[idx].scrambled}
+                            </div>
+                            <input
+                                type="text"
+                                style={{
+                                    width: '100%', background: t.cardSub, color: t.ink,
+                                    border: `3px solid ${errors[idx] ? t.flame.f : t.line}`,
+                                    padding: '12px 16px', borderRadius: 18, textAlign: 'center',
+                                    fontFamily: FRED, fontWeight: 600, fontSize: 17, outline: 'none'
+                                }}
+                                placeholder="Type the word..."
+                                value={inputs[idx]}
+                                onFocus={alEnfocar}
+                                onChange={(ev) => handleInputChange(idx, ev.target.value)}
+                            />
+                        </div>
+                    ))}
+                    <Btn3D t={t} tone="blue" big onClick={verifyTextGames} style={{ width: '100%', marginTop: 14 }}>Check</Btn3D>
+                </div>
+            );
+
+            const renderMissingGame = () => {
+                const maskWord = (text) => {
+                    return text.split(' ').map(word => {
+                        if (word === '/' || word.length <= 2) return word;
+                        return `${word[0]} ${'_ '.repeat(word.length - 2).trim()} ${word[word.length - 1]}`;
+                    }).join(' ');
+                };
+                return (
+                    <div className="w-full flex flex-col gap-4">
+                        <p style={{ fontFamily: NUN, fontWeight: 600, fontSize: 14, color: t.ink2, textAlign: 'center', marginBottom: 8, padding: '0 16px' }}>Type the <span style={{ fontFamily: FRED, fontWeight: 700, color: t.green.f }}>full</span> word, spelled correctly — not just the missing letters.</p>
+                        {miniGame.cards.map((card, idx) => (
+                            <div key={card.id} className="flex flex-col gap-1">
+                                <div className="text-center">
+                                    <span className="text-base font-bold text-amber-400">{miniGame.data[idx]?.hint}</span>
+                                    {miniGame.data[idx]?.label && <span className="ml-2 text-[10px] font-black uppercase tracking-widest text-violet-400/80">({miniGame.data[idx].label})</span>}
+                                </div>
+                                <div className="text-xl font-black tracking-[0.3em] text-emerald-400 text-center uppercase">
+                                    {maskWord(miniGame.data[idx]?.target || card.wordEn)}
+                                </div>
+                                <input
+                                    type="text"
+                                    style={{
+                                        width: '100%', background: t.cardSub, color: t.ink,
+                                        border: `3px solid ${errors[idx] ? t.flame.f : t.line}`,
+                                        padding: '12px 16px', borderRadius: 18, textAlign: 'center',
+                                        fontFamily: FRED, fontWeight: 600, fontSize: 17, outline: 'none'
+                                    }}
+                                    placeholder="Full word..."
+                                    value={inputs[idx]}
+                                    onFocus={alEnfocar}
+                                    onChange={(ev) => handleInputChange(idx, ev.target.value)}
+                                />
+                            </div>
+                        ))}
+                        <button onClick={verifyTextGames} className="mt-4 w-full bg-emerald-500 hover:bg-emerald-400 py-4 rounded-2xl font-black text-black transition-colors uppercase tracking-widest text-sm shadow-lg shadow-emerald-500/20 active:scale-95">
+                            Check
+                        </button>
+                    </div>
+                );
+            };
+
+            const renderHangmanGame = () => {
+                const currentCard = miniGame.cards[step];
+                const d = miniGame.data[step] || {};
+                const word = (d.target || currentCard.wordEn).toLowerCase();
+                const keys = 'abcdefghijklmnopqrstuvwxyz'.split('');
+
+                return (
+                    <div className="w-full flex flex-col items-center gap-6">
+                        <div className="text-center">
+                            <p style={{ fontFamily: NUN, fontWeight: 600, fontSize: 14, color: t.ink2, marginBottom: 4 }}>Tap the letters to guess the hidden word. ({step + 1}/{miniGame.cards.length})</p>
+                            <p style={{ fontFamily: FRED, fontWeight: 700, fontSize: 21, color: t.ink }}>Hint: {d.hint || currentCard.wordEs}{d.label && <span style={{ ...GLBL, fontSize: 11, color: t.purple.f, marginLeft: 8 }}>({d.label})</span>}</p>
+                            <div style={{ marginTop: 8, fontSize: 19, letterSpacing: 3 }} aria-label={`${lives} vidas`}>
+                                {Array.from({ length: HANGMAN_LIVES }).map((_, i) => (
+                                    <span key={i} style={{ opacity: i < lives ? 1 : .25, filter: i < lives ? 'none' : 'grayscale(1)' }}>❤️</span>
+                                ))}
+                            </div>
+                            {revealed && (
+                                <p style={{ fontFamily: FRED, fontWeight: 600, fontSize: 14, color: t.flame.f, marginTop: 8 }}>
+                                    Se acabaron los corazones — la volverás a ver más adelante.
+                                </p>
+                            )}
+                        </div>
+                        <div className="flex gap-2 justify-center flex-wrap mb-4">
+                            {word.split('').map((char, i) => {
+                                if (char === ' ' || char === '/') return <span key={i} className="w-4 h-10 inline-block"></span>;
+                                return (
+                                    <span key={i} className="flex items-center justify-center"
+                                          style={{ width: 32, height: 42, borderBottom: `4px solid ${t.faint}`,
+                                                   fontFamily: FRED, fontWeight: 700, fontSize: 30, textTransform: 'uppercase', color: t.ink }}>
+                                        {guessed.includes(char) ? char : ''}
+                                    </span>
+                                );
+                            })}
+                        </div>
+                        <div className="flex flex-wrap justify-center gap-2 max-w-sm">
+                            {[...keys, "'"].map(key => (
+                                <button
+                                    key={key}
+                                    disabled={guessed.includes(key) || !!revealed}
+                                    onClick={() => handleKeyClick(key)}
+                                    className={guessed.includes(key) ? '' : 'g-tile'}
+                                    style={(() => {
+                                        // Tres estados: sin usar, acertada y descartada. La descartada se
+                                        // apaga en vez de desaparecer, para que no la vuelva a intentar.
+                                        const usada = guessed.includes(key);
+                                        const acerto = usada && word.includes(key);
+                                        return {
+                                            '--c2': t.cardEdge, width: 38, height: 46, borderRadius: 13, border: 'none',
+                                            marginLeft: key === "'" ? 8 : 0,
+                                            textTransform: key === "'" ? 'none' : 'uppercase',
+                                            cursor: usada ? 'default' : 'pointer',
+                                            background: acerto ? t.green.f : usada ? t.cardSub : t.card,
+                                            color: acerto ? '#fff' : usada ? t.faint : t.ink,
+                                            opacity: usada && !acerto ? .5 : 1,
+                                            fontFamily: FRED, fontWeight: 600, fontSize: 16
+                                        };
+                                    })()}
+                                >
+                                    {key}
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+                );
+            };
+
+            const renderTrueFalseGame = () => {
+                const currentQ = miniGame.data[step];
+                const currentCard = miniGame.cards[step];
+
+                return (
+                    <div className={`w-full flex flex-col items-center gap-6 transition-transform ${shake ? 'translate-x-[-10px] sm:translate-x-[10px] duration-100' : ''}`}>
+                        {currentQ?.verbsTF ? (
+                            <>
+                                <p style={{ fontFamily: NUN, fontWeight: 600, fontSize: 14, color: t.ink2, textAlign: 'center' }}>Does the form match the label? ({step + 1}/{miniGame.cards.length})</p>
+                                <div className="p-6 w-full text-center" style={{ background: t.cardSub, borderRadius: 28 }}>
+                                    <div style={{ ...GLBL, fontSize: 10, color: t.faint, marginBottom: 4 }}>Present</div>
+                                    <div style={{ fontFamily: FRED, fontWeight: 700, fontSize: 24, color: t.ink, marginBottom: 22 }}>{currentQ.present}</div>
+                                    <div style={{ ...GLBL, fontSize: 10, color: t.faint, marginBottom: 4 }}>{currentQ.claimedLabel}</div>
+                                    <div style={{ fontFamily: FRED, fontWeight: 700, fontSize: 30, color: t.blue.f }}>{currentQ.form}</div>
+                                </div>
+                            </>
+                        ) : (
+                            <>
+                                <p style={{ fontFamily: NUN, fontWeight: 600, fontSize: 14, color: t.ink2, textAlign: 'center' }}>Look at the card and decide if the translation is true or false. ({step + 1}/{miniGame.cards.length})</p>
+                                <div className="p-6 w-full text-center" style={{ background: t.cardSub, borderRadius: 28 }}>
+                                    <div style={{ ...GLBL, fontSize: 10, color: t.faint, marginBottom: 4 }}>English</div>
+                                    <div style={{ fontFamily: FRED, fontWeight: 700, fontSize: 24, color: t.ink, marginBottom: 22 }}>{currentCard.wordEn}</div>
+                                    <div style={{ ...GLBL, fontSize: 10, color: t.faint, marginBottom: 4 }}>Spanish</div>
+                                    <div style={{ fontFamily: FRED, fontWeight: 700, fontSize: 30, color: t.blue.f }}>{currentQ.displayedEs}</div>
+                                </div>
+                            </>
+                        )}
+                        <div className="flex w-full gap-4 mt-2">
+                            <Btn3D t={t} tone="green" big onClick={() => handleTF(true)} style={{ flex: 1 }}>True</Btn3D>
+                            <Btn3D t={t} tone="flame" big onClick={() => handleTF(false)} style={{ flex: 1 }}>False</Btn3D>
+                        </div>
+                    </div>
+                );
+            };
+
+            const gameTitles = {
+                'anagram': '🧩 Anagram',
+                'hangman': '⌨️ Hangman',
+                'truefalse': '⚖️ True or False',
+                'missing': '🔤 Missing Letters'
+            };
+
+            if (isReviewing) {
+                return (
+                    <div className="fixed inset-0 z-[110] flex items-center justify-center p-4" style={{ background: t.bg }}>
+                        <div className="max-w-md w-full max-h-[85dvh] flex flex-col zoom-in-95 overflow-hidden"
+                             style={{ background: t.card, borderRadius: 30, boxShadow: t.cardShadow }}>
+                            <div className="flex-1 overflow-y-auto p-6 flex flex-col items-center">
+                                <div style={{ fontSize: 40, lineHeight: 1, marginBottom: 10 }}>📖</div>
+                                <h3 style={{ fontFamily: FRED, fontWeight: 700, fontSize: 24, color: t.ink, marginBottom: 6, textAlign: 'center' }}>Quick Review</h3>
+                                <p style={{ fontFamily: NUN, fontWeight: 600, fontSize: 14, color: t.ink2, marginBottom: 22, textAlign: 'center' }}>Remember these words:</p>
+
+                                <div className="w-full flex flex-col gap-3">
+                                    {miniGame.cards.map(c => (
+                                        <div key={c.id} className="p-4 flex items-center gap-4 shrink-0"
+                                             style={{ background: t.cardSub, borderRadius: 20 }}>
+                                            <div style={{ fontSize: 28, whiteSpace: 'nowrap' }}>{c.emojis}</div>
+                                            <div className="flex-1 min-w-0">
+                                                <div style={{ fontFamily: FRED, fontWeight: 600, fontSize: 17, color: t.ink, lineHeight: 1.2 }}>{c.wordEn}</div>
+                                                <div style={{ fontFamily: NUN, fontWeight: 600, fontSize: 12.5, color: t.ink2 }}>{c.wordEs}</div>
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                            <div className="w-full shrink-0 p-4 pb-safe" style={{ borderTop: `1px solid ${t.line}` }}>
+                                <Btn3D t={t} tone="blue" big onClick={() => setIsReviewing(false)} style={{ width: '100%' }}>
+                                    Back to the exercise
+                                </Btn3D>
+                            </div>
+                        </div>
+                    </div>
+                );
+            }
+
+            return (
+                <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 fade-in" style={{ background: t.bg }}>
+                    <div className="max-w-md w-full max-h-[85dvh] flex flex-col overflow-hidden relative"
+                         style={{ background: t.card, borderRadius: 30, boxShadow: t.cardShadow }}>
+                        {success && (
+                            <div className="absolute inset-0 z-[60] flex flex-col items-center justify-center fade-in zoom-in-95"
+                                 style={{ borderRadius: 30, background: t.green.f + 'F2' }}>
+                                <div className="relative">
+                                    <span className="text-7xl sm:text-8xl block animate-bounce">🎉</span>
+                                    <span className="particle" style={{ left: '-50px', top: '10px', animationDelay: '0.1s' }}>✨</span>
+                                    <span className="particle" style={{ right: '-50px', top: '20px', animationDelay: '0.2s' }}>✅</span>
+                                    <span className="particle" style={{ left: '10px', top: '-30px', animationDelay: '0.15s' }}>⭐</span>
+                                </div>
+                                <h3 style={{ fontFamily: FRED, fontWeight: 700, fontSize: 30, color: '#fff', marginTop: 14 }}>Perfect!</h3>
+                                <p style={{ fontFamily: NUN, fontWeight: 700, fontSize: 14, color: 'rgba(255,255,255,.85)', marginTop: 4 }}>{miniGame.cards.length} of {miniGame.cards.length} correct</p>
+                            </div>
+                        )}
+                        <div ref={bodyRef} className="flex-1 overflow-y-auto p-6 flex flex-col items-center relative z-10">
+                            <div style={{ fontSize: 38, lineHeight: 1, marginBottom: 10 }}>💪</div>
+                            <h3 style={{ fontFamily: FRED, fontWeight: 700, fontSize: 23, color: t.ink, marginBottom: 14, textAlign: 'center' }}>
+                                {gameTitles[miniGame.type]}
+                            </h3>
+                            <button onClick={() => setIsReviewing(true)} className="g-tile shrink-0"
+                                style={{
+                                    '--c2': t.cardEdge, marginBottom: 22, padding: '9px 18px', borderRadius: 999,
+                                    background: t.cardSub, border: 'none', color: t.ink2, cursor: 'pointer',
+                                    display: 'inline-flex', alignItems: 'center', gap: 7,
+                                    fontFamily: FRED, fontWeight: 600, fontSize: 13
+                                }}>
+                                📖 See the answers
+                            </button>
+                            <div className="w-full flex-1 flex flex-col justify-center">
+                                {miniGame.type === 'anagram' && renderAnagramGame()}
+                                {miniGame.type === 'missing' && renderMissingGame()}
+                                {miniGame.type === 'hangman' && renderHangmanGame()}
+                                {miniGame.type === 'truefalse' && renderTrueFalseGame()}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        // --- COMPONENTE PRINCIPAL FLASHCARDS ---
+        export default function FlashcardsApp() {
+            const [user, setUser] = useState(null);
+            const [quizId, setQuizId] = useState(new URLSearchParams(window.location.search).get('id'));
+            const [quizData, setQuizData] = useState(null);
+
+            // ESTADOS GENERALES
+            const [loading, setLoading] = useState(true);
+            const [gameState, setGameState] = useState('welcome');
+
+            // ESTADO PERIPLO
+            const [deck, setDeck] = useState([]);
+            const [originalCards, setOriginalCards] = useState([]);
+            const [recentLearnedCards, setRecentLearnedCards] = useState([]);
+            const [allLearnedCards, setAllLearnedCards] = useState([]);
+            const [incorrectCount, setIncorrectCount] = useState(0);
+
+            // SISTEMA DE BOLSA (Shuffle Bag)
+            const [gameQueue, setGameQueue] = useState([]);
+            const [activeMiniGame, setActiveMiniGame] = useState(null);
+
+            // ESTADO DE TARJETA ACTUAL
+            const [isFlipped, setIsFlipped] = useState(false);
+            const [isAnimating, setIsAnimating] = useState(false);
+            const [isVisible, setIsVisible] = useState(true);
+            const [shake, setShake] = useState(false);
+            const [feedback, setFeedback] = useState(null);
+            const [hasSeenBack, setHasSeenBack] = useState(false);
+            const [t, setThemeKey] = useTheme();
+
+            const goBack = () => {
+                if (isStudent) {
+                    const S = window.PeriploSolo;
+                    // Si venia de una mision del Patio, exit() la cierra SIN contarla
+                    // como jugada. Solo se llama cuando de verdad va a navegar.
+                    if (S && S.exit && ((S.isActive && S.isActive()) || (S.isStudent && S.isStudent()))) { S.exit(); return; }
+                    window.location.href = 'student_portal.html';
+                    return;
+                }
+                window.location.href = 'hub.html';
+            };
+
+            const playAudio = (text, lang = 'en-US', e, audioUrl) => {
+                if (e) { e.preventDefault(); e.stopPropagation(); }
+                window.PERIPLO_AUDIO.speak(text, lang, audioUrl);
+            };
+
+            useEffect(() => {
+                const unsub = onAuthStateChanged(auth, async (u) => {
+                    if (u) { setUser(u); }
+                    else { try { await signInAnonymously(auth); } catch(e) { console.error(e); } }
+                });
+                return () => unsub();
+            }, []);
+
+            useEffect(() => {
+                if (!user || !quizId) { setLoading(false); return; }
+                const fetchQuiz = async () => {
+                    try {
+                        const uid = new URLSearchParams(window.location.search).get('uid') || 'teacher_builder_001';
+                        const snap = await getDoc(doc(db, `artifacts/periplo-app-v1/users/${uid}/quizzes`, quizId));
+                        if (snap.exists()) {
+                            const data = snap.data();
+                            setQuizData(data);
+                            const cards = (data.content?.cards || []).map((c, i) => ({ ...c, id: c.id || `card-${i}` }));
+                            setOriginalCards(cards);
+                            setDeck([...cards]);
+                        }
+                    } catch(e) { console.error(e); }
+                    finally { setLoading(false); }
+                };
+                fetchQuiz();
+            }, [user, quizId]);
+
+            const currentCard = deck.length > 0 ? deck[0] : null;
+            // Modo verbos: activo por URL (?mode=verbs) o por el mazo guardado (data.mode === 'verbs')
+            const isVerbs = IS_VERBS || quizData?.mode === 'verbs';
+
+            const startGame = () => {
+                setGameState('playing');
+            };
+
+            const restartGame = () => {
+                setDeck([...originalCards]);
+                setRecentLearnedCards([]);
+                setAllLearnedCards([]);
+                setIncorrectCount(0);
+                setGameQueue([]);
+                setIsFlipped(false);
+                setHasSeenBack(false);
+                setGameState('playing');
+                setFeedback(null);
+                setIsAnimating(false);
+                setIsVisible(true);
+                setActiveMiniGame(null);
+            };
+
+            // La pausa que se VE es la hoja compartida (periplo-gamebar.js): un
+            // solo diseño en todos los juegos. Aquí solo se congela el mazo.
+            const togglePause = () => {
+                if (gameState === 'playing') { setGameState('paused'); window.PeriploGamebar && window.PeriploGamebar.open(); }
+                else if (gameState === 'paused') { setGameState('playing'); window.PeriploGamebar && window.PeriploGamebar.close(); }
+            };
+
+            // La hoja también se cierra por fuera del botón (fondo, Escape, gesto
+            // de atrás). Ese aviso es lo que devuelve el mazo a 'playing'.
+            useEffect(() => {
+                const onResume = () => setGameState(g => (g === 'paused' ? 'playing' : g));
+                window.addEventListener('periplo:resume', onResume);
+                return () => window.removeEventListener('periplo:resume', onResume);
+            }, []);
+
+            // Lo propio de flashcards dentro de la hoja. Se forma DESPUÉS de
+            // Sonido y Tema, que son las constantes de todos los juegos.
+            useEffect(() => {
+                if (!window.PeriploGamebar) return;
+                window.PeriploGamebar.onRestart(restartGame);
+                window.PeriploGamebar.setItems([
+                    { id: 'answers', icon: '📖', label: 'Ver respuestas', tone: 'blue', close: true,
+                      onClick: () => setGameState('wordList') }
+                ]);
+            }, [restartGame]);
+
+            const [floatOn, setFloatOn] = useState(true);
+            useEffect(() => {
+                if (isFlipped) { setFloatOn(false); return; }
+                const id = setTimeout(() => setFloatOn(true), 520);
+                return () => clearTimeout(id);
+            }, [isFlipped]);
+
+            const handleFlip = () => {
+                if (isAnimating || feedback || gameState !== 'playing' || !currentCard) return;
+                const newFlippedState = !isFlipped;
+                SFX.flip();
+                setIsFlipped(newFlippedState);
+                if (newFlippedState) setHasSeenBack(true);
+            };
+
+            // Extrae pasado y participio de una carta de verbo (campos o wordEs "pasado / participio")
+            const verbForms = (c) => {
+                const raw = c.wordEs || '';
+                const parts = raw.includes(' / ') ? raw.split(' / ') : raw.split('/');
+                return {
+                    past: (c.past || parts[0] || '').trim(),
+                    participle: (c.participle || parts[1] || '').trim(),
+                };
+            };
+            // Una sola palabra deletreable (was/were → was) para los juegos de texto
+            const firstToken = (s) => (s || '').split('/')[0].trim();
+            const scramble = (text) => text.split(' ').map(word => {
+                if (word === '/' || word.length <= 2) return word;
+                let s = word, tries = 0;
+                while (s === word && tries < 10) { s = word.split('').sort(() => Math.random() - 0.5).join(''); tries++; }
+                return s;
+            }).join(' ');
+
+            const triggerMiniGame = (cards, learnedPool) => {
+                let currentQueue = [...gameQueue];
+
+                // Shuffle Bag Logic
+                if (currentQueue.length === 0) {
+                    let types = ['anagram', 'hangman', 'missing'];
+                    if (learnedPool.length > 3) types.push('truefalse');
+
+                    for (let i = types.length - 1; i > 0; i--) {
+                        const j = Math.floor(Math.random() * (i + 1));
+                        [types[i], types[j]] = [types[j], types[i]];
+                    }
+                    currentQueue = types;
+                }
+
+                const type = currentQueue.pop();
+                setGameQueue(currentQueue);
+
+                // Para cada carta define la palabra objetivo (target) y la pista (hint).
+                // Normal: target = inglés, hint = traducción. Verbos: target = pasado o participio
+                // al azar, hint = presente (+ label de la forma elegida).
+                const targetInfo = (c) => {
+                    if (!isVerbs) return { target: c.wordEn, hint: c.wordEs, label: '' };
+                    const { past, participle } = verbForms(c);
+                    let label = Math.random() > 0.5 ? 'Pasado' : 'Participio';
+                    let form = label === 'Pasado' ? past : participle;
+                    if (!form) { label = label === 'Pasado' ? 'Participio' : 'Pasado'; form = label === 'Pasado' ? past : participle; }
+                    return { target: firstToken(form) || c.wordEn, hint: c.wordEn, label };
+                };
+
+                let data;
+                if (type === 'anagram') {
+                    data = cards.map(c => { const t = targetInfo(c); return { ...t, scrambled: scramble(t.target) }; });
+                } else if (type === 'missing') {
+                    data = cards.map(c => targetInfo(c));
+                } else if (type === 'hangman') {
+                    data = cards.map(c => targetInfo(c));
+                } else if (type === 'truefalse') {
+                    data = cards.map(c => {
+                        if (isVerbs) {
+                            // Muestra presente + una forma + una etiqueta afirmada; el alumno juzga si la
+                            // etiqueta corresponde a la forma. OJO: si pasado == participio (cut/cut,
+                            // brought/brought) la forma vale para AMBAS etiquetas → la afirmación siempre
+                            // es verdadera (cualquier etiqueta es correcta).
+                            const { past, participle } = verbForms(c);
+                            const same = past && participle && firstToken(past).toLowerCase() === firstToken(participle).toLowerCase();
+                            const showParticiple = Math.random() > 0.5;
+                            const form = showParticiple ? participle : past;
+                            const realLabel = showParticiple ? 'Participio' : 'Pasado';
+                            const claimedLabel = Math.random() > 0.5 ? realLabel : (realLabel === 'Pasado' ? 'Participio' : 'Pasado');
+                            const isTrue = same ? true : (claimedLabel === realLabel);
+                            return { verbsTF: true, present: c.wordEn, form: form || '—', claimedLabel, isTrue };
+                        }
+                        const isTrue = Math.random() > 0.5;
+                        let displayedEs = c.wordEs;
+                        if (!isTrue) {
+                            const otherCards = learnedPool.filter(o => o.id !== c.id);
+                            if (otherCards.length > 0) displayedEs = otherCards[Math.floor(Math.random() * otherCards.length)].wordEs;
+                        }
+                        return { isTrue: displayedEs === c.wordEs ? true : isTrue, displayedEs };
+                    });
+                } else { data = []; }
+
+                setActiveMiniGame({ type, cards, data, mode: isVerbs ? 'verbs' : 'normal' });
+            };
+
+            const handleLearned = (e) => {
+                if(e) e.stopPropagation();
+                if (isAnimating || feedback || deck.length === 0) return;
+
+                SFX.ding();
+                setFeedback('correct');
+
+                setTimeout(() => {
+                    setIsAnimating(true); setIsVisible(false);
+
+                    setTimeout(() => {
+                        const newDeck = [...deck];
+                        const learnedCard = newDeck.shift();
+                        const newRecent = [...recentLearnedCards, learnedCard];
+                        const newAll = [...allLearnedCards, learnedCard];
+
+                        setAllLearnedCards(newAll);
+                        setFeedback(null);
+                        setIsFlipped(false);
+                        setHasSeenBack(false);
+
+                        // Minijuegos cada 5 tarjetas (en modo verbos prueban pasado/participio)
+                        if (newRecent.length >= 5 || newDeck.length === 0) {
+                            setDeck(newDeck);
+                            triggerMiniGame(newRecent, newAll);
+                            setRecentLearnedCards([]);
+                        } else {
+                            setDeck(newDeck);
+                            setRecentLearnedCards(newRecent);
+                        }
+
+                        setIsVisible(true);
+                        setTimeout(() => setIsAnimating(false), 300);
+                    }, 300);
+                }, 800);
+            };
+
+            const handleNotLearned = (e) => {
+                if(e) e.stopPropagation();
+                if (isAnimating || feedback || deck.length === 0) return;
+
+                SFX.error();
+                setFeedback('incorrect');
+
+                setTimeout(() => {
+                    setIsAnimating(true); setIsVisible(false);
+
+                    setTimeout(() => {
+                        const current = deck[0];
+                        const newDeck = [...deck.slice(1), current];
+
+                        setDeck(newDeck);
+                        setIncorrectCount(prev => prev + 1);
+                        setFeedback(null);
+                        setIsFlipped(false);
+                        setHasSeenBack(false);
+
+                        setIsVisible(true);
+                        setTimeout(() => setIsAnimating(false), 300);
+                    }, 300);
+                }, 800);
+            };
+
+            useEffect(() => {
+                if (deck.length === 0 && originalCards.length > 0 && !activeMiniGame && gameState === 'playing') {
+                    SFX.success();
+                    setGameState('victory');
+                }
+            }, [deck.length, originalCards.length, activeMiniGame, gameState]);
+
+            useEffect(() => {
+                const handleKey = (e) => {
+                    if (gameState !== 'playing' || feedback || isAnimating || activeMiniGame) return;
+                    if (e.key === ' ') { e.preventDefault(); handleFlip(); }
+                };
+                window.addEventListener('keydown', handleKey);
+                return () => window.removeEventListener('keydown', handleKey);
+            }, [gameState, feedback, isAnimating, activeMiniGame, deck]);
+
+            if (loading) return (
+                <div className="min-h-screen-safe w-screen flex items-center justify-center" style={{ background: t.bg }}>
+                    <div className="flex flex-col items-center gap-4">
+                        <div className="w-12 h-12 rounded-full animate-spin"
+                             style={{ border: `4px solid ${t.line}`, borderTopColor: t.blue.f }}></div>
+                        <p style={{ ...GLBL, fontSize: 11, color: t.ink2 }}>Loading deck...</p>
+                    </div>
+                </div>
+            );
+
+            if (!quizId || originalCards.length === 0) return (
+                <div className="min-h-screen-safe w-screen flex items-center justify-center" style={{ background: t.bg }}>
+                    <div className="flex flex-col items-center gap-4">
+                        <div className="w-12 h-12 rounded-full animate-spin"
+                             style={{ border: `4px solid ${t.line}`, borderTopColor: t.blue.f }}></div>
+                        <p style={{ ...GLBL, fontSize: 11, color: t.ink2 }}>Loading deck...</p>
+                    </div>
+                </div>
+            );
+
+            return (
+                <div className="min-h-screen-safe w-screen flex flex-col overflow-hidden" style={{ background: t.bg }}>
+
+                    <style dangerouslySetInnerHTML={{__html: `
+                        .perspective-1000 { perspective: 1000px; }
+                        .transform-style-3d { transform-style: preserve-3d; }
+                        .backface-hidden { backface-visibility: hidden; }
+                        .rotate-y-180 { transform: rotateY(180deg); }
+                        @keyframes float { 0%, 100% { transform: translateY(0px) rotate(-1deg); } 50% { transform: translateY(-6px) rotate(1deg); } }
+                        .animate-float { animation: float 6s ease-in-out infinite; }
+                        @keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-8px) rotate(-2deg); } 50% { transform: translateX(8px) rotate(2deg); } 75% { transform: translateX(-8px) rotate(-2deg); } }
+                        .animate-shake { animation: shake 0.4s cubic-bezier(.36,.07,.19,.97) both; }
+                        @keyframes explodeUp { 0% { transform: translateY(0) scale(0.5); opacity: 1; } 100% { transform: translateY(-80px) scale(1.5); opacity: 0; } }
+                        .particle { animation: explodeUp 1s ease-out forwards; position: absolute; font-size: 2rem; }
+                        .card-texture { background-color: #18181b; background-image: url("data:image/svg+xml,%3Csvg width='100' height='100' viewBox='0 0 100 100' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100' height='100' filter='url(%23noise)' opacity='0.02'/%3E%3C/svg%3E"); }
+                        .index-card-lines { background-image: linear-gradient(to bottom, transparent 3.9rem, #9f1239 3.9rem, #9f1239 4rem, #9f1239 4rem, #9f1239 4.1rem, transparent 4.1rem), linear-gradient(to bottom, #27272a 1px, transparent 1px); background-size: 100% 100%, 100% 2.5rem; background-position: 0 0, 0 6.6rem; }
+                    `}} />
+
+                    {/* HEADER - ALTURA FIJA (Shrink 0) */}
+                    <div className="w-full shrink-0 flex items-center gap-2 z-20 px-4 pb-3 sm:px-6" style={{ paddingTop: 'max(12px, calc(env(safe-area-inset-top, 0px) + 20px))' }}>
+                        <PBadge t={t} onClick={goBack}/>
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                            <p style={{ fontFamily: FRED, fontWeight: 700, fontSize: 17, color: t.ink, lineHeight: 1.1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                {quizData?.title || 'Periplo Activity'}
+                            </p>
+                            <p style={{ fontFamily: NUN, fontWeight: 700, fontSize: 12, color: t.ink2, marginTop: 2 }}>
+                                {isVerbs ? 'Verbs (3 forms)' : 'Flashcards Pro'}
+                            </p>
+                        </div>
+
+                        {(gameState === 'playing' || gameState === 'paused') && (
+                            <RoundBtn t={t} onClick={(ev) => { ev.stopPropagation(); togglePause(); }} label="Pausa">
+                                <Ico d={gameState === 'paused' ? P_PLAY : P_PAUSE} size={20} sw={3} color={t.ink2}/>
+                            </RoundBtn>
+                        )}
+                    </div>
+
+                    {/* PANTALLA DE INSTRUCCIONES — molde de Carriles: tarjeta blanca con borde tinta sobre
+                        el juego oscurecido, filas lila, botón coral. A1 (o sin nivel) en español; A2+ en inglés. */}
+                    {gameState === 'welcome' && (() => {
+                        const INK = '#2b2d42';
+                        const EN = !!(quizData?.bank?.mod && quizData.bank.mod !== 'A1');
+                        const rows = EN ? [
+                            { e: '👆', t: <>Tap the card to <b>flip it</b>, then say if you knew it or need more practice.</> },
+                            { e: '⏱️', t: <>Every 5 words you get a <b>quick challenge</b> to check your memory.</> },
+                        ] : [
+                            { e: '👆', t: <>Toca la tarjeta para <b>voltearla</b> y di si te la sabías o te falta práctica.</> },
+                            { e: '⏱️', t: <>Cada 5 palabras te toca un <b>mini reto</b> para ver si te acuerdas.</> },
+                        ];
+                        return (
+                            <div style={{ position: 'fixed', inset: 0, zIndex: 50, display: 'flex', padding: 16, background: 'rgba(43,45,66,.5)', backdropFilter: 'blur(3px)', WebkitBackdropFilter: 'blur(3px)' }}>
+                                <div style={{ width: '100%', maxWidth: 390, maxHeight: 'calc(100dvh - 32px)', overflowY: 'auto', margin: 'auto', background: '#fff', border: `4px solid ${INK}`, borderRadius: 28, boxShadow: `0 8px 0 ${INK}`, padding: '22px 20px 20px', textAlign: 'center', color: INK }}>
+                                    <div style={{ fontSize: 54, lineHeight: 1 }}>🃏</div>
+                                    <h1 style={{ fontFamily: FRED, fontWeight: 700, fontSize: 27, margin: '8px 0 12px', lineHeight: 1.1 }}>{EN ? 'How to play' : 'Instrucciones de la dinámica'}</h1>
+                                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, textAlign: 'left', marginBottom: 18 }}>
+                                        {rows.map(r => (
+                                            <div key={r.e} style={{ display: 'flex', alignItems: 'center', gap: 10, background: '#f1f4ff', borderRadius: 14, padding: '10px 12px' }}>
+                                                <span style={{ fontSize: 24, lineHeight: 1, flexShrink: 0 }}>{r.e}</span>
+                                                <p style={{ fontFamily: FRED, fontWeight: 500, fontSize: 16, color: INK, margin: 0, lineHeight: 1.3 }}>{r.t}</p>
+                                            </div>
+                                        ))}
+                                    </div>
+                                    <div style={{ position: 'sticky', bottom: 0, paddingBottom: 6, background: '#fff' }}>
+                                        <button onClick={startGame} style={{ width: '100%', border: `4px solid ${INK}`, borderRadius: 18, padding: 14, background: '#ff4d6d', color: '#fff', boxShadow: `0 6px 0 ${INK}`, cursor: 'pointer', fontFamily: FRED, fontWeight: 700, fontSize: 20 }}>
+                                            {EN ? "Got it, let's play!" : 'Entendido, ¡A jugar!'}
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        );
+                    })()}
+
+                    {/* MAIN CONTENT AREA - (JUEGO ACTIVO) */}
+                    {(gameState === 'playing' || gameState === 'paused') && (
+                        <div className="flex-1 flex flex-col items-center w-full min-h-0 px-4 pb-safe">
+
+                            {/* STATS BANNER */}
+                            {deck.length > 0 && !activeMiniGame && (
+                                <div className="w-full max-w-sm shrink-0 flex justify-between items-center z-10 mb-4 sm:mb-6 slide-in-from-top-4"
+                                     style={{ background: t.card, padding: 12, borderRadius: 22, boxShadow: t.cardShadow }}>
+                                    {[
+                                        { k: 'In queue', v: deck.length, c: t.ink, l: t.faint },
+                                        { k: 'Misses',   v: incorrectCount, c: t.flame.f, l: t.flame.f },
+                                        { k: 'Learned',  v: allLearnedCards.length, c: t.green.f, l: t.green.f },
+                                    ].map((s, i) => (
+                                        <React.Fragment key={s.k}>
+                                            {i > 0 && <div style={{ width: 1, height: 32, background: t.line }}></div>}
+                                            <div className="flex flex-col items-center px-2 w-1/3">
+                                                <span style={{ ...GLBL, fontSize: 9, color: s.l }}>{s.k}</span>
+                                                <span style={{ fontFamily: FRED, fontWeight: 700, fontSize: 21, color: s.c }}>{s.v}</span>
+                                            </div>
+                                        </React.Fragment>
+                                    ))}
+                                </div>
+                            )}
+
+                            {/* ÁREA DE JUEGO CENTRAL */}
+                            {deck.length > 0 && !activeMiniGame && (
+                                <div className="flex-1 w-full max-w-sm flex flex-col justify-center min-h-0 relative mb-4 sm:mb-6 animate-in zoom-in-95 fade-in duration-500">
+
+                                    {/* CONTENEDOR DE LA TARJETA */}
+                                    <div className={`flex-1 relative perspective-1000 min-h-[300px] sm:min-h-[340px] transition-opacity duration-300 ${isVisible ? 'opacity-100' : 'opacity-0'}`}>
+                                        <div onClick={handleFlip} className={`absolute inset-0 w-full h-full max-h-[480px] m-auto duration-500 ease-out transform-style-3d shadow-2xl rounded-[2rem] cursor-pointer transition-transform ${isFlipped ? 'rotate-y-180 shadow-sky-900/20' : 'shadow-black/50'} ${floatOn && !isAnimating && gameState === 'playing' && !feedback && !isFlipped ? 'animate-float hover:-translate-y-2' : ''} ${shake ? 'animate-shake' : ''}`}>
+
+                                            {/* FRENTE — palabra en inglés (la que se aprende) */}
+                                            <div className="absolute inset-0 backface-hidden overflow-hidden flex flex-col p-4 sm:p-6 card-ruled"
+                                                 style={{ backgroundColor: t.card, borderRadius: 30, boxShadow: t.cardShadow,
+                                                          '--rule': t.line, '--rule-accent': t.flame.f + '66' }}>
+                                                <div className="flex justify-between items-center mb-2 h-8 sm:h-10 w-full">
+                                                    <div></div> {/* Espaciador */}
+                                                    <button onClick={(ev) => { ev.stopPropagation(); playAudio(currentCard?.wordEn, 'en-US', ev, currentCard?.audioUrl_flashcards || currentCard?.audioUrl); }} className="g-tile z-50"
+                                                        style={{
+                                                            '--c2': t.cardEdge, width: 40, height: 40, borderRadius: 13,
+                                                            background: t.cardSub, border: 'none', color: t.blue.f, cursor: 'pointer',
+                                                            display: 'flex', alignItems: 'center', justifyContent: 'center'
+                                                        }}>
+                                                        <Ico d={P_SOUND} size={19} sw={2.4}/>
+                                                    </button>
+                                                </div>
+
+                                                <div className="flex-grow flex flex-col items-center justify-center text-center pb-2">
+                                                    <div className="mb-4 sm:mb-6 flex items-center justify-center"><CardVisual card={currentCard} /></div>
+                                                    <h2 style={{ fontFamily: FRED, fontWeight: 700, fontSize: 'clamp(30px, 9vw, 46px)', color: t.ink, marginBottom: 10, lineHeight: 1.1 }}>{currentCard?.wordEn}</h2>
+                                                    {isVerbs && <p style={{ ...GLBL, fontSize: 10, color: t.blue.f, marginBottom: 4 }}>Present</p>}
+                                                    <div style={{ width: 48, height: 4, borderRadius: 999, background: t.blue.f, marginTop: 8 }}></div>
+                                                </div>
+
+                                                <div className="w-full text-center pb-2">
+                                                    <span style={{ ...GLBL, fontSize: 10, color: t.faint }} className="animate-pulse">
+                                                        Tap to flip
+                                                    </span>
+                                                </div>
+                                            </div>
+
+                                            {/* REVERSO — traducción al español + ejemplo en inglés */}
+                                            <div className="absolute inset-0 backface-hidden rotate-y-180 overflow-hidden flex flex-col p-4 sm:p-6 card-ruled"
+                                                 style={{ backgroundColor: t.card, borderRadius: 30, boxShadow: t.cardShadow,
+                                                          '--rule': t.line, '--rule-accent': t.flame.f + '66' }}>
+                                                {feedback && (
+                                                    <div className="absolute inset-0 z-40 flex items-center justify-center backdrop-blur-sm transition-all duration-300"
+                                                         style={{ borderRadius: 30, background: (feedback === 'correct' ? t.green.f : t.flame.f) + 'E6' }}>
+                                                        {feedback === 'correct' ? (
+                                                            <div className="relative pointer-events-none">
+                                                                <span className="text-6xl sm:text-8xl block animate-bounce">🎉</span>
+                                                                <span className="particle" style={{ left: '-50px', top: '10px', animationDelay: '0.1s' }}>✨</span>
+                                                                <span className="particle" style={{ right: '-50px', top: '20px', animationDelay: '0.2s' }}>✅</span>
+                                                            </div>
+                                                        ) : (
+                                                            <div className="relative pointer-events-none">
+                                                                <span className="text-6xl sm:text-8xl block animate-pulse">🤔</span>
+                                                                <span className="particle" style={{ left: '-40px', top: '0px', animationDelay: '0.1s' }}>💭</span>
+                                                                <span className="particle" style={{ right: '-40px', top: '10px', animationDelay: '0.2s' }}>❌</span>
+                                                            </div>
+                                                        )}
+                                                    </div>
+                                                )}
+
+                                                <div className="relative z-10 flex-grow pointer-events-none flex flex-col justify-center">
+                                                    <div className="flex items-center justify-center mb-3 sm:mb-4"><CardVisual card={currentCard} size="back" /></div>
+                                                    {isVerbs ? (() => {
+                                                        // Pasado + participio: usa campos past/participle si existen,
+                                                        // si no parsea wordEs separando por " / " (slash con espacios),
+                                                        // para no romper pasados dobles como "was/were" (ej. "was/were / been").
+                                                        const raw = currentCard?.wordEs || '';
+                                                        const parts = raw.includes(' / ')
+                                                            ? raw.split(' / ').map(s => s.trim()).filter(Boolean)
+                                                            : raw.split('/').map(s => s.trim()).filter(Boolean);
+                                                        const past = currentCard?.past || parts[0] || '';
+                                                        const participle = currentCard?.participle || parts[1] || '';
+                                                        return (
+                                                            <div className="flex flex-col gap-2 mb-3 px-2">
+                                                                <div className="py-2 px-3 text-center" style={{ background: t.cardSub, borderRadius: 16 }}>
+                                                                    <div style={{ ...GLBL, fontSize: 9, color: t.yellow.e }}>Past</div>
+                                                                    <div style={{ fontFamily: FRED, fontWeight: 700, fontSize: 22, color: t.ink, lineHeight: 1.15 }}>{past}</div>
+                                                                </div>
+                                                                <div className="py-2 px-3 text-center" style={{ background: t.cardSub, borderRadius: 16 }}>
+                                                                    <div style={{ ...GLBL, fontSize: 9, color: t.purple.f }}>Participle</div>
+                                                                    <div style={{ fontFamily: FRED, fontWeight: 700, fontSize: 22, color: t.ink, lineHeight: 1.15 }}>{participle}</div>
+                                                                </div>
+                                                            </div>
+                                                        );
+                                                    })() : (
+                                                        <h3 style={{ fontFamily: FRED, fontWeight: 700, fontSize: 'clamp(24px, 7vw, 32px)', color: t.ink, marginBottom: 20, lineHeight: 1.15, textAlign: 'center', padding: '0 8px' }}>
+                                                            {currentCard?.wordEs}
+                                                        </h3>
+                                                    )}
+                                                    <div className="px-1 sm:px-2">
+                                                        <div className="flex flex-col p-3 sm:p-4 text-center pointer-events-auto"
+                                                             style={{ background: t.cardSub, borderRadius: 20 }}>
+                                                            <p style={{ fontFamily: NUN, fontWeight: 600, fontSize: 14.5, color: t.ink2, marginBottom: 8, fontStyle: 'italic' }}>
+                                                                "{currentCard?.exampleEn}"
+                                                            </p>
+                                                            <button onClick={(ev) => playAudio(currentCard?.exampleEn, 'en-US', ev, currentCard?.exampleAudioUrl_flashcards || currentCard?.exampleAudioUrl)} className="g-tile z-50"
+                                                                style={{
+                                                                    alignSelf: 'flex-end', marginLeft: 'auto',
+                                                                    '--c2': t.cardEdge, padding: '7px 13px', borderRadius: 12,
+                                                                    background: t.card, border: 'none', color: t.blue.f, cursor: 'pointer',
+                                                                    display: 'inline-flex', alignItems: 'center', gap: 6,
+                                                                    fontFamily: FRED, fontWeight: 600, fontSize: 12
+                                                                }}>
+                                                                <Ico d={P_SOUND} size={15} sw={2.4}/> Audio
+                                                            </button>
+                                                        </div>
+                                                    </div>
+                                                </div>
+
+                                                <div className="w-full text-center pb-2 pointer-events-none opacity-50">
+                                                    <span style={{ ...GLBL, fontSize: 10, color: t.faint }}>
+                                                        Tap to flip back
+                                                    </span>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    {/* BOTONES DE ACCIÓN - RESERVADOS EN EL BOTTOM */}
+                                    <div className="shrink-0 w-full h-16 sm:h-20 mt-4 sm:mt-6 flex flex-row gap-3 sm:gap-4 justify-center relative">
+                                        <div className={`absolute inset-0 flex flex-row gap-3 sm:gap-4 w-full h-full transition-all duration-300 ${isFlipped && !isAnimating && !feedback ? 'opacity-100 translate-y-0 pointer-events-auto' : 'opacity-0 translate-y-4 pointer-events-none'}`}>
+                                            <Btn3D t={t} tone="flame" onClick={handleNotLearned} style={{ flex: 1, height: '100%', fontSize: 13 }}>
+                                                <Ico d={P_X} size={18} sw={3} color="#fff"/> Still learning
+                                            </Btn3D>
+                                            <Btn3D t={t} tone="green" onClick={handleLearned} style={{ flex: 1, height: '100%', fontSize: 13 }}>
+                                                <Ico d={P_CHECK} size={18} sw={3} color="#fff"/> I knew it
+                                            </Btn3D>
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
+
+                        </div>
+                    )}
+
+                    {/* OVERLAY DEL MINIJUEGO */}
+                    {activeMiniGame && (
+                        <MiniGameModal
+                            miniGame={activeMiniGame}
+                            onComplete={(falladas) => {
+                                // Las palabras que el ahorcado no logro sacar vuelven al final
+                                // de la cola: el mazo no se termina hasta que salgan.
+                                if (falladas && falladas.length) setDeck(d => [...d, ...falladas]);
+                                setActiveMiniGame(null);
+                            }}
+                        />
+                    )}
+
+                    {/* PANTALLA VICTORIA */}
+                    {gameState === 'victory' && !activeMiniGame && (
+                        <div className="absolute inset-0 z-[150] flex flex-col items-center justify-center p-6 fade-in text-center"
+                             style={{ background: t.bg }}>
+                            <div style={{ fontSize: 72, lineHeight: 1, marginBottom: 10 }}>🏆</div>
+                            <h2 style={{ fontFamily: FRED, fontWeight: 700, fontSize: 32, color: t.ink, marginBottom: 8 }}>Mastered!</h2>
+                            <p style={{ fontFamily: NUN, fontWeight: 600, fontSize: 15, color: t.ink2, marginBottom: 30, padding: '0 16px', maxWidth: 380 }}>You've memorized every card and beaten all the mini-games.</p>
+                            <div className="flex flex-col w-full max-w-xs space-y-3 pb-safe">
+                                {window.PeriploSolo && window.PeriploSolo.isStudent() && (
+                                    <Btn3D t={t} tone="green" big onClick={() => window.PeriploSolo.complete()} style={{ width: '100%' }}>
+                                        {window.PeriploSolo.isActive() ? '🎉 Claim reward' : '🏠 Back to portal'}
+                                    </Btn3D>
+                                )}
+                                <Btn3D t={t} tone="blue" big onClick={restartGame} style={{ width: '100%' }}>Play again</Btn3D>
+                                <button onClick={() => setGameState('wordList')} className="g-tile"
+                                    style={{
+                                        '--c2': t.cardEdge, width: '100%', padding: '14px 18px', borderRadius: 18,
+                                        background: t.card, border: 'none', color: t.ink2, cursor: 'pointer',
+                                        fontFamily: FRED, fontWeight: 600, fontSize: 16
+                                    }}>See deck summary</button>
+                                <button onClick={goBack} style={{ width: '100%', border: 'none', background: 'transparent', cursor: 'pointer', padding: 10, fontFamily: NUN, fontWeight: 800, fontSize: 13, color: t.ink2 }}>
+                                    {isStudent ? 'Volver al portal' : 'Salir al hub'}
+                                </button>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* PANTALLA RESUMEN LISTA */}
+                    {gameState === 'wordList' && (
+                        <div className="absolute inset-0 z-[150] flex flex-col fade-in p-4 sm:p-6 pb-safe" style={{ background: t.bg }}>
+                            <div className="flex-1 min-h-0 w-full max-w-2xl mx-auto flex flex-col p-4 sm:p-8"
+                                 style={{ background: t.card, borderRadius: 30, boxShadow: t.cardShadow }}>
+                                <div className="flex items-center justify-between mb-4 sm:mb-6 shrink-0">
+                                    <h2 style={{ fontFamily: FRED, fontWeight: 700, fontSize: 24, color: t.ink }}>Deck Summary</h2>
+                                    <RoundBtn t={t} onClick={() => setGameState(deck.length === 0 ? 'victory' : 'playing')} label="Volver">
+                                        <Ico d={P_BACK} size={20} sw={3} color={t.ink2}/>
+                                    </RoundBtn>
+                                </div>
+                                <div className="flex-1 overflow-y-auto pr-2 space-y-3 sm:space-y-4 custom-scrollbar">
+                                    {originalCards.map((card) => (
+                                        <div key={card.id} className="flex flex-row items-center p-3 sm:p-4 gap-3 sm:gap-4"
+                                             style={{ background: t.cardSub, borderRadius: 20 }}>
+                                            {/* Alto fijo y ancho minimo: hay tarjetas con dos o tres emojis y en
+                                                una caja cuadrada se envolvian y se salian por abajo. */}
+                                            <div className="flex items-center justify-center shrink-0 overflow-hidden"
+                                                 style={{ height: 56, minWidth: 56, padding: '0 10px', whiteSpace: 'nowrap',
+                                                          background: t.card, borderRadius: 16, boxShadow: `0 3px 0 ${t.cardEdge}` }}>
+                                                <CardVisual card={card} size="small" />
+                                            </div>
+                                            <div className="flex-grow min-w-0">
+                                                <div className="flex justify-between items-start gap-2">
+                                                    <h4 style={{ fontFamily: FRED, fontWeight: 600, fontSize: 17, color: t.ink, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{card.wordEn}</h4>
+                                                    <button onClick={(ev) => playAudio(card.wordEn, 'en-US', ev, card.audioUrl_flashcards || card.audioUrl)} className="g-tile shrink-0"
+                                                        style={{
+                                                            '--c2': t.cardEdge, width: 32, height: 32, borderRadius: 10,
+                                                            background: t.card, border: 'none', color: t.blue.f, cursor: 'pointer',
+                                                            display: 'flex', alignItems: 'center', justifyContent: 'center'
+                                                        }}>
+                                                        <Ico d={P_SOUND} size={15} sw={2.4}/>
+                                                    </button>
+                                                </div>
+                                                <p style={{ fontFamily: FRED, fontWeight: 600, fontSize: 13.5, color: t.blue.f, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{card.wordEs}</p>
+                                                <p style={{ fontFamily: NUN, fontWeight: 600, fontSize: 12, color: t.ink2, fontStyle: 'italic', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>"{card.exampleEn}"</p>
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* La pantalla de pausa ya no vive aquí: es la hoja compartida de
+                        periplo-gamebar.js — Sonido · Tema · Ver respuestas · Reanudar ·
+                        Reiniciar · Salir, con el mismo diseño en todos los juegos. */}
+
+                </div>
+            );
+        }
+
+        const root = createRoot(document.getElementById('root'));
+        root.render(<FlashcardsApp />);
+    </script>
+    <script src="periplo-gamebar.js"></script>
+</body>
+</html>

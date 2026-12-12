@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>El Volcán</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@700;800&display=swap" rel="stylesheet">
+<style>
+  /* Tokens del encabezado: los mismos de fortress / spell-the-phrase / memoria (tema del portal) */
+  :root { --ink: #2b2118;
+          --nav-bg: rgba(255,255,255,0.92); --nav-edge: rgba(50,40,30,0.07); --h-ink: #33303B; --h-ink2: #8A8295;
+          --h-card: #FFFFFF; --h-card-edge: #EAD9BE; --p-f: #8B6CF0; --p-e: #6747D2; }
+  :root[data-theme="dark"] { --nav-bg: rgba(36,30,68,0.94); --nav-edge: rgba(255,255,255,0.08); --h-ink: #FBF7FF; --h-ink2: #A79FC9;
+          --h-card: #2A2350; --h-card-edge: #15102E; --p-f: #A98BFF; --p-e: #7553E0; }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #2a1638; touch-action: none;
+               font-family: 'Fredoka', system-ui, sans-serif; color: var(--ink); user-select: none; -webkit-user-select: none; }
+  canvas#scene { position: fixed; inset: 0; display: block; touch-action: none; }
+
+  /* ── Encabezado estándar de renderer: [P] Nombre / subtítulo · marcador · ⏸ ── */
+  header { position: fixed; top: 0; left: 0; right: 0; z-index: 40; display: flex; align-items: center; gap: 8px;
+           padding: max(12px, calc(env(safe-area-inset-top, 0px) + 20px)) 12px 10px 12px;
+           background: var(--nav-bg); border-bottom: 1px solid var(--nav-edge); backdrop-filter: blur(8px); }
+  .g-tile { transition: transform .08s ease, box-shadow .08s ease; box-shadow: 0 3px 0 var(--c2); }
+  .g-tile:active { transform: translateY(3px); box-shadow: 0 0 0 var(--c2); }
+  .pbadge { --c2: var(--p-e); width: 44px; height: 44px; flex-shrink: 0; border-radius: 14px; border: none;
+            background: linear-gradient(150deg, var(--p-f), var(--p-e)); cursor: pointer; display: flex; align-items: center;
+            justify-content: center; color: #fff; font-family: Fredoka, sans-serif; font-weight: 700; font-size: 19px; }
+  div.pbadge { cursor: default; }
+  .h-title { flex: 1; min-width: 0; }
+  .h-title p:first-child { font-family: Fredoka, sans-serif; font-weight: 700; font-size: 17px; color: var(--h-ink); line-height: 1.1;
+                           white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .h-title p:last-child { font-family: Nunito, sans-serif; font-weight: 700; font-size: 12px; color: var(--h-ink2); margin-top: 2px;
+                          white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .h-score { flex-shrink: 0; height: 44px; display: flex; align-items: center; gap: 6px; padding: 0 12px; border-radius: 14px;
+             background: var(--h-card); box-shadow: 0 3px 0 var(--h-card-edge); font-family: Fredoka, sans-serif; font-weight: 700; font-size: 17px; color: var(--h-ink); }
+  .roundbtn { --c2: var(--h-card-edge); width: 44px; height: 44px; border-radius: 14px; flex-shrink: 0; background: var(--h-card);
+              border: none; color: var(--h-ink2); cursor: pointer; display: flex; align-items: center; justify-content: center; }
+
+  .overlay { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; padding: 16px;
+             background: rgba(43,45,66,.5); backdrop-filter: blur(3px); }
+  .overlay.hidden { display: none; }
+  .panel { width: 100%; max-width: 390px; max-height: calc(100dvh - 32px); overflow-y: auto; background: #fff; border: 4px solid var(--ink);
+           border-radius: 28px; box-shadow: 0 8px 0 var(--ink); padding: 22px 20px 20px; text-align: center; }
+  .panel .big { font-size: 54px; line-height: 1; }
+  .panel h1 { font-size: 26px; margin: 8px 0 12px; line-height: 1.1; }
+  .lead { background: #fff1e6; border: 2px solid #e76f51; border-radius: 14px; padding: 9px 12px; font-size: 16px; font-weight: 600; margin-bottom: 12px; }
+  .lead:empty { display: none; }
+  .rows { display: flex; flex-direction: column; gap: 8px; text-align: left; margin-bottom: 18px; }
+  .rows div { background: #f1f4ff; border-radius: 14px; padding: 10px 12px; font-weight: 500; font-size: 16px; display: flex; gap: 10px; align-items: center; }
+  .rows span { font-size: 24px; }
+  .rows p { margin: 0; }
+  .btn { width: 100%; border: 4px solid var(--ink); border-radius: 18px; background: #ff4d6d; color: #fff;
+         font-family: inherit; font-weight: 700; font-size: 20px; padding: 14px; box-shadow: 0 6px 0 var(--ink); cursor: pointer; }
+  .btn:active { transform: translateY(4px); box-shadow: 0 2px 0 var(--ink); }
+  .btn.white { background: #fff; color: var(--ink); margin-top: 12px; }
+  #rScore { font-size: 22px; font-weight: 700; margin-bottom: 6px; }
+  .dots { display: flex; justify-content: center; gap: 8px; margin: 8px 0 16px; font-size: 26px; }
+  #endMsg { font-size: 18px; font-weight: 700; margin-bottom: 4px; }
+  #endRounds { font-size: 15px; font-weight: 500; opacity: .85; margin-bottom: 8px; }
+  #endStars { font-size: 15px; font-weight: 600; margin: 6px 0 4px; }
+  #endStars:empty { display: none; }
+  #endStars span { display: block; font-size: 30px; letter-spacing: 4px; margin-bottom: 2px; }
+  #endStars i { font-style: normal; filter: grayscale(1); opacity: .3; }
+  .table-title { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; opacity: .6; margin: 12px 0 6px; }
+  #ranks { display: flex; flex-direction: column; gap: 4px; margin: 4px 0 8px; font-size: 16px; font-weight: 600; }
+  #ranks div { display: flex; justify-content: space-between; background: #fff1e6; border-radius: 12px; padding: 5px 10px; }
+  #ranks div.me { outline: 3px solid #ffd166; }
+  #vocab { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 14px; }
+  #vocab button.miss { border-color: #e76f51; background: #ffe3dc; }
+  #vocab button { font-family: inherit; border: 2px solid var(--ink); border-radius: 12px; background: #fff1e6; color: var(--ink);
+                  padding: 6px 8px; cursor: pointer; text-align: left; line-height: 1.15; font-size: 16px; font-weight: 700; }
+  #vocab small { display: block; font-size: 13px; font-weight: 500; opacity: .7; }
+  #studentExit { font-size: 13px; font-weight: 700; opacity: .6; margin-top: 12px; }
+</style>
+<script>
+  // Abierto desde el libro (?from=book): todas las salidas regresan al libro, conservando demo y maqueta.
+  // Va en un <script> plano porque periplo-gamebar.js lo lee antes de que corra el módulo del juego.
+  (function () {
+    var q = new URLSearchParams(location.search);
+    if (q.get('from') !== 'book') return;
+    var back = new URLSearchParams();
+    ['demo', 'mock'].forEach(function (k) { if (q.get(k) === '1') back.set(k, '1'); });
+    window.PERIPLO_HOME_URL = 'student_book.html' + (back.toString() ? '?' + back.toString() : '');
+  })();
+</script>
+<!-- Pinta el <html> antes del primer cuadro: sin esto la safe area sale en blanco en iOS -->
+<script id="paint-chrome-boot">(function(){try{
+  var d = localStorage.getItem('periplo-portal-theme') === 'dark';
+  document.documentElement.setAttribute('data-theme', d ? 'dark' : 'light');
+  document.documentElement.style.background = d ? '#120F26' : '#F6DEB4';
+}catch(e){}})();</script>
+</head>
+<body>
+<canvas id="scene"></canvas>
+
+<header id="hdr">
+  <div id="pbadgeSlot"></div>
+  <div class="h-title">
+    <p>El Volcán</p>
+    <p id="subtitle">Salta a la respuesta correcta</p>
+  </div>
+  <div class="h-score" id="score" aria-label="Correctas">✅ 0</div>
+  <button class="roundbtn g-tile" id="pauseBtn" aria-label="Pausa">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5v14M16 5v14"/></svg>
+  </button>
+</header>
+
+<div class="overlay" id="welcome">
+  <div class="panel">
+    <div class="big" id="wIcon">🌋</div>
+    <h1 id="wTitle">Instrucciones de la dinámica</h1>
+    <p class="lead" id="wLead"></p>
+    <div class="rows" id="wRows"></div>
+    <button class="btn" id="startBtn" disabled>Cargando…</button>
+    <button class="btn white" id="fromStartBtn" hidden>Empezar desde el nivel 1</button>
+  </div>
+</div>
+
+<div class="overlay hidden" id="between">
+  <div class="panel">
+    <div class="big" id="bIcon">🏆</div>
+    <h1 id="bTitle">¡Reto superado!</h1>
+    <p class="lead" id="bLead"></p>
+    <p id="bStars"></p>
+    <div class="rows" id="bRows"></div>
+    <button class="btn" id="nextBtn">Jugar el nivel 2</button>
+    <button class="btn white" id="bExit">🏠 Volver al portal</button>
+  </div>
+</div>
+
+<div class="overlay hidden" id="end">
+  <div class="panel">
+    <div class="big" id="endIcon">🏆</div>
+    <h1 id="endTitle">¡Reto superado!</h1>
+    <p id="endMsg"></p>
+    <div id="ranks"></div>
+    <p id="endStars"></p>
+    <p class="table-title" id="vocabT">Las de hoy · toca para oír</p>
+    <div id="vocab"></div>
+    <button class="btn" id="againBtn">Jugar de nuevo</button>
+    <button class="btn white" id="bookBtn" hidden>🏠 Volver al portal</button>
+    <p id="studentExit" hidden>Para salir, solo cierra esta pestaña de tu navegador.</p>
+  </div>
+</div>
+
+<script src="periplo-config.js"></script>
+<script src="periplo-audio.js"></script>
+<script src="periplo-combustible-store.js"></script>
+<script src="periplo-book-progress.js"></script>
+<script type="importmap">
+{ "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js" } }
+</script>
+<script type="module">
+// ═══════════════════════════════════════════════════════════════════════
+// El Volcán — el minijuego 3D de Party (party3d/volcan.js) como casilla del libro.
+// Ficha: motores/volcan.md. Contra 3 bots; lee el mismo banco que Ninja.
+//   Nivel 1 · palabra: pista o español arriba, 4 plataformas en inglés. Terminarlo = RETO.
+//   Nivel 2 · frase con hueco. Prestigio (por el orgullo).
+//   Nivel 3 · oído: suena el inglés (tocar la tarjeta lo repite). Prestigio.
+//   ?id=<banco>   NINJA    { content: { items: [{ audio?, cue?, sentence?, emoji?, answer, wrong: [3], es? }], play? } } → cue = 1, sentence = 2, solo audio = 3 (plataformas en inglés, como Ninja)
+//                 WORDPACK { content: { cards: [{ wordEn, wordEs }], sentences?: [{ text, answer, no? }] } } → cards = nivel 1, sentences (las de Carriles) = nivel 2,
+//                          cards otra vez = nivel 3 como el de Carriles: oyes el inglés, plataformas en español
+//   sin ?id       ejemplo para probar · ?lvl=2|3 arranca en ese nivel · ?bot=easy|normal|hard
+// ═══════════════════════════════════════════════════════════════════════
+import { createRenderer, shuffle } from './party3d/engine.js';
+import { start } from './party3d/volcan.js';
+
+const Q = new URLSearchParams(location.search);
+const STUDENT = Q.get('student') === 'true';
+const QUIZ_ID = Q.get('id');
+const QUIZ_UID = Q.get('uid') || 'teacher_builder_001';
+const PLAY = 8;               // preguntas por nivel (al azar del banco; content.play puede bajarlo)
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const LEVEL_NAME = { 1: 'Nivel 1 · ¿Cómo se dice?', 2: 'Nivel 2 · Completa la frase', 3: 'Nivel 3 · Escucha y salta' };
+
+// Ejemplo para sentir el juego sin banco (no es de ninguna semana).
+const SAMPLE = [
+  { cue: 'nadar', answer: 'swim', wrong: ['drive', 'cook', 'speak'] },
+  { cue: 'manejar', answer: 'drive', wrong: ['swim', 'open', 'help'] },
+  { cue: 'cocinar', answer: 'cook', wrong: ['speak', 'bring', 'go'] },
+  { cue: 'abrir', answer: 'open', wrong: ['help', 'go', 'pass'] },
+  { cue: 'ayudar', answer: 'help', wrong: ['open', 'cook', 'drive'] },
+  { sentence: 'Can you ___ me the salt?', answer: 'pass', wrong: ['go', 'swim', 'speak'], es: 'pasar' },
+  { sentence: 'I ___ to work by car.', answer: 'drive', wrong: ['cook', 'open', 'swim'], es: 'manejar' },
+  { sentence: 'Please ___ the door.', answer: 'open', wrong: ['help', 'go', 'speak'], es: 'abrir' },
+  ...[['swim', 'nadar'], ['drive', 'manejar'], ['cook', 'cocinar'], ['open', 'abrir'], ['help', 'ayudar']].map(([en, es], i, all) =>
+    ({ listen: en, say: en, answer: es, es, wrong: all.filter(o => o[0] !== en).map(o => o[1]).slice(0, 3) })),
+];
+
+/* ---------- Banco ---------- */
+let PLAY_CAP = 0;
+let LISTEN_ES = true;         // nivel 3: plataformas en español (WORDPACK, como Carriles) o en inglés (NINJA, como Ninja)
+async function loadItems() {
+  if (!QUIZ_ID) return SAMPLE;
+  try {
+    const FB = 'https://www.gstatic.com/firebasejs/10.7.1/';
+    const [appMod, fs] = await Promise.all([import(FB + 'firebase-app.js'), import(FB + 'firebase-firestore.js')]);
+    const app = appMod.getApps().length ? appMod.getApp() : appMod.initializeApp(window.PERIPLO_FIREBASE_CONFIG);
+    const snap = await fs.getDoc(fs.doc(fs.getFirestore(app), `artifacts/periplo-app-v1/users/${QUIZ_UID}/quizzes`, QUIZ_ID));
+    const c = (snap.exists() && snap.data().content) || {};
+    if (c.play) PLAY_CAP = +c.play;
+    if (Array.isArray(c.items)) {
+      // NINJA: las de solo audio son su nivel 3 (oyes el inglés, plataformas en inglés, como en Ninja)
+      const items = c.items.filter(it => it.answer && (it.cue || it.sentence || it.audio))
+        .map(it => ({ ...it, ...(!it.cue && !it.sentence ? { listen: it.audio } : {}), wrong: (it.wrong || []).map(w => Array.isArray(w) ? w[0] : w) }));
+      LISTEN_ES = false;
+      if (items.length >= 3) return items;
+    } else if (Array.isArray(c.cards)) {
+      // WORDPACK: español arriba; las falsas, otras palabras del mismo banco
+      const cards = c.cards.filter(k => k.wordEn && k.wordEs);
+      const low = x => String(x || '').trim().toLowerCase();
+      // las frases de Carriles (content.sentences, su nivel 2) → nivel 2 aquí; las falsas, palabras del banco que NO caben (fuera `no`)
+      const sents = (Array.isArray(c.sentences) ? c.sentences : []).filter(t => t.text && t.text.includes('___') && t.answer).map(t => {
+        const out = new Set([low(t.answer), ...(t.no || []).map(low)]);
+        return { sentence: t.text, answer: t.answer, es: cards.find(k => low(k.wordEn) === low(t.answer))?.wordEs || '',
+          wrong: shuffle(cards.map(k => k.wordEn).filter(w => !out.has(low(w)))).slice(0, 3) };
+      }).filter(t => t.wrong.length === 3);
+      const others = k => cards.filter(o => o.wordEn !== k.wordEn && o.wordEs !== k.wordEs);
+      // nivel 3 (como el de Carriles): suena el inglés y las plataformas traen el español
+      const listen = cards.map(k => ({ listen: k.wordEn, say: k.wordEn, answer: k.wordEs, es: k.wordEs,
+        wrong: shuffle([...new Set(others(k).map(o => o.wordEs))]).slice(0, 3) }));
+      if (cards.length >= 4) return [...cards.map(k => ({ cue: k.wordEs, answer: k.wordEn,
+        wrong: shuffle(others(k).map(o => o.wordEn)).slice(0, 3) })), ...sents, ...listen];
+    }
+    console.warn('volcan: el banco no trae suficientes preguntas; uso el ejemplo');
+  } catch (e) { console.warn('volcan: no pude leer el banco; uso el ejemplo', e); }
+  return SAMPLE;
+}
+const kindOf = it => it.listen ? 3 : it.sentence ? 2 : 1;
+const esOf = it => it.es || (it.sentence ? '' : it.cue) || '';
+// Una pregunta del banco → la del volcán: 4 plataformas (si faltan falsas, se toman de otras respuestas del nivel).
+function toQuestion(it, pool) {
+  const wrong = [...new Set(it.wrong.filter(w => w !== it.answer))];
+  for (const x of shuffle(pool.map(p => p.answer))) { if (wrong.length >= 3) break; if (x !== it.answer && !wrong.includes(x)) wrong.push(x); }
+  const options = shuffle([it.answer, ...wrong.slice(0, 3)]);
+  const text = it.listen ? '🎧 <b>Escucha</b> · toca aquí para oír otra vez'
+    : it.sentence ? (it.emoji ? it.emoji + ' ' : '') + esc(it.sentence).replace('___', '<b>___</b>')
+    : `${it.emoji ? it.emoji + ' ' : ''}${esc(it.cue)} → <b>___</b>`;
+  return { kind: it.listen ? 'Escucha' : it.sentence ? 'Completa la frase' : '¿Cómo se dice?', text, options, answer: options.indexOf(it.answer),
+    say: it.say || it.answer, listen: it.listen, item: it };
+}
+
+/* ---------- Encabezado, tema y pausa ---------- */
+(function badge() {
+  const el = document.createElement(STUDENT ? 'div' : 'button');
+  el.className = 'pbadge' + (STUDENT ? '' : ' g-tile'); el.textContent = 'P';
+  if (!STUDENT) { el.setAttribute('aria-label', 'Volver al portal'); el.onclick = () => { location.href = window.PERIPLO_HOME_URL || 'hub.html'; }; }
+  $('pbadgeSlot').replaceWith(el);
+})();
+addEventListener('periplo:theme', e => {
+  const dark = e.detail === 'dark';
+  document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+  document.documentElement.style.background = dark ? '#120F26' : '#F6DEB4';
+});
+$('pauseBtn').onclick = () => window.PeriploGamebar && window.PeriploGamebar.open();
+const AUD = window.PERIPLO_AUDIO;
+addEventListener('periplo:pause', () => { try { AUD && AUD.stop(); } catch (e) {} });
+const say = w => { try { AUD && AUD.speak(w, 'en-US'); } catch (e) {} };
+const homeUrl = () => window.PERIPLO_HOME_URL || (FROM_BOOK ? 'student_book.html' : 'hub.html');
+
+/* ---------- Niveles y punto de guardado (como Ninja) ---------- */
+const BP = window.PERIPLO_BOOK_PROGRESS;
+const FROM_BOOK = !!(BP && BP.ACTIVE);
+const CKPT = `periplo-volcan-ckpt-${QUIZ_ID || 'sample'}`;
+let ckptCache = null;
+const getCkpt = () => { if (FROM_BOOK) return ckptCache; try { return JSON.parse(localStorage.getItem(CKPT) || 'null'); } catch (e) { return null; } };
+const setCkpt = v => {
+  if (FROM_BOOK) { ckptCache = v || null; BP.save({ ckpt: ckptCache }); return; }
+  try { v ? localStorage.setItem(CKPT, JSON.stringify(v)) : localStorage.removeItem(CKPT); } catch (e) {}
+};
+
+const ITEMS = await loadItems();
+const BY = { 1: ITEMS.filter(it => kindOf(it) === 1), 2: ITEMS.filter(it => kindOf(it) === 2), 3: ITEMS.filter(it => kindOf(it) === 3) };
+let LEVELS = [1, 2, 3].filter(l => BY[l].length >= 3);
+if (!LEVELS.length) { BY[1] = ITEMS.slice(); LEVELS = [1]; }   // banco chiquito: todo en un nivel
+const isFirst = lv => lv === LEVELS[0];
+if (FROM_BOOK) { try { const e = await BP.entry(); ckptCache = (e && e.ckpt) || null; } catch (e) {} }
+if (Q.get('lvl')) setCkpt({ lvl: +Q.get('lvl') });   // solo pruebas
+const ckptLevel = () => { const c = getCkpt(); return c && LEVELS.includes(c.lvl) ? c.lvl : LEVELS[0]; };
+try { AUD && AUD.preload && AUD.preload([...new Set(ITEMS.map(it => it.listen || it.say || it.answer))]); } catch (e) {}
+
+const BOT_LVL = ['easy', 'normal', 'hard'].includes(Q.get('bot')) ? Q.get('bot') : 'normal';
+const K = start({ renderer: createRenderer($('scene')), bare: true, bots: 3, level: BOT_LVL, say, topPad: $('hdr').offsetHeight,
+  onScore: (n, total) => { $('score').textContent = `✅ ${n}/${total}`; } });
+
+/* ---------- Pantallas ---------- */
+const rowsHtml = rows => rows.map(([e, t]) => `<div><span>${e}</span><p>${t}</p></div>`).join('');
+const LEVEL_ROWS = lv => [
+  lv === 1 ? ['📖', 'Arriba sale una palabra en español. Las cuatro plataformas traen palabras en <b>inglés</b>.']
+  : lv === 2 ? ['📝', 'Arriba sale una <b>frase con hueco</b>. Las plataformas traen la palabra que falta.']
+  : ['🎧', `Necesitas oír: escuchas una palabra en <b>inglés</b> y las plataformas traen ${LISTEN_ES ? 'palabras en <b>español</b>' : 'cómo se escribe'}. Toca la tarjeta para volver a oírla.`],
+  ['👆', 'Después de 3, 2, 1 suben las plataformas. Toca la correcta y tu monito salta. ¿Te equivocaste? Toca otra mientras corre el tiempo.'],
+  ['🌋', 'Las incorrectas se hunden en la lava, y el centro también. Si caes, en la siguiente vuelves.'],
+  ['🏆', isFirst(lv) ? `Juegas contra 3 bots. Termina las ${Math.min(PLAY, BY[lv].length)} preguntas y superas el reto.` : 'El reto ya lo superaste: este nivel es por el orgullo.'],
+];
+function renderWelcome() {
+  const lv = ckptLevel();
+  $('subtitle').textContent = LEVEL_NAME[lv];
+  $('wRows').innerHTML = rowsHtml(LEVEL_ROWS(lv));
+  $('fromStartBtn').hidden = isFirst(lv);
+  if (isFirst(lv)) { $('wIcon').textContent = '🌋'; $('wTitle').textContent = 'Instrucciones de la dinámica'; $('wLead').textContent = ''; $('startBtn').textContent = 'Entendido, ¡a jugar!'; }
+  else { $('wIcon').textContent = lv === 3 ? '🎧' : '📝'; $('wTitle').textContent = `Sigues en el nivel ${lv}`; $('wLead').textContent = 'El reto ya lo superaste. Aquí sigues, por el orgullo.'; $('startBtn').textContent = `Seguir en el nivel ${lv}`; }
+  $('startBtn').disabled = false;
+}
+
+// Estrellas (ficha § Estrellas, Israel 11-dic): las da el nivel 1 (el reto) por cuántas cayó en la lava:
+// ninguna ⭐⭐⭐ · 1–2 ⭐⭐ · más ⭐. El nivel 2 es por el orgullo y no las cambia.
+const starsOf = r => r.misses.length === 0 ? 3 : r.misses.length <= 2 ? 2 : 1;
+const starsLine = (st, why) => `<span>${'⭐'.repeat(st)}${'<i>⭐</i>'.repeat(3 - st)}</span>${why}`;
+const starsWhy = st => st === 3 ? '¡Ninguna en la lava!' : `Para ${'⭐'.repeat(st + 1)}, cae ${st === 2 ? 'en ninguna' : 'en 2 o menos'}.`;
+
+let level = 1, lastQs = [];
+async function playLevel(lv) {
+  ['welcome', 'between', 'end'].forEach(id => $(id).classList.add('hidden'));
+  level = lv; $('subtitle').textContent = LEVEL_NAME[lv];
+  const cap = PLAY_CAP ? Math.min(PLAY_CAP, PLAY) : PLAY;
+  const pool = BY[lv];
+  // sin repetir respuesta dentro del nivel
+  const seen = new Set(), pick = [];
+  for (const it of shuffle(pool)) { if (pick.length >= cap) break; if (!seen.has(it.answer)) { seen.add(it.answer); pick.push(it); } }
+  lastQs = pick.map(it => toQuestion(it, pool));
+  $('score').textContent = `✅ 0/${lastQs.length}`;
+  const r = await K.playRound(lastQs, `Nivel ${lv}`);
+  $('score').textContent = `✅ ${r.rights}/${r.total}`;
+  endLevel(r);
+}
+
+function seenHtml(r) {
+  const miss = new Set(r.misses.map(q => q.say));
+  return lastQs.map(q => `<button class="${miss.has(q.say) ? 'miss' : ''}" data-w="${esc(q.say)}">${miss.has(q.say) ? '❗ ' : ''}${esc(q.say)}<small>${esc(esOf(q.item))}</small></button>`).join('');
+}
+const ranksHtml = r => [...r.players].sort((a, b) => b.coins - a.coins)
+  .map((p, i) => `<div class="${p.human ? 'me' : ''}"><span>${['🥇', '🥈', '🥉', '4º'][i]} ${p.e} ${p.human ? 'Tú' : p.name}</span><span>✅ ${p.rights}/${r.total}</span></div>`).join('');
+
+function endLevel(r) {
+  const next = LEVELS[LEVELS.indexOf(level) + 1];
+  const first = isFirst(level);
+  const st = starsOf(r);
+  if (first && FROM_BOOK && BP) BP.markReto('volcan', st);
+  if (next) {
+    setCkpt({ lvl: next });
+    $('bIcon').textContent = r.rank === 0 ? '🥇' : '🏆';
+    $('bTitle').textContent = first ? '¡Reto superado!' : `¡Nivel ${level} superado!`;
+    $('bLead').innerHTML = `${r.rights} de ${r.total} sin caer${r.rank === 0 ? ' · ¡quedaste en 1er lugar!' : ''}. ${first ? 'Ya cumpliste con esta actividad. ' : ''}Si tienes tiempo, juega el nivel ${next} por el orgullo; si no, vuelve más tarde: aquí te espera.`;
+    $('bStars').innerHTML = first ? starsLine(st, starsWhy(st)) : '';
+    $('bRows').innerHTML = rowsHtml(LEVEL_ROWS(next).slice(0, 1));
+    $('nextBtn').textContent = `Jugar el nivel ${next}`;
+    $('nextBtn').onclick = () => playLevel(next);
+    $('bExit').hidden = !(FROM_BOOK || !STUDENT);
+    $('between').classList.remove('hidden');
+    return;
+  }
+  setCkpt(null);
+  $('endIcon').textContent = r.rank === 0 ? '🥇' : r.misses.length ? '🌋' : '🏆';
+  $('endTitle').textContent = first ? '¡Reto superado!' : '¡Ganaste el juego!';
+  $('endMsg').textContent = `${r.rights} de ${r.total} sin caer` + (!first ? ' · La próxima vez empiezas desde el nivel 1.' : '');
+  $('ranks').innerHTML = ranksHtml(r);
+  $('endStars').innerHTML = first ? starsLine(st, starsWhy(st)) : '';
+  $('vocabT').textContent = r.misses.length ? 'Las de hoy · las de ❗ te tiraron · toca para oír' : '¡Ninguna te tiró! 🎉 · toca para oír';
+  $('vocab').innerHTML = seenHtml(r);
+  $('bookBtn').hidden = STUDENT && !FROM_BOOK;   // igual que en la pantalla de en medio: solo el link suelto de alumno no tiene a dónde volver
+  $('studentExit').hidden = !STUDENT || FROM_BOOK;
+  $('end').classList.remove('hidden');
+}
+$('vocab').addEventListener('click', e => { const b = e.target.closest('button'); if (b) say(b.dataset.w); });
+$('bookBtn').onclick = $('bExit').onclick = () => { location.href = homeUrl(); };
+$('againBtn').onclick = () => { setCkpt(null); playLevel(LEVELS[0]); };
+$('startBtn').onclick = () => { try { AUD && AUD.speak(' '); } catch (e) {} playLevel(ckptLevel()); };
+$('fromStartBtn').onclick = () => { try { AUD && AUD.speak(' '); } catch (e) {} setCkpt(null); playLevel(LEVELS[0]); };
+renderWelcome();
+window.__volcan = () => ({ level, levels: LEVELS, ckpt: getCkpt(), qs: lastQs.map(q => q.options[q.answer]) });
+</script>
+<script src="periplo-sound.js"></script>
+<script src="periplo-gamebar.js"></script>
+</body>
+</html>

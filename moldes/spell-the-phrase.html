@@ -1,0 +1,1086 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Spell the Phrase | Periplo</title>
+    <!-- ── Preconnect a los orígenes de Firebase ──────────────────────
+         Sin esto, el DNS + TLS de estos orígenes no arranca hasta el final de
+         la cascada (después de tailwind, de babel, y de que babel compile el
+         JSX). Para entonces el watchdog de Firestore —10s, y se declara offline
+         si no responde— ya lleva rato corriendo. Esto lo adelanta al <head>. -->
+    <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+    <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
+
+    <!-- Tipografías del portal del alumno: Fredoka para títulos y botones,
+         Nunito para el cuerpo. Mismas que carga periplo-join.js. -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+
+    <script src="vendor/tailwind.js"></script>
+    <script type="importmap">
+    {
+      "imports": {
+        "react": "./vendor/react.js",
+        "react/jsx-runtime": "./vendor/react.js",
+        "react-dom/client": "./vendor/react.js",
+        "lucide-react": "./vendor/lucide-react.js",
+        "firebase/app": "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js",
+        "firebase/firestore": "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js"
+      }
+    }
+    </script>
+    <script src="vendor/babel.min.js"></script>
+    <script src="periplo-sound.js"></script>
+    <script src="periplo-audio.js"></script>
+    <script src="periplo-phonics.js"></script>
+    <script src="periplo-sky.js"></script>
+    <script src="periplo-config.js"></script>
+    <script src="periplo-combustible-store.js"></script>
+    <script src="periplo-book-progress.js"></script>
+    <script>
+        // Abierto desde el libro (?from=book): las salidas regresan al libro, conservando demo y
+        // maqueta. En un <script> plano porque periplo-gamebar.js lo lee antes que el módulo.
+        (function () {
+            var q = new URLSearchParams(location.search);
+            if (q.get('from') !== 'book') return;
+            var back = new URLSearchParams();
+            ['demo', 'mock'].forEach(function (k) { if (q.get(k) === '1') back.set(k, '1'); });
+            window.PERIPLO_HOME_URL = 'student_book.html' + (back.toString() ? '?' + back.toString() : '');
+        })();
+    </script>
+    <script src="periplo-solo.js"></script>
+    <script src="periplo-join.js"></script>
+    <link rel="stylesheet" href="periplo.css">
+    <style>
+        /* ── Skin "mobile-game" — mismo que student_portal ────────────────
+           Los colores NO viven aquí: vienen de THEMES por estilo inline, para
+           que claro/oscuro cambien en caliente. Aquí solo va el relieve. */
+        .g-btn { transition: transform .07s ease, box-shadow .07s ease;
+                 box-shadow: 0 5px 0 var(--c2), 0 8px 16px rgba(0,0,0,.16); }
+        .g-btn:hover  { filter: brightness(1.04); }
+        .g-btn:active { transform: translateY(5px); box-shadow: 0 0 0 var(--c2), 0 2px 5px rgba(0,0,0,.18); }
+        .g-btn:disabled { filter: grayscale(.5) opacity(.55); box-shadow: 0 5px 0 var(--c2); cursor: not-allowed; }
+
+        .g-tile { transition: transform .08s ease, box-shadow .08s ease;
+                  box-shadow: 0 3px 0 var(--c2); }
+        .g-tile:active   { transform: translateY(3px); box-shadow: 0 0 0 var(--c2); }
+        .g-tile:disabled { opacity: .45; box-shadow: 0 3px 0 var(--c2); cursor: not-allowed; }
+
+        body { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: none;
+               user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+        button { font-family: 'Fredoka', sans-serif; }
+
+        @keyframes shake { 0%,100%{transform:translateX(0)} 20%{transform:translateX(-8px)} 60%{transform:translateX(8px)} }
+        .animate-shake { animation: shake 0.3s ease both; }
+        @keyframes pop { 0%{transform:scale(0.9);opacity:0} 100%{transform:scale(1);opacity:1} }
+        .animate-pop { animation: pop 0.15s ease both; }
+        @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0} }
+        .animate-blink { animation: blink 1s step-end infinite; }
+        .pulse-hint { animation: pulseHint 0.9s ease-in-out infinite; }
+        @keyframes pulseHint { 0%,100%{box-shadow:0 3px 0 var(--c2)} 50%{box-shadow:0 3px 0 var(--c2), 0 0 0 8px var(--glow)} }
+        .letter-slot { transition: color .1s, border-color .15s, background .1s; }
+
+        /* input de captura: transparente pero enfocable; font 16px evita zoom en iOS */
+        .capture-input { position:absolute; inset:0; width:100%; height:100%; opacity:0; border:0; background:transparent; color:transparent; font-size:16px; caret-color:transparent; cursor:text; -webkit-user-select:text; user-select:text; }
+    </style>
+    <!-- Pinta el <html> antes de que React arranque: sin esto el primer
+         cuadro deja la safe area en blanco y en iOS se alcanza a ver. -->
+    <script id="paint-chrome-boot">(function(){try{
+        var d = localStorage.getItem('periplo-portal-theme') === 'dark';
+        var S = window.PERIPLO_SKY, c = S && (d ? S.dark : S.light)[S.now()];
+        document.documentElement.style.background = c ? c.bg.match(/#[0-9a-fA-F]{6}/g).pop() : (d ? '#120F26' : '#F6DEB4');   // cielo de la hora
+    }catch(e){}})();</script>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel" data-type="module">
+    import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
+    import { createRoot } from 'react-dom/client';
+    import { initializeApp } from 'firebase/app';
+    import { getFirestore, doc, getDoc } from 'firebase/firestore';
+
+    const FIREBASE_CONFIG = {
+        apiKey: "AIzaSyD4d-Kx1jQbgrKIdeOftv7BM729m7MIGPo",
+        authDomain: "proyecto-periplo.firebaseapp.com",
+        projectId: "proyecto-periplo",
+        storageBucket: "proyecto-periplo.firebasestorage.app",
+        messagingSenderId: "236795998392",
+        appId: "1:236795998392:web:0da24b4f018611b55c844d"
+    };
+    const fbApp = initializeApp(FIREBASE_CONFIG);
+    const db    = getFirestore(fbApp);
+
+    const WelcomeScreen = window.PERIPLO_JOIN.createWelcomeScreen(React);   // instrucciones
+
+    const urlParams   = new URLSearchParams(window.location.search);
+    const QUIZ_ID     = urlParams.get('id')  || null;
+    const TEACHER_UID = urlParams.get('uid') || 'teacher_builder_001';
+    const STUDENT     = urlParams.get('student') === 'true';  // modo alumno: sin acceso al hub
+    // Modo pronunciación (?ph=1.1): el Dictado de la misión. No usa banco: arma 10 palabras
+    // del subtema (periplo-phonics.js), todas de dictado, con 2 parejas completas (hat y hate);
+    // al terminar cada una se ve su cara ("La A de cake"). Sin "No puedo escuchar ahora":
+    // sin audio no hay qué escribir.
+    // Desde el libro (?from=book&slot=…): terminar la ronda cumple el paso y se regresa al libro.
+    const BP = window.PERIPLO_BOOK_PROGRESS;
+    const FROM_BOOK = !!(BP && BP.ACTIVE);
+    const PH_SUB = urlParams.get('ph') && window.PERIPLO_PHONICS ? window.PERIPLO_PHONICS.getSubtopic(urlParams.get('ph')) : null;
+    const phonicsExercises = (sub) => {
+        const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+        const F = sub.faces, faceOf = {}, out = [];
+        F.forEach((f, i) => f.words.forEach(w => { faceOf[w] = i; }));
+        shuffle(sub.pairs || []).slice(0, 2).forEach(p => p.slice(0, 2).forEach((w, k) => { if (!out.includes(w)) { out.push(w); if (faceOf[w] == null) faceOf[w] = k; } }));
+        const quota = Math.ceil(10 / F.length);
+        F.forEach((f, i) => shuffle(f.words).forEach(w => { if (out.length < 10 && !out.includes(w) && out.filter(x => faceOf[x] === i).length < quota) out.push(w); }));
+        return shuffle(out).map(w => ({ phrase: '[' + w + ']', spanish: F[faceOf[w] ?? 0].label, mode: 'dictation' }));
+    };
+
+    const FRED = "Fredoka, 'Plus Jakarta Sans', sans-serif";
+    const NUN  = "Nunito, 'Plus Jakarta Sans', sans-serif";
+
+    // ── Tokens del portal del alumno ─────────────────────────────────────
+    // Copiados tal cual de student_portal.jsx. Si allá cambian, aquí también:
+    // el alumno pasa del portal al juego sin sentir que cambió de aplicación.
+    // El navegador pinta lo que queda FUERA del cuerpo (la safe area de iOS)
+    // con el fondo del <html>, no con el del <body>. Por eso abajo asomaba una
+    // franja blanca: el body si llevaba el tema, el html no. El color que toca
+    // el borde de la pantalla es la ultima parada del degradado.
+    const edgeColor = (bg) => {
+        const m = String(bg).match(/#[0-9a-fA-F]{3,8}/g);
+        return m ? m[m.length - 1] : bg;
+    };
+    const paintChrome = (bg) => {
+        const borde = edgeColor(bg);
+        try {
+            document.documentElement.style.background = borde;
+            document.body.style.background = bg;
+            let meta = document.querySelector('meta[name="theme-color"]');
+            if (!meta) { meta = document.createElement('meta'); meta.name = 'theme-color'; document.head.appendChild(meta); }
+            meta.setAttribute('content', borde);
+        } catch (e) {}
+    };
+
+    const THEMES = {
+        light: {
+            name: 'Day', dark: false,
+            bg: 'radial-gradient(120% 80% at 50% -10%, #FFF4DD 0%, #FCEAC9 55%, #F6DEB4 100%)',
+            ink: '#33303B', ink2: '#8A8295', faint: '#B6AEBC',
+            card: '#FFFFFF', cardSub: '#FBF4EA', line: 'rgba(50,40,30,0.08)',
+            cardEdge: '#EAD9BE',
+            cardShadow: '0 4px 0 #EAD9BE, 0 12px 22px rgba(150,110,50,0.12)',
+            softShadow: '0 8px 20px rgba(150,110,50,0.10)',
+            flame: { f: '#FF6A3D', e: '#D8431A' }, green: { f: '#22B26A', e: '#178A4F' },
+            blue:  { f: '#3B9BF0', e: '#1F73C9' }, yellow:{ f: '#FFC22E', e: '#E29400' },
+            purple:{ f: '#8B6CF0', e: '#6747D2' }, pink:  { f: '#FF5C8A', e: '#DB335F' },
+            navBg: 'rgba(255,255,255,0.92)', navEdge: 'rgba(50,40,30,0.07)',
+        },
+        dark: {
+            name: 'Night', dark: true,
+            bg: 'radial-gradient(120% 80% at 50% -10%, #2A2150 0%, #1B1638 50%, #120F26 100%)',
+            ink: '#FBF7FF', ink2: '#A79FC9', faint: '#6E668F',
+            card: '#2A2350', cardSub: '#221C44', line: 'rgba(255,255,255,0.09)',
+            cardEdge: '#15102E',
+            cardShadow: '0 4px 0 #15102E, 0 12px 24px rgba(0,0,0,0.4)',
+            softShadow: '0 10px 26px rgba(0,0,0,0.4)',
+            flame: { f: '#FF7A45', e: '#C9461C' }, green: { f: '#2ED27E', e: '#19914F' },
+            blue:  { f: '#54A9FF', e: '#2E72CC' }, yellow:{ f: '#FFCE3D', e: '#D89C00' },
+            purple:{ f: '#A98BFF', e: '#7553E0' }, pink:  { f: '#FF6E9E', e: '#D43E72' },
+            navBg: 'rgba(36,30,68,0.94)', navEdge: 'rgba(255,255,255,0.08)',
+        },
+    };
+    if (window.PERIPLO_SKY) window.PERIPLO_SKY.tint(THEMES);   // fondo = cielo de la hora del libro (periplo-sky.js)
+    const GLBL = { fontFamily: FRED, fontWeight: 600, fontSize: 11, letterSpacing: '.13em', textTransform: 'uppercase' };
+
+    const safeGet = (k, d) => { try { return localStorage.getItem(k) || d; } catch (e) { return d; } };
+    const safeSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+
+    // ── Iconos (trazo grueso: se ven a distancia y en pantalla proyectada) ──
+    const Ico = ({ d, size = 22, sw = 2.6, color = 'currentColor' }) => (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color}
+             strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round"><path d={d}/></svg>
+    );
+    const P_CHEV  = 'M9 6l6 6-6 6';
+    const P_BACK  = 'M15 6l-6 6 6 6';
+    const P_CHECK = 'M5 13l4 4L19 7';
+    const P_BULB  = 'M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.8 1 1.5 1 2.5h6c0-1 .3-1.7 1-2.5A6 6 0 0 0 12 3Z';
+    const P_PAUSE = 'M8 5v14M16 5v14';
+    const P_REDO  = 'M3 12a9 9 0 1 0 3-6.7M3 4v5h5';
+    const P_SOUND = 'M4 9v6h4l5 4V5L8 9H4Zm12 .5a4 4 0 0 1 0 5m2.5-7.5a7 7 0 0 1 0 10';
+
+    // ── Primitivos visuales ──────────────────────────────────────────────
+    // Van FUERA del componente a propósito: definidos adentro, su identidad
+    // cambiaría en cada render y React remontaría el subárbol — y aquí eso le
+    // quitaría el foco al input de captura, cerrando el teclado en móvil.
+    const Btn3D = ({ t, tone = 'purple', big, disabled, onClick, children, style, className = '' }) => {
+        const ac = t[tone] || t.purple;
+        return (
+            <button onClick={onClick} disabled={disabled} className={`g-btn ${className}`}
+                style={{
+                    '--c': ac.f, '--c2': ac.e,
+                    background: `linear-gradient(150deg, ${ac.f}, ${ac.e})`,
+                    border: 'none', cursor: 'pointer', color: '#fff',
+                    borderRadius: big ? 20 : 16, padding: big ? '16px 22px' : '12px 16px',
+                    fontFamily: FRED, fontWeight: 600, fontSize: big ? 19 : 15,
+                    display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 9,
+                    ...style
+                }}>{children}</button>
+        );
+    };
+
+    // Pantalla final, molde de Carriles y Chat: "Jugar de nuevo" en color
+    // arriba y "🏠 Volver al portal" debajo, mismo tamaño, en blanco.
+    const portalBtn = t => ({ width: '100%', background: t.card, color: t.ink, '--c': t.card, '--c2': t.cardEdge });
+
+    // Botón redondo del encabezado. 44px: el mínimo que un dedo acierta.
+    const RoundBtn = ({ t, onClick, label, children }) => (
+        <button onClick={onClick} aria-label={label} className="g-tile"
+            style={{
+                '--c2': t.cardEdge, width: 44, height: 44, borderRadius: 14, flexShrink: 0,
+                background: t.card, border: 'none', color: t.ink2, cursor: 'pointer',
+                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                fontFamily: FRED, fontWeight: 700, fontSize: 15
+            }}>{children}</button>
+    );
+
+    const Card = ({ t, children, style, innerRef }) => (
+        <div ref={innerRef} style={{
+            background: t.card, borderRadius: 24, padding: 18, boxShadow: t.cardShadow, ...style
+        }}>{children}</div>
+    );
+
+    // ── Economía de monedas ──────────────────────────────────────────────
+    const START_COINS    = 10;
+    const REWARD_CORRECT  = 5;
+    const HINT_COST       = 2;
+    const ERRORS_TO_HINT  = 3;  // errores seguidos en la misma letra → la Pista se ilumina y lo invita a pedirla
+    const ERRORS_TO_AUTO  = 5;  // … y si falla 2 más, se le cobra la pista solo y se le da la letra
+                                // (Israel 25-nov: antes a la 3ª se bloqueaba hasta pedir la Pista, y una
+                                // alumna que ya sabía la letra no la podía poner; ahora puede ignorar el aviso)
+
+    // Una letra es "auto" (pre-dada) si no es a-z: apóstrofes (don't, aren't),
+    // guiones, puntuación. Se muestran marcadas desde el inicio y NO se teclean.
+    const isAuto = (ch) => !/[a-zA-Z]/.test(ch);
+
+    // ── Audio (WebAudio, sin assets) ─────────────────────────────────────
+    const beep = (freq, dur, type = 'square', vol = 0.2) => {
+        try {
+            const ctx = new (window.AudioContext || window.webkitAudioContext)();
+            const o = ctx.createOscillator(), g = ctx.createGain();
+            o.connect(g); g.connect(ctx.destination);
+            o.frequency.value = freq; o.type = type;
+            g.gain.setValueAtTime(vol, ctx.currentTime);
+            g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
+            o.start(); o.stop(ctx.currentTime + dur);
+        } catch (e) {}
+    };
+    const playError   = () => beep(155, 0.18, 'square', 0.22);
+    const playCorrect = () => { beep(523, 0.13, 'sine', 0.2); setTimeout(() => beep(659, 0.18, 'sine', 0.2), 120); };
+
+    // Frase completa con [corchetes] marcando lo que se teclea. Los mazos viejos
+    // guardaban blank_part (siempre al inicio) + given_part (el resto) — se
+    // reconstruyen aquí como una frase con corchetes para que el juego sea idéntico.
+    const getPhraseRaw = (ex) => {
+        if (ex?.phrase) return ex.phrase;
+        const bp = ex?.blank_part || (ex?.english_tokens || []).join(' ') || '';
+        const gp = ex?.given_part || '';
+        if (!bp) return gp;
+        return gp ? `[${bp}] ${gp}` : `[${bp}]`;
+    };
+    const answerText = (ex) => getPhraseRaw(ex).replace(/[\[\]]/g, '');
+
+    // ── Modos: traducir (ves el español) · dictado (la oyes en inglés) ────
+    // El banco decide la mezcla en content.mix (motores/spell-the-phrase.md):
+    //   'translate' (default, los bancos viejos) · 'dictation' · 'alternate' · 'blocks'
+    // Un ejercicio con `mode` propio lo respeta siempre. ?mix= en la URL lo pisa (pruebas).
+    const MIXES = ['translate', 'dictation', 'alternate', 'blocks'];
+    const URL_MIX = MIXES.includes(urlParams.get('mix')) ? urlParams.get('mix') : null;
+    const modeFor = (mix, i, n) =>
+        mix === 'dictation' ? 'dictation'
+        : mix === 'alternate' ? (i % 2 ? 'dictation' : 'translate')
+        : mix === 'blocks' ? (i < Math.ceil(n / 2) ? 'translate' : 'dictation')
+        : 'translate';
+    // Se producen más de las que se juegan: `play` al azar, respetando el orden del banco
+    // (el orden lo pone quien arma el banco, por contenido). Los modos se reparten por
+    // posición DESPUÉS de elegir, así la mezcla siempre sale pareja.
+    const buildRound = (all, play, mix) => {
+        let list = all;
+        if (play && play < all.length) {
+            const keep = new Set([...all.keys()].sort(() => Math.random() - 0.5).slice(0, play));
+            list = all.filter((_, i) => keep.has(i));
+        }
+        return list.map((ex, i) => ({ ...ex, _mode: ex.mode || modeFor(mix, i, list.length) }));
+    };
+
+    const PHRASE_TOKEN_RE = /\[[^\]]+\]|[^\[\]\s]+/g;
+    const parsePhraseWords = (raw) => {
+        const words = [];
+        (raw.match(PHRASE_TOKEN_RE) || []).forEach(tok => {
+            if (tok.startsWith('[') && tok.endsWith(']')) {
+                tok.slice(1, -1).split(/\s+/).filter(Boolean).forEach(w => words.push({ text: w, isBlank: true }));
+            } else {
+                words.push({ text: tok, isBlank: false });
+            }
+        });
+        return words;
+    };
+
+    export default function SpellThePhraseApp() {
+        const [exercises, setExercises] = useState([]);
+        const [loading, setLoading]     = useState(true);
+        const [current, setCurrent]     = useState(0);
+        const [gameState, setGameState] = useState('welcome'); // welcome | playing | victory
+        const [coins, setCoins]         = useState(START_COINS);
+        const [score, setScore]         = useState(0);
+        // Banco completo + reglas de la partida: en ref, porque "Reiniciar" de la hoja de
+        // Pausa guarda el restart() del primer render y necesita leer lo cargado después.
+        const bankRef = useRef({ all: [], play: 0, mix: 'translate' });
+        const [mix, setMix]         = useState('translate');
+        const [bankMod, setBankMod] = useState(null);   // nivel del banco: A1 → instrucciones en español; A2+ en inglés
+        // "No puedo escuchar ahora": los dictados que falten se vuelven traducir.
+        const [noAudio, setNoAudio] = useState(false);
+
+        // Tema y tamaño comparten llave con student_portal: quien puso Night y
+        // letra grande allá, los trae puestos aquí sin volver a elegir.
+        const [themeKey, setThemeKey] = useState(() => safeGet('periplo-portal-theme', 'light'));
+        // El tema ya no se cambia desde el banner: vive en la hoja de Pausa
+        // (periplo-gamebar.js), la única superficie que TODOS los juegos comparten.
+        // Aquí solo se escucha lo que se decidió allá.
+        useEffect(() => {
+            const onTheme = e => setThemeKey(e.detail === 'dark' ? 'dark' : 'light');
+            window.addEventListener('periplo:theme', onTheme);
+            return () => window.removeEventListener('periplo:theme', onTheme);
+        }, []);
+        const t = THEMES[themeKey] || THEMES.light;
+
+        const [typedCount, setTypedCount] = useState(0);          // letras tecleables ya escritas (solo para pintar)
+        // Fuente de verdad real para decidir si una tecla es correcta. `typedCount` (state) se
+        // actualiza en el siguiente render; si el alumno teclea dos letras casi pegadas, el
+        // segundo evento puede disparar contra un closure viejo de processChar/acceptNext que
+        // todavía no vio el avance del primero, y esa letra se compara contra la posición
+        // anterior — sale "error" aunque haya tecleado bien. El ref se muta síncrono en el
+        // mismo evento, así que la tecla rápida siempre lee la posición real.
+        const typedCountRef = useRef(0);
+        const setTyped = useCallback((v) => { typedCountRef.current = v; setTypedCount(v); }, []);
+        const [hinted, setHinted]         = useState(new Set());  // índices tecleables revelados con pista
+        const [consErrors, setConsErrorsState] = useState(0);
+        const consErrRef = useRef(0);  // mismo motivo que typedCountRef: teclas rápidas leen el valor real
+        const setConsErrors = useCallback((v) => { consErrRef.current = v; setConsErrorsState(v); }, []);
+        const [flashTi, setFlashTi]       = useState(null);       // índice tecleable parpadeando rojo
+        const [done, setDone]             = useState(false);
+        const [shakeKey, setShakeKey]     = useState(0);
+        const [completedSet, setCompletedSet] = useState(new Set());
+
+        const advanceTimer  = useRef(null);
+        const inputRef      = useRef(null);
+        const scrollAreaRef = useRef(null);  // contenedor scrolleable del área de juego
+        const curSlotRef    = useRef(null);  // casilla activa (para llevarla a la vista)
+        const actionsRef    = useRef(null);  // fila de botones Pista/Siguiente
+        const [viewportH, setViewportH] = useState(null); // alto visible real — excluye el teclado
+        const focusInput   = () => { try { inputRef.current?.focus({ preventScroll: true }); } catch (e) { inputRef.current?.focus(); } };
+
+        useEffect(() => { safeSet('periplo-portal-theme', themeKey); }, [themeKey]);
+
+        useEffect(() => { paintChrome(t.bg); }, [t]);
+
+        // Estrellas (ver la ficha; igual en el Dictado de pronunciación): % de frases limpias =
+        // terminadas sin una sola letra equivocada ni pista. Saltada = no limpia.
+        // ≥90 % ⭐⭐⭐ · ≥70 % ⭐⭐ · terminar ⭐. En refs: processChar/acceptNext son callbacks
+        // que no se rehacen al cambiar de frase.
+        const dirtyRef = useRef(new Set());   // índices de frases con error o pista
+        const curRef = useRef(0); curRef.current = current;
+        const markDirty = () => dirtyRef.current.add(curRef.current);
+        const cleanCount = () => [...completedSet].filter(i => !dirtyRef.current.has(i)).length;
+        const starsN = gameState === 'victory' && BP ? BP.pctStars(cleanCount(), exercises.length) : 1;
+        useEffect(() => { if (gameState === 'victory' && FROM_BOOK) BP.markReto('spell-the-phrase', starsN); }, [gameState]);
+
+        const goBack = () => {
+            if (FROM_BOOK) { window.location.href = window.PERIPLO_HOME_URL; return; }
+            if (STUDENT) {
+                const S = window.PeriploSolo;
+                if (S && S.exit && ((S.isActive && S.isActive()) || (S.isStudent && S.isStudent()))) { S.exit(); return; }
+                window.location.href = 'student_portal.html';
+                return;
+            }
+            window.location.href = 'hub.html';
+        };
+
+        const resetExercise = useCallback(() => {
+            clearTimeout(advanceTimer.current);
+            setTyped(0); setHinted(new Set()); setConsErrors(0);
+            setFlashTi(null); setDone(false);
+        }, [setTyped]);
+
+        useEffect(() => {
+            const load = async () => {
+                try {
+                    let data, content = {};
+                    if (PH_SUB) {
+                        data = phonicsExercises(PH_SUB); content = { mix: 'dictation' };
+                    } else if (QUIZ_ID) {
+                        const snap = await getDoc(doc(db, `artifacts/periplo-app-v1/users/${TEACHER_UID}/quizzes`, QUIZ_ID));
+                        content = snap.exists() ? (snap.data().content || {}) : {};
+                        setBankMod(snap.exists() ? (snap.data().bank?.mod || null) : null);
+                        data = content.exercises || [];
+                    } else {
+                        const res = await fetch('spell-the-phrase.json');
+                        data = await res.json();
+                    }
+                    const m = URL_MIX || (MIXES.includes(content.mix) ? content.mix : 'translate');
+                    bankRef.current = { all: data, play: content.play || 0, mix: m };
+                    setMix(m);
+                    if (data.length) setExercises(buildRound(data, content.play || 0, m));
+                } catch (e) { console.error(e); }
+                setLoading(false);
+            };
+            load();
+        }, []);
+
+        useEffect(() => {
+            if (!exercises.length) return;
+            clearTimeout(advanceTimer.current);
+            setHinted(new Set()); setConsErrors(0); setFlashTi(null);
+            if (completedSet.has(current)) {
+                setDone(true); setTyped(9999);
+            } else {
+                setDone(false); setTyped(0);
+            }
+        }, [current, exercises]); // eslint-disable-line
+        useEffect(() => () => clearTimeout(advanceTimer.current), []);
+
+        // Mantener el teclado disponible mientras se juega
+        useEffect(() => {
+            if (gameState === 'playing' && !done) focusInput();
+        }, [gameState, current, done]);
+
+        // Alto visible real (excluye el teclado en pantalla). Mismo patrón que crossword.html:
+        // visualViewport ya descuenta el teclado en iOS/Android — lo usamos para que todo
+        // el layout (no solo un elemento) se re-acomode arriba del teclado, sin overlap.
+        useEffect(() => {
+            const vv = window.visualViewport;
+            if (!vv) return;
+            const onResize = () => setViewportH(vv.height);
+            vv.addEventListener('resize', onResize);
+            vv.addEventListener('scroll', onResize);
+            onResize();
+            return () => { vv.removeEventListener('resize', onResize); vv.removeEventListener('scroll', onResize); };
+        }, []);
+
+        // Mantiene la casilla activa dentro de una banda cómoda del área scrolleable:
+        // ni pegada al borde de abajo (donde no se ve la línea siguiente) ni tapada
+        // arriba. Cuando el renglón se corta y la escritura pasa al de abajo, la vista
+        // baja sola con aire de sobra — el alumno nunca da el paso extra de scrollear.
+        //
+        // Se scrollea el CONTENEDOR a mano en vez de usar scrollIntoView({block:'nearest'}):
+        // 'nearest' hace el movimiento mínimo, así que dejaba el renglón nuevo justo
+        // en el filo inferior (se sentía como que no bajaba), y además arrastra a todos
+        // los ancestros scrolleables, no solo a este.
+        const keepCurrentInView = useCallback(() => {
+            const box = scrollAreaRef.current, el = curSlotRef.current;
+            if (!box || !el) return;
+            const b = box.getBoundingClientRect(), e = el.getBoundingClientRect();
+            // El aire nunca pasa de 1/4 del alto visible: con el teclado abierto el
+            // área es muy baja y un margen fijo se comería la pantalla entera.
+            const cap = b.height / 4;
+            const padTop = Math.min(56, cap), padBot = Math.min(72, cap);
+            let delta = 0;
+            if (e.bottom > b.bottom - padBot)   delta = e.bottom - (b.bottom - padBot);
+            else if (e.top < b.top + padTop)    delta = e.top - (b.top + padTop);
+            if (Math.abs(delta) < 2) return;
+            box.scrollTo({ top: box.scrollTop + delta, behavior: 'smooth' });
+        }, []);
+
+        useEffect(() => {
+            if (gameState !== 'playing') return;
+            const id = requestAnimationFrame(() => {
+                // Frase nueva (o borrada hasta el inicio): hasta arriba, para que entren
+                // en cuadro el español con su emoji y el primer renglón de casillas.
+                if (typedCountRef.current === 0) scrollAreaRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+                else keepCurrentInView();
+            });
+            return () => cancelAnimationFrame(id);
+        }, [typedCount, current, viewportH, gameState, keepCurrentInView]);
+
+        // Al completar la frase, trae los botones Pista/Siguiente a la vista automáticamente.
+        useEffect(() => {
+            if (!done) return;
+            const id = setTimeout(() => {
+                actionsRef.current?.scrollIntoView({ block: 'end', behavior: 'smooth' });
+            }, 320);
+            return () => clearTimeout(id);
+        }, [done]);
+
+
+        const ex = exercises[current];
+        const phraseRaw = ex ? getPhraseRaw(ex) : '';
+
+        // Modelo de slots: palabras en orden → tecleables (dentro de [corchetes]) o texto dado.
+        // El blanco puede caer en cualquier posición de la frase (inicio, medio, final).
+        const model = useMemo(() => {
+            const words = parsePhraseWords(phraseRaw);
+            let ti = 0;
+            const typeable = [];
+            const grouped = words.map(w => {
+                if (!w.isBlank) return { isBlank: false, text: w.text };
+                const chars = w.text.split('').map(ch => {
+                    const auto = isAuto(ch);
+                    const slot = { ch, auto, ti: auto ? -1 : ti };
+                    if (!auto) { ti++; typeable.push(ch); }
+                    return slot;
+                });
+                return { isBlank: true, chars };
+            });
+            return { grouped, typeable, total: ti };
+        }, [phraseRaw]);
+
+        const total = model.total;
+
+        const doAdvance = useCallback(() => {
+            window.PERIPLO_AUDIO.stop();
+            const next = current + 1;
+            if (next >= exercises.length) setGameState('victory');
+            else setCurrent(next);
+        }, [current, exercises.length]);
+
+        // Lee la frase completa en inglés (mp3 de ElevenLabs si el ejercicio ya
+        // tiene audioUrl pregenerado por scripts/update-spell-audio.js; si no,
+        // cae a la voz del navegador para que nunca quede mudo).
+        // Sin audioUrl, periplo-audio busca la frase en periplo-voice-map.json (voz EST9).
+        const speakPhrase = (exObj, slow) => {
+            if (!exObj) return;
+            window.PERIPLO_AUDIO.speak(answerText(exObj), 'en-US', exObj.audioUrl, slow ? { rate: 0.75 } : null);
+        };
+        const mode = ex && ex._mode === 'dictation' && !noAudio ? 'dictation' : 'translate';
+
+        // Dictado: la frase suena sola al llegar (el tap de "¡A jugar!" o "Siguiente" es
+        // el gesto que el navegador pide para dejar sonar audio).
+        useEffect(() => {
+            if (gameState !== 'playing' || mode !== 'dictation' || completedSet.has(current)) return;
+            const id = setTimeout(() => speakPhrase(exercises[current]), 350);
+            return () => clearTimeout(id);
+        }, [gameState, current, exercises, mode]); // eslint-disable-line
+
+        const cantListen = () => { window.PERIPLO_AUDIO.stop(); setNoAudio(true); focusInput(); };
+
+        const completePhrase = useCallback(() => {
+            setDone(true);
+            setScore(s => s + 1);
+            setCoins(c => c + REWARD_CORRECT);
+            setCompletedSet(prev => new Set([...prev, current]));
+            playCorrect();
+            // Baja el teclado para que la oración entera quede a la vista mientras se lee.
+            try { inputRef.current?.blur(); } catch (e) {}
+            // deja que termine el ding de acierto antes de leer la frase
+            setTimeout(() => speakPhrase(exercises[current]), 350);
+        }, [current, exercises]);
+
+        // Acepta la siguiente letra correcta (teclado o pista). Lee/avanza typedCountRef, no el
+        // state — así una segunda tecla que llega antes del siguiente render ve la posición real.
+        const acceptNext = useCallback((viaHint) => {
+            if (typedCountRef.current >= total) return;
+            setConsErrors(0);
+            // Ojo: guardar el índice ANTES de avanzar. El updater de setHinted corre después,
+            // cuando el ref ya apunta a la letra siguiente (así se pintaba amarilla la que seguía).
+            const idx = typedCountRef.current;
+            if (viaHint) { setHinted(prev => new Set([...prev, idx])); markDirty(); }
+            const next = typedCountRef.current + 1;
+            setTyped(next);
+            if (next >= total) completePhrase();
+        }, [total, completePhrase, setTyped]);
+
+        // Procesa una tecla-letra contra la posición esperada (mismo motivo: typedCountRef, no state)
+        const processChar = useCallback((ch) => {
+            if (done || typedCountRef.current >= total) return;
+            const expected = model.typeable[typedCountRef.current];
+            if (expected === undefined) return;
+            if (ch.toLowerCase() === expected.toLowerCase()) {
+                acceptNext(false);
+            } else {
+                playError();
+                markDirty();
+                setShakeKey(n => n + 1);
+                setFlashTi(typedCountRef.current);
+                setTimeout(() => setFlashTi(null), 320);
+                const n = consErrRef.current + 1;
+                setConsErrors(n);
+                if (n === ERRORS_TO_HINT) {
+                    // A la 3ª baja el teclado: si no, tapa la invitación y el botón de Pista
+                    // y el alumno nunca los ve. Tocar la caja lo vuelve a abrir.
+                    try { inputRef.current?.blur(); } catch (e) {}
+                    setTimeout(() => { try { actionsRef.current?.scrollIntoView({ block: 'end', behavior: 'smooth' }); } catch (e) {} }, 350);
+                }
+                if (n >= ERRORS_TO_AUTO) {
+                    // 5 seguidos: se le cobra la pista (si le alcanza) y se le da la letra para que avance.
+                    setCoins(c => Math.max(0, c - HINT_COST));
+                    acceptNext(true);
+                }
+            }
+        }, [done, total, model, acceptNext]);
+
+        const handleBackspace = useCallback(() => {
+            if (typedCountRef.current > 0) {
+                const removed = typedCountRef.current - 1;
+                setTyped(removed);
+                setHinted(prev => { const n = new Set(prev); n.delete(removed); return n; });
+                setConsErrors(0);
+            }
+        }, [setTyped]);
+
+        // Captura desde el input oculto (funciona en móvil y desktop)
+        const onCaptureChange = (e) => {
+            const it = e.nativeEvent && e.nativeEvent.inputType;
+            if (it === 'deleteContentBackward') { handleBackspace(); e.target.value = ''; return; }
+            const v = e.target.value || '';
+            const c = v.slice(-1);
+            if (c && /[a-zA-Z]/.test(c)) processChar(c);
+            e.target.value = '';
+        };
+        const onCaptureKeyDown = (e) => {
+            if (e.key === 'Backspace') { e.preventDefault(); handleBackspace(); }
+        };
+
+        const handleHint = () => {
+            if (done || coins < HINT_COST || typedCount >= total) return;
+            setCoins(c => c - HINT_COST);
+            acceptNext(true);
+            focusInput();
+        };
+
+        const handleSkip = () => { clearTimeout(advanceTimer.current); doAdvance(); focusInput(); };
+
+        // Teclado físico: con la frase en verde, Enter = "Siguiente" (sin ir al ratón).
+        // Escucha en window porque al completar se le quita el foco al input. Si el foco
+        // está en un botón, el Enter ya lo "clickea" el navegador: no avanzar dos veces.
+        const skipRef = useRef(handleSkip);
+        skipRef.current = handleSkip;
+        useEffect(() => {
+            if (!done || gameState !== 'playing') return;
+            const onKey = (e) => {
+                if (e.key !== 'Enter' || e.repeat || e.target?.tagName === 'BUTTON') return;
+                e.preventDefault();
+                skipRef.current();
+            };
+            window.addEventListener('keydown', onKey);
+            return () => window.removeEventListener('keydown', onKey);
+        }, [done, gameState]);
+        const handleBack = () => { if (current <= 0) return; clearTimeout(advanceTimer.current); window.PERIPLO_AUDIO.stop(); setCurrent(c => c - 1); setTimeout(focusInput, 60); };
+
+        const startGame = () => { setGameState('playing'); setTimeout(focusInput, 60); };
+
+        const restart = () => {
+            clearTimeout(advanceTimer.current);
+            window.PERIPLO_AUDIO.stop();
+            // Partida nueva = otra selección al azar: rejugar se siente distinto.
+            const b = bankRef.current;
+            if (b.all.length) setExercises(buildRound(b.all, b.play, b.mix));
+            setNoAudio(false);
+            setCurrent(0); setScore(0); setCoins(START_COINS); setGameState('playing');
+            setCompletedSet(new Set());
+            dirtyRef.current = new Set();
+            setTimeout(focusInput, 60);
+        };
+        // "Reiniciar" de la hoja de Pausa rehace la partida con el mazo ya cargado,
+        // en vez de recargar la página entera.
+        useEffect(() => { window.PeriploGamebar && window.PeriploGamebar.onRestart(restart); }, []);
+
+        // ── Pantallas ────────────────────────────────────────────────────
+        if (loading) return (
+            <div style={{ height: '100dvh', background: t.bg, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <div style={{ width: 46, height: 46, borderRadius: '50%', border: `5px solid ${t.line}`, borderTopColor: t.purple.f, animation: 'spin 1s linear infinite' }}/>
+                <style>{'@keyframes spin{to{transform:rotate(360deg)}}'}</style>
+            </div>
+        );
+
+        // INSTRUCCIONES (welcome) — ya viene con el diseño del portal
+        if (gameState === 'welcome') return (
+            <WelcomeScreen
+                emoji="⌨️" title="Spell the Phrase" subtitle={PH_SUB ? `Dictado · ${PH_SUB.id}` : "Escríbela letra por letra"} accent="purple"
+                rules={PH_SUB ? [
+                    { e: '🎧', t: <><b>Escucha la palabra</b> y escríbela letra por letra. 🐢 la dice más lento.</> },
+                    { e: '👂', t: <>Fíjate en cómo suena: {PH_SUB.faces.map(f => f.label.charAt(0).toLowerCase() + f.label.slice(1)).join(' o ')}. Al terminar te decimos cuál era.</> },
+                    { e: '🪙', t: <>Empiezas con <b>{START_COINS} monedas</b>. Cada palabra bien te da <b>+{REWARD_CORRECT}</b>.</> },
+                    { e: '💡', t: <>¿Atorado? La <b>Pista</b> te da una letra (−{HINT_COST} 🪙). Si fallas {ERRORS_TO_AUTO} veces la misma letra, te la damos (y se cobra).</> },
+                ] : (bankMod && bankMod !== 'A1') ? [
+                    mix === 'translate'
+                        ? { e: '⌨️', t: <>Read the phrase in Spanish and <b>type it in English</b>.</> }
+                        : mix === 'dictation'
+                        ? { e: '🎧', t: <><b>Listen and type the phrase.</b> 🐢 plays it slower.</> }
+                        : { e: '🎧', t: <>Some come <b>in Spanish</b> (translate them), others <b>you hear</b> (type them).</> },
+                    ...(mix === 'translate' ? [] : [{ e: '🔇', t: <>Can't listen right now? Tap <b>No puedo escuchar ahora</b>.</> }]),
+                    { e: '🪙', t: <>You start with <b>{START_COINS} coins</b>. Each correct phrase: <b>+{REWARD_CORRECT}</b>.</> },
+                    { e: '💡', t: <>Stuck? <b>Hint</b> = one letter (−{HINT_COST} 🪙).</> },
+                    { e: '✍️', t: <>Apostrophes are already in place (<i>don't</i>). Don't type them.</> },
+                ] : [
+                    mix === 'translate'
+                        ? { e: '⌨️', t: <>Lee la frase en español y <b>escríbela en inglés</b>.</> }
+                        : mix === 'dictation'
+                        ? { e: '🎧', t: <><b>Escucha la frase y escríbela.</b> 🐢 la dice más lento.</> }
+                        : { e: '🎧', t: <>Unas vienen <b>en español</b> (tradúcelas) y otras <b>las escuchas</b> (escríbelas).</> },
+                    ...(mix === 'translate' ? [] : [{ e: '🔇', t: <>¿No puedes oír ahora? Toca <b>No puedo escuchar ahora</b>.</> }]),
+                    { e: '🪙', t: <>Empiezas con <b>{START_COINS} monedas</b>. Cada frase bien: <b>+{REWARD_CORRECT}</b>.</> },
+                    { e: '💡', t: <>¿Atorado? <b>Pista</b> = una letra (−{HINT_COST} 🪙).</> },
+                    { e: '✍️', t: <>Los apóstrofos ya están puestos (<i>don't</i>). No los escribas.</> },
+                ]}
+                heading={(!PH_SUB && bankMod && bankMod !== 'A1') ? 'How to play' : undefined}
+                cta={(!PH_SUB && bankMod && bankMod !== 'A1') ? "Got it, let's play!" : undefined} onStart={startGame} />
+        );
+
+        // VICTORIA + repaso
+        if (gameState === 'victory') return (
+            <div style={{ height: '100dvh', background: t.bg, display: 'flex', flexDirection: 'column' }}>
+                <div style={{ flexShrink: 0, textAlign: 'center', paddingTop: 'max(12px, calc(env(safe-area-inset-top, 0px) + 20px))', paddingRight: 20, paddingBottom: 12, paddingLeft: 20 }}>
+                    <div style={{ fontSize: 52, lineHeight: 1 }}>🏆</div>
+                    <h2 style={{ fontFamily: FRED, fontWeight: 700, fontSize: 28, color: t.ink, marginTop: 8 }}>¡Completado!</h2>
+                    <p style={{ fontFamily: NUN, fontWeight: 700, fontSize: 14, color: t.ink2, marginTop: 6 }}>
+                        Correctas: <b style={{ color: t.green.f }}>{score}</b> / {exercises.length}
+                        <span style={{ color: t.faint }}> · </span>
+                        <b style={{ color: t.purple.f }}>🪙 {coins}</b>
+                    </p>
+                    {BP && (
+                        <div style={{ marginTop: 10 }}>
+                            <p aria-label={`${starsN} de 3 estrellas`} style={{ fontSize: 30, lineHeight: 1, letterSpacing: 4 }}>
+                                {[0, 1, 2].map(i => <span key={i} style={{ opacity: i < starsN ? 1 : .2, filter: i < starsN ? 'none' : 'grayscale(1)' }}>⭐</span>)}
+                            </p>
+                            <p style={{ fontFamily: NUN, fontWeight: 700, fontSize: 12.5, color: t.ink2, marginTop: 6, lineHeight: 1.45 }}>
+                                {BP.pctWhy(starsN, n => `escribe ${n} frases sin una letra equivocada y sin pista`)}
+                            </p>
+                        </div>
+                    )}
+                </div>
+
+                <div className="custom-scrollbar" style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '0 16px', maxWidth: 560, width: '100%', margin: '0 auto' }}>
+                    <p style={{ ...GLBL, color: t.faint, margin: '0 0 8px 4px' }}>Repaso de frases</p>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 10, paddingBottom: 16 }}>
+                        {exercises.map((e, i) => (
+                            <Card key={i} t={t} style={{ padding: 14, display: 'flex', alignItems: 'center', gap: 12 }}>
+                                {e.imageData
+                                    ? <img src={e.imageData} alt="" draggable="false" style={{ width: 44, height: 44, borderRadius: 12, objectFit: 'cover', flexShrink: 0, border: `2px solid ${t.line}` }}/>
+                                    : <span style={{ fontSize: 26, flexShrink: 0 }}>{e.emoji || '📝'}</span>}
+                                <div style={{ minWidth: 0, flex: 1 }}>
+                                    <p style={{ fontFamily: NUN, fontWeight: 700, fontSize: 12, color: t.ink2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{e.spanish}</p>
+                                    <p style={{ fontFamily: FRED, fontWeight: 600, fontSize: 15, color: t.ink, lineHeight: 1.25 }}>{answerText(e)}</p>
+                                </div>
+                                <button onClick={() => speakPhrase(e)} aria-label="Escuchar" className="g-tile"
+                                    style={{
+                                        '--c2': t.cardEdge, flexShrink: 0, width: 44, height: 44, borderRadius: 14,
+                                        background: t.cardSub, border: 'none', color: t.purple.f, cursor: 'pointer',
+                                        display: 'flex', alignItems: 'center', justifyContent: 'center'
+                                    }}>
+                                    <Ico d={P_SOUND} size={20} sw={2.4}/>
+                                </button>
+                            </Card>
+                        ))}
+                    </div>
+                </div>
+
+                <div style={{ flexShrink: 0, paddingTop: 12, paddingRight: 16, paddingLeft: 16, paddingBottom: 'max(20px, env(safe-area-inset-bottom))', maxWidth: 380, width: '100%', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 10 }}>
+                    <Btn3D t={t} tone="purple" big onClick={restart} style={{ width: '100%' }}>Jugar de nuevo</Btn3D>
+                    {FROM_BOOK && <Btn3D t={t} big onClick={goBack} style={portalBtn(t)}>🏠 Volver al portal</Btn3D>}
+                    {STUDENT && !FROM_BOOK && window.PeriploSolo && (
+                        <Btn3D t={t} tone="green" big onClick={() => window.PeriploSolo.complete()} style={window.PeriploSolo.isActive() ? { width: '100%' } : portalBtn(t)}>
+                            {window.PeriploSolo.isActive() ? '🎉 Reclamar premio' : '🏠 Volver al portal'}
+                        </Btn3D>
+                    )}
+                    {!FROM_BOOK && <button onClick={goBack} style={{ width: '100%', border: 'none', background: 'transparent', cursor: 'pointer', padding: 10, fontFamily: NUN, fontWeight: 800, fontSize: 13, color: t.ink2 }}>
+                        {STUDENT ? 'Volver al portal' : 'Salir al hub'}
+                    </button>}
+                </div>
+            </div>
+        );
+
+        if (!ex) return null;
+
+        const progress = (current / exercises.length) * 100;
+        const hintGlows = consErrors >= ERRORS_TO_HINT && !done;
+        const hintDisabled = done || coins < HINT_COST || typedCount >= total;
+        const nudge = hintGlows && !hintDisabled;  // a la 3ª: invitarlo a la Pista (sin bloquear)
+
+        // visualViewport ya descuenta el teclado en pantalla: el caparazón mide
+        // exactamente lo visible, así que nada queda debajo del teclado.
+        const shellH = viewportH ? `${viewportH}px` : '100dvh';
+
+        return (
+            <div style={{ width: '100%', height: shellH, background: t.bg, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}
+                 onClick={() => { if (!done) focusInput(); }}>
+
+                {/* ENCABEZADO — único elemento con el inset de la isla */}
+                <header style={{
+                    flexShrink: 0, display: 'flex', alignItems: 'center', gap: 10,
+                    paddingTop: 'max(12px, calc(env(safe-area-inset-top, 0px) + 20px))', paddingRight: 14, paddingBottom: 12, paddingLeft: 14, background: t.navBg,
+                    borderBottom: `1px solid ${t.navEdge}`, backdropFilter: 'blur(8px)'
+                }}>
+                    <button onClick={(e) => { e.stopPropagation(); goBack(); }} aria-label="Volver al portal" className="g-tile"
+                        style={{
+                            '--c2': t.purple.e, width: 44, height: 44, flexShrink: 0, borderRadius: 14, border: 'none',
+                            background: `linear-gradient(150deg, ${t.purple.f}, ${t.purple.e})`, cursor: 'pointer',
+                            display: 'flex', alignItems: 'center', justifyContent: 'center',
+                            color: '#fff', fontFamily: FRED, fontWeight: 700, fontSize: 19
+                        }}>P</button>
+
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                        <p style={{ fontFamily: FRED, fontWeight: 700, fontSize: 17, color: t.ink, lineHeight: 1.1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            Spell the Phrase
+                        </p>
+                        <p style={{ fontFamily: NUN, fontWeight: 700, fontSize: 12, color: t.ink2, marginTop: 2 }}>
+                            {PH_SUB ? `Dictado · ${PH_SUB.id} ${PH_SUB.title}` : 'Escríbela letra por letra'}
+                        </p>
+                    </div>
+
+                    <div style={{
+                        flexShrink: 0, height: 44, display: 'flex', alignItems: 'center', gap: 5, padding: '0 13px',
+                        borderRadius: 14, background: t.card, boxShadow: `0 3px 0 ${t.cardEdge}`,
+                        fontFamily: FRED, fontWeight: 700, fontSize: 16, color: t.ink
+                    }}>🪙 {coins}</div>
+
+
+
+                    <RoundBtn t={t} onClick={(e) => { e.stopPropagation(); window.PeriploGamebar && window.PeriploGamebar.open(); }} label="Pausa">
+                        <Ico d={P_PAUSE} size={20} sw={3} color={t.ink2}/>
+                    </RoundBtn>
+                </header>
+
+                {/* PROGRESO + navegación entre frases */}
+                <div style={{ flexShrink: 0, padding: '10px 16px 6px', background: t.navBg }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 7 }}>
+                        <span style={{ ...GLBL, fontSize: 10, color: t.faint }}>Frase {current + 1} de {exercises.length}</span>
+                        <span style={{ display: 'flex', alignItems: 'center', gap: 4, color: t.green.f }}>
+                            <Ico d={P_CHECK} size={14} sw={3}/>
+                            <span style={{ fontFamily: FRED, fontWeight: 700, fontSize: 13 }}>{score}</span>
+                        </span>
+                        <span style={{ marginLeft: 'auto', display: 'flex', gap: 6 }}>
+                            {current > 0 && (
+                                <button onClick={(e) => { e.stopPropagation(); handleBack(); }} aria-label="Frase anterior" className="g-tile"
+                                    style={{
+                                        '--c2': t.cardEdge, height: 34, padding: '0 12px 0 9px', borderRadius: 11, background: t.card,
+                                        border: `2px solid ${t.line}`, color: t.ink2, cursor: 'pointer',
+                                        display: 'flex', alignItems: 'center', gap: 4,
+                                        fontFamily: FRED, fontWeight: 600, fontSize: 13
+                                    }}>
+                                    <Ico d={P_BACK} size={16} sw={3}/> Anterior
+                                </button>
+                            )}
+                        </span>
+                    </div>
+                    <div style={{ height: 10, borderRadius: 999, background: t.cardSub, overflow: 'hidden' }}>
+                        <div style={{ height: '100%', width: `${progress}%`, borderRadius: 999, background: `linear-gradient(90deg, ${t.purple.f}, ${t.purple.e})`, transition: 'width .5s' }}/>
+                    </div>
+                </div>
+
+                {/* CUERPO */}
+                <div ref={scrollAreaRef} className="custom-scrollbar"
+                     style={{ flex: 1, minHeight: 0, overflowY: 'auto', width: '100%', maxWidth: 560, margin: '0 auto', padding: '14px 16px 8px', display: 'flex', flexDirection: 'column', gap: 14 }}>
+
+                    {/* DICTADO: la frase se oye; el español aparece solo al terminarla */}
+                    {mode === 'dictation' && (
+                    <div style={{ flexShrink: 0 }}>
+                        <p style={{ ...GLBL, fontSize: 10, color: t.faint, textAlign: 'center', marginBottom: 8 }}>Escúchala y escríbela</p>
+                        <Card t={t} style={{ textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}>
+                            <div style={{ display: 'flex', gap: 12, justifyContent: 'center' }}>
+                                <Btn3D t={t} tone="purple" big onClick={(e) => { e.stopPropagation(); speakPhrase(ex); focusInput(); }} style={{ fontSize: 17 }}>
+                                    <Ico d={P_SOUND} size={22} sw={2.6}/> Escuchar
+                                </Btn3D>
+                                <Btn3D t={t} tone="blue" big onClick={(e) => { e.stopPropagation(); speakPhrase(ex, true); focusInput(); }} style={{ fontSize: 17 }}>
+                                    🐢 Lento
+                                </Btn3D>
+                            </div>
+                            {done
+                                ? <p style={{ fontFamily: FRED, fontWeight: 600, fontSize: 19, color: t.ink2, lineHeight: 1.25 }}>{ex.spanish}</p>
+                                : PH_SUB ? null : <button onClick={(e) => { e.stopPropagation(); cantListen(); }}
+                                    style={{ border: 'none', background: 'transparent', cursor: 'pointer', padding: 6, fontFamily: NUN, fontWeight: 800, fontSize: 13, color: t.ink2, textDecoration: 'underline' }}>
+                                    🎧 No puedo escuchar ahora
+                                  </button>}
+                        </Card>
+                    </div>
+                    )}
+
+                    {/* TRADUCIR: LA FRASE EN ESPAÑOL */}
+                    {mode === 'translate' && (
+                    <div style={{ flexShrink: 0 }}>
+                        <p style={{ ...GLBL, fontSize: 10, color: t.faint, textAlign: 'center', marginBottom: 8 }}>Tradúcela al inglés</p>
+                        <Card t={t} style={{ textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 }}>
+                            {ex.imageData ? (
+                                <img src={ex.imageData} alt="" draggable="false"
+                                     style={{ width: 72, height: 72, borderRadius: 18, objectFit: 'cover', border: `2px solid ${t.line}` }}/>
+                            ) : ex.emoji ? (
+                                <span style={{ fontSize: 42, lineHeight: 1 }}>{ex.emoji}</span>
+                            ) : null}
+                            <p style={{ fontFamily: FRED, fontWeight: 600, fontSize: 23, color: t.ink, lineHeight: 1.25 }}>{ex.spanish}</p>
+                        </Card>
+                    </div>
+                    )}
+
+                    {/* ÁREA DE RESPUESTA (input de captura encima para abrir teclado en móvil) */}
+                    <div style={{ flexShrink: 0 }}>
+                        <p style={{ ...GLBL, fontSize: 10, color: t.faint, textAlign: 'center', marginBottom: 8 }}>Tu respuesta · toca para escribir</p>
+
+                        {/* Caja de borde estable — NUNCA se remonta, así el input no pierde el foco al fallar */}
+                        <div style={{
+                            position: 'relative', borderRadius: 22, transition: 'border-color .2s, background .2s',
+                            border: `3px solid ${done ? t.green.f + '88' : flashTi !== null ? t.flame.f + '88' : t.line}`,
+                            background: done ? t.green.f + '14' : flashTi !== null ? t.flame.f + '14' : t.card,
+                            boxShadow: t.cardShadow
+                        }}>
+                            {/* Input oculto: dispara el teclado en móvil y captura las teclas. Fuera del nodo que se remonta.
+                                Envuelto en <form autoComplete="off"> porque Chrome/Safari ignoran el autocomplete=off
+                                de un input suelto fuera de un <form> y igual ofrecen tarjetas/direcciones guardadas
+                                sobre el teclado; los data-*ignore apagan además los gestores de contraseñas. */}
+                            <form autoComplete="off" onSubmit={(e) => e.preventDefault()} className="contents">
+                                <input
+                                    ref={inputRef}
+                                    className="capture-input"
+                                    type="text"
+                                    name="spell-answer"
+                                    inputMode="text"
+                                    autoCapitalize="off"
+                                    autoCorrect="off"
+                                    autoComplete="off"
+                                    spellCheck={false}
+                                    aria-label="Escribe tu respuesta"
+                                    data-lpignore="true"
+                                    data-1p-ignore="true"
+                                    data-bwignore="true"
+                                    data-form-type="other"
+                                    onChange={onCaptureChange}
+                                    onKeyDown={onCaptureKeyDown}
+                                />
+                            </form>
+
+                            {/* Solo lo visual se remonta con key para reproducir el shake — el input queda intacto */}
+                            <div key={shakeKey}
+                                 className={`${flashTi !== null ? 'animate-shake' : ''} ${done ? 'animate-pop' : ''}`}
+                                 style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'center', gap: '12px 16px', padding: '18px 12px', pointerEvents: 'none' }}>
+                                {(() => {
+                                    // Agrupa palabras "dadas" consecutivas en un solo bloque de texto,
+                                    // y cada palabra tecleable conserva su propio grupo de casillas —
+                                    // así el blanco puede caer en cualquier posición de la frase.
+                                    const segs = [];
+                                    let buf = [];
+                                    model.grouped.forEach((w, i) => {
+                                        if (w.isBlank) {
+                                            if (buf.length) { segs.push({ type: 'text', text: buf.join(' '), key: `t${i}` }); buf = []; }
+                                            segs.push({ type: 'blank', word: w, key: `b${i}` });
+                                        } else {
+                                            buf.push(w.text);
+                                        }
+                                    });
+                                    if (buf.length) segs.push({ type: 'text', text: buf.join(' '), key: 'tEnd' });
+
+                                    return segs.map(seg => seg.type === 'text' ? (
+                                        <span key={seg.key} style={{ fontFamily: NUN, fontWeight: 700, fontSize: 17, color: t.ink2, paddingBottom: 6 }}>{seg.text}</span>
+                                    ) : (
+                                        (() => {
+                                        // Palabras largas ("understand"): las casillas se encogen para que la palabra
+                                        // quepa en el ancho de la tarjeta; antes la U y la D se salían de la pantalla.
+                                        // Ancho útil = pantalla (tope 560) − ~70px de márgenes y bordes. Israel, 25-nov-2026.
+                                        const nAll  = seg.word.chars.length;
+                                        const nType = seg.word.chars.filter(c => !c.auto).length || 1;
+                                        const gap   = nAll >= 9 ? 3 : 5;
+                                        const fixed = 70 + (nAll - nType) * 16 + (nAll - 1) * gap;
+                                        const sw    = `min(34px, calc((min(100vw, 560px) - ${fixed}px) / ${nType}))`;
+                                        const fs    = nType >= 9 ? 17 : 20;
+                                        return (
+                                        <div key={seg.key} style={{ display: 'flex', gap, alignItems: 'flex-end', maxWidth: '100%' }}>
+                                            {seg.word.chars.map((slot, ci) => {
+                                                if (slot.auto) {
+                                                    return (
+                                                        <span key={ci} className="letter-slot"
+                                                            style={{
+                                                                display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+                                                                width: 16, height: 48, fontFamily: FRED, fontWeight: 700, fontSize: 21, color: t.ink2
+                                                            }}>{slot.ch}</span>
+                                                    );
+                                                }
+                                                const ti      = slot.ti;
+                                                const filled  = ti < typedCount || done;
+                                                const isCur   = !done && ti === typedCount;
+                                                const isHint  = hinted.has(ti);
+                                                const isFlash = flashTi === ti;
+
+                                                // Casilla de 34×48: la de antes medía 28×40 y con letra
+                                                // grande se encimaba con la de al lado.
+                                                let bg = t.cardSub, fg = t.ink, bd = t.cardEdge, bw = 2;
+                                                if (done && filled)        { bg = t.green.f + '22'; fg = t.green.f; bd = t.green.f + '77'; }
+                                                else if (isFlash)          { bg = t.flame.f + '2A'; fg = t.flame.f; bd = t.flame.f; }
+                                                else if (isHint && filled) { bg = t.yellow.f + '2A'; fg = t.yellow.e; bd = t.yellow.f; }
+                                                else if (filled)           { bg = t.card; fg = t.ink; bd = t.cardEdge; }
+                                                else if (isCur)            { bg = t.card; fg = t.ink; bd = t.purple.f; bw = 3; }
+
+                                                return (
+                                                    <span key={ci} ref={isCur ? curSlotRef : null} className="letter-slot"
+                                                        style={{
+                                                            display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+                                                            width: sw, flexShrink: 0, height: 48, borderRadius: nType >= 9 ? 9 : 12,
+                                                            background: bg, color: fg, border: `${bw}px solid ${bd}`,
+                                                            boxShadow: isCur ? `0 0 0 4px ${t.purple.f}33` : 'none',
+                                                            fontFamily: FRED, fontWeight: 700, fontSize: fs, textTransform: 'uppercase'
+                                                        }}>
+                                                        {filled
+                                                            ? slot.ch
+                                                            : isCur
+                                                                ? <span className="animate-blink" style={{ color: t.purple.f, fontWeight: 400, fontSize: 22 }}>|</span>
+                                                                : ''}
+                                                    </span>
+                                                );
+                                            })}
+                                        </div>
+                                        );
+                                        })()
+                                    ));
+                                })()}
+                            </div>
+                        </div>
+
+                        {/* Solo ocupa lugar al acertar: antes reservaba 44px invisibles y los botones
+                            quedaban muy lejos de las casillas. */}
+                        {done && <div className="animate-pop" style={{
+                            display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12, marginTop: 10, height: 44
+                        }}>
+                            <span style={{ fontFamily: FRED, fontWeight: 600, fontSize: 15, color: t.green.f }}>¡Correcto! +{REWARD_CORRECT} 🪙</span>
+                            <button onClick={(e) => { e.stopPropagation(); speakPhrase(ex); }} className="g-tile"
+                                style={{
+                                    '--c2': t.cardEdge, height: 40, padding: '0 14px', borderRadius: 13,
+                                    background: t.card, border: `2px solid ${t.line}`, color: t.ink, cursor: 'pointer',
+                                    display: 'inline-flex', alignItems: 'center', gap: 7,
+                                    fontFamily: FRED, fontWeight: 600, fontSize: 14
+                                }}>
+                                <Ico d={P_SOUND} size={17} sw={2.4} color={t.purple.f}/> Escuchar
+                            </button>
+                        </div>}
+                    </div>
+
+                    {nudge ? (
+                        <p style={{ flexShrink: 0, fontFamily: FRED, fontWeight: 600, fontSize: 15, color: t.yellow.e, textAlign: 'center' }}>
+                            💡 ¿Atorado? Pide una pista 👇 Si fallas {ERRORS_TO_AUTO - consErrors} más, te la doy.
+                        </p>
+                    ) : !done && (
+                        <p style={{ flexShrink: 0, ...GLBL, fontSize: 10, color: t.faint, textAlign: 'center' }}>
+                            Borrar: ← · Los apóstrofes ya están puestos
+                        </p>
+                    )}
+
+                    {/* BOTONES — pegados al resto del juego, no anclados al borde de la pantalla */}
+                    <div ref={actionsRef} style={{ flexShrink: 0, display: 'flex', gap: 12, marginTop: 2, paddingBottom: 'max(20px, env(safe-area-inset-bottom))' }}>
+                        <Btn3D t={t} tone={hintGlows ? 'yellow' : 'blue'} big
+                            className={hintGlows ? 'pulse-hint' : ''}
+                            disabled={hintDisabled}
+                            onClick={(e) => { e.stopPropagation(); handleHint(); }}
+                            style={{ flex: 1, '--glow': (hintGlows ? t.yellow.f : t.blue.f) + '55', color: hintGlows ? '#3a2b00' : '#fff', fontSize: 16 }}>
+                            <Ico d={P_BULB} size={19} sw={2.6}/> Pista −{HINT_COST}
+                        </Btn3D>
+                        <Btn3D t={t} tone={done ? 'green' : 'purple'} big
+                            onClick={(e) => { e.stopPropagation(); handleSkip(); }}
+                            style={{ flex: 1, fontSize: 16 }}>
+                            {done ? <>Siguiente <Ico d={P_CHEV} size={19} sw={3}/></> : 'Saltar'}
+                        </Btn3D>
+                    </div>
+                </div>
+            </div>
+        );
+    }
+
+    const root = createRoot(document.getElementById('root'));
+    root.render(<SpellThePhraseApp />);
+</script>
+    <script src="periplo-gamebar.js"></script>
+</body>
+</html>
