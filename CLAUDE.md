@@ -43,7 +43,7 @@ Lo que **sí** se queda igual: la **escalera de cómo reconoces** (lo entiendes 
 - Runtime compartido en la raíz (copiado de Periplo el 12-dic): `periplo-gamebar.js` (hoja de Pausa), `periplo-sound.js`, `periplo-audio.js`, `periplo-join.js`, `periplo-grammar.js`, `periplo-sky.js`, `periplo-config.js`, `periplo.css`. Ya son de aquí: se pueden cambiar sin tocar Periplo.
 - Avance del alumno en el navegador (`localStorage`: `hg-name`, `hg-progress`). Firebase = el mismo proyecto de Periplo (`proyecto-periplo`), solo para el audio (Storage `tts-cache/`) y el Party.
 - Voz de Israel: `node scripts/holyguac-voz.mjs` (necesita `ELEVENLABS_API_KEY` en el entorno; `cd scripts && npm install` la primera vez).
-- Deploy: Vercel, `vercel.json` manda `/` a `/es/libro.html` (ver relevo § Mudanza).
+- Deploy: Vercel, **https://holy-guac.vercel.app** (cada push a `main` publica); `vercel.json` manda `/` a `/es/libro.html`. Las alumnas todavía entran por la copia de Periplo (ver relevo § Mudanza).
 
 ## Git
 

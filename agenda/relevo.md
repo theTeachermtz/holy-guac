@@ -6,13 +6,12 @@
 
 ## Mudanza (de Periplo a este repo)
 
-**Estado:** 12-dic-2026: carpeta `J:\holy-guac` creada con copia de `es/` (la app), el runtime que usa (`periplo-*.js`, `periplo.css`, `vendor/`), el script de voz, `check.mjs` + hook, y todos los juegos de inglés en `moldes/`. Cambios contra la copia de Periplo: los `../hub.html` de `es/` ahora van a `libro.html` (aquí no hay hub), la salida de la hoja de Pausa sin destino cae en `libro.html`, y el Party de "In class" apunta con URL completa al de Periplo. **En Periplo todavía no se ha borrado nada:** las alumnas siguen entrando por `proyecto-periplo.vercel.app/es/libro.html`.
+**Estado:** 12-dic-2026: repo propio (`github.com/theTeachermtz/holy-guac`) y deploy propio en **https://holy-guac.vercel.app** (Vercel; cada push a `main` publica). Revisado por URL: `/` redirige a `/es/libro.html`, `es/`, runtime y `vendor/` responden, y el audio sale por `/fbs/` (proxy a `tts-cache/`). Contra la copia de Periplo: los `../hub.html` de `es/` van a `libro.html` (aquí no hay hub), la salida de la hoja de Pausa sin destino cae en `libro.html`, y el Party de "In class" apunta con URL completa al de Periplo. **Las alumnas siguen entrando por `proyecto-periplo.vercel.app/es/libro.html`; todavía no se les pasa la URL nueva.**
 
 **Falta:**
-1. Repo en GitHub y proyecto en Vercel para este folder (Israel decide nombre/URL).
-2. Abrir `es/libro.html` desde el deploy nuevo y jugar una parada completa.
-3. **El avance no se muda solo:** `hg-name` y `hg-progress` viven en el navegador por dominio; con URL nueva las alumnas arrancan en ceros (y el Party de Periplo les vuelve a pedir el nombre). Decidir: ¿se mudan cuando arranque la cinta nueva (que de todos modos empieza por sonidos) o se les pasa su avance?
-4. Ya con el deploy nuevo probado: en Periplo, congelar o borrar `es/`, `scripts/holyguac-voz.mjs`, el `mod: 'HG'` de `periplo-al-aire.js` y la línea `hg=1` de `periplo-join.js`, y dejar `docs/espanol.md` apuntando aquí. El "En clase" (Al aire, Party hablado `AuB2bZvK5WN0zPc7Lvya`) sigue allá hasta que se decida si se porta.
+1. Abrir https://holy-guac.vercel.app desde el cel y jugar una parada completa (que suene la voz).
+2. **El avance no se muda solo:** `hg-name` y `hg-progress` viven en el navegador por dominio; con URL nueva las alumnas arrancan en ceros (y el Party de Periplo les vuelve a pedir el nombre). Decidir: ¿se mudan cuando arranque la cinta nueva (que de todos modos empieza por sonidos) o se les pasa su avance?
+3. Ya con el deploy nuevo probado: en Periplo, congelar o borrar `es/`, `scripts/holyguac-voz.mjs`, el `mod: 'HG'` de `periplo-al-aire.js` y la línea `hg=1` de `periplo-join.js`, y dejar `docs/espanol.md` apuntando aquí. El "En clase" (Al aire, Party hablado `AuB2bZvK5WN0zPc7Lvya`) sigue allá hasta que se decida si se porta.
 
 **Lee primero:** `CLAUDE.md`, `docs/juegos.md`.
 
