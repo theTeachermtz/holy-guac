@@ -1,5 +1,5 @@
 /* ══════════════════════════════════════════════════════════════
-   PERIPLO — Hoja de Pausa estándar para juegos
+   HOLY GUAC — Hoja de Pausa estándar para juegos
    ══════════════════════════════════════════════════════════════
    UNA sola pantalla de pausa para TODOS los juegos. Hace dos cosas:
 
@@ -25,14 +25,14 @@
 
    ── USO ──────────────────────────────────────────────────────
    Dos líneas antes de </body> (el orden importa: sound primero):
-       <script src="periplo-sound.js"></script>
-       <script src="periplo-gamebar.js"></script>
+       <script src="hg-sound.js"></script>
+       <script src="hg-gamebar.js"></script>
 
    El banner del juego abre la hoja con su propio botón:
-       onClick={() => window.PeriploGamebar.open()}
+       onClick={() => window.HgGamebar.open()}
 
    Un juego agrega SUS controles (los variables):
-       window.PeriploGamebar.setItems([
+       window.HgGamebar.setItems([
          { id:'hints', icon:'💡', label:'Pistas', on:showHints,
            tone:'yellow', onClick:() => setShowHints(v => !v) },
          { id:'list',  icon:'📋', label:'Ver la lista de palabras',
@@ -52,26 +52,26 @@
      getTheme() · setTheme(k) · onTheme(fn)      'light' | 'dark'
 
    Banderas (setear ANTES del script):
-     window.PERIPLO_NO_GAMEBAR        → desactiva todo.
-     window.PERIPLO_GAMEBAR_FLOATING  → botón ⏸ flotante (juegos sin banner).
-     window.PERIPLO_HOME_URL          → a dónde va "Volver al portal".
-     window.PERIPLO_GAMEBAR_NO_SOUND  → esconde el interruptor de Sonido. Solo
+     window.HG_NO_GAMEBAR        → desactiva todo.
+     window.HG_GAMEBAR_FLOATING  → botón ⏸ flotante (juegos sin banner).
+     window.HG_HOME_URL          → a dónde va "Volver al portal".
+     window.HG_GAMEBAR_NO_SOUND  → esconde el interruptor de Sonido. Solo
                                         para juegos cuyo audio el interruptor
                                         no puede alcanzar (un reproductor de
                                         YouTube, por ejemplo). Un botón que no
                                         hace nada es peor que no tenerlo.
 
-   Eventos: 'periplo:pause' al abrir · 'periplo:resume' al cerrar
-            'periplo:theme' (detail: 'light'|'dark') al cambiar el tema
+   Eventos: 'hg:pause' al abrir · 'hg:resume' al cerrar
+            'hg:theme' (detail: 'light'|'dark') al cambiar el tema
    ══════════════════════════════════════════════════════════════ */
 (function () {
     'use strict';
-    if (window.PERIPLO_NO_GAMEBAR) return;
-    if (window.__periploGamebar) return;
-    window.__periploGamebar = true;
+    if (window.HG_NO_GAMEBAR) return;
+    if (window.__hgGamebar) return;
+    window.__hgGamebar = true;
 
-    var FLOATING  = !!window.PERIPLO_GAMEBAR_FLOATING;
-    var NO_SOUND  = !!window.PERIPLO_GAMEBAR_NO_SOUND;
+    var FLOATING  = !!window.HG_GAMEBAR_FLOATING;
+    var NO_SOUND  = !!window.HG_GAMEBAR_NO_SOUND;
     var params    = new URLSearchParams(location.search);
     var isStudent = params.get('student') === 'true';
 
@@ -103,7 +103,7 @@
         }
     };
 
-    var THEME_KEY = 'periplo-portal-theme';
+    var THEME_KEY = 'hg-theme';
     function themeKey() {
         try { return localStorage.getItem(THEME_KEY) === 'dark' ? 'dark' : 'light'; } catch (e) { return 'light'; }
     }
@@ -115,7 +115,7 @@
         if (k === themeKey()) return;
         try { localStorage.setItem(THEME_KEY, k); } catch (e) {}
         themeListeners.slice().forEach(function (fn) { try { fn(k); } catch (e) {} });
-        try { window.dispatchEvent(new CustomEvent('periplo:theme', { detail: k })); } catch (e) {}
+        try { window.dispatchEvent(new CustomEvent('hg:theme', { detail: k })); } catch (e) {}
         if (isOpen()) paint();                       // la propia hoja cambia de piel en vivo
     }
     function onTheme(fn) {
@@ -125,7 +125,7 @@
     }
 
     // ── Tipografías del portal ───────────────────────────────────────────
-    var FONTS_ID = 'periplo-gamebar-fonts';
+    var FONTS_ID = 'hg-gamebar-fonts';
     function ensureFonts() {
         if (document.getElementById(FONTS_ID)) return;
         var l = document.createElement('link');
@@ -138,7 +138,7 @@
 
     // El hundido de 3px al presionar (el mismo .g-tile de los juegos) se inyecta
     // aquí: la hoja no puede depender del <style> de cada archivo.
-    var CSS_ID = 'periplo-gamebar-css';
+    var CSS_ID = 'hg-gamebar-css';
     function ensureCss() {
         if (document.getElementById(CSS_ID)) return;
         var st = document.createElement('style');
@@ -159,12 +159,12 @@
     var openChoice = null;              // id del desplegable abierto (items con choices)
 
     function isOpen() { return !!sheet; }
-    function muted() { return !!(window.PERIPLO_SOUND && window.PERIPLO_SOUND.isMuted()); }
-    // Canal de voz. El fallback a isMuted() es para un periplo-sound.js viejo en
+    function muted() { return !!(window.HG_SOUND && window.HG_SOUND.isMuted()); }
+    // Canal de voz. El fallback a isMuted() es para un hg-sound.js viejo en
     // caché que todavía no tenga el canal: ahí los dos interruptores muestran lo
     // mismo, que es el comportamiento de antes — feo, pero no roto.
     function vmuted() {
-        var S = window.PERIPLO_SOUND;
+        var S = window.HG_SOUND;
         if (!S) return false;
         return !!(S.isVoiceMuted ? S.isVoiceMuted() : S.isMuted());
     }
@@ -173,7 +173,7 @@
     // teacher probando vuelve al hub. La regla de "el alumno no llega al hub"
     // es sobre el hub, no sobre su propio portal.
     function homeUrl() {
-        if (window.PERIPLO_HOME_URL) return window.PERIPLO_HOME_URL;
+        if (window.HG_HOME_URL) return window.HG_HOME_URL;
         var ref = document.referrer || '';
         if (ref.indexOf('student_portal') > -1) return 'libro.html';
         if (isStudent) return 'libro.html';
@@ -181,8 +181,8 @@
     }
     function goHome() {
         leaving = true;
-        // Si venía de una misión del Patio, PeriploSolo la cierra sin contarla.
-        if (isStudent && window.PeriploSolo && window.PeriploSolo.exit) { window.PeriploSolo.exit(); return; }
+        // Si venía de una misión del Patio, HgSolo la cierra sin contarla.
+        if (isStudent && window.HgSolo && window.HgSolo.exit) { window.HgSolo.exit(); return; }
         location.href = homeUrl();
     }
 
@@ -325,13 +325,13 @@
                 { id: '__voice', icon: vmuted() ? '🔇' : '🗣️', label: 'Pronunciación', tone: 'blue',
                   on: !vmuted(), value: vmuted() ? 'Silenciada' : 'Activada',
                   onClick: function () {
-                      var S = window.PERIPLO_SOUND;
+                      var S = window.HG_SOUND;
                       if (S && S.toggleVoice) S.toggleVoice(); else if (S) S.toggle();
                   } });
             settings.push(
                 { id: '__sound', icon: muted() ? '🔇' : '🎵', label: 'Música y efectos', tone: 'green',
                   on: !muted(), value: muted() ? 'Silenciados' : 'Activados',
-                  onClick: function () { window.PERIPLO_SOUND && window.PERIPLO_SOUND.toggle(); } });
+                  onClick: function () { window.HG_SOUND && window.HG_SOUND.toggle(); } });
         }
         settings.push(
             { id: '__theme', icon: t.dark ? '🌙' : '☀️', label: 'Tema', tone: 'yellow',
@@ -414,7 +414,7 @@
             cardEl.style.transform = 'translateY(0)';
         });
 
-        try { window.dispatchEvent(new CustomEvent('periplo:pause')); } catch (e) {}
+        try { window.dispatchEvent(new CustomEvent('hg:pause')); } catch (e) {}
     }
 
     function close() {
@@ -427,7 +427,7 @@
         if (cd) cd.style.transform = 'translateY(18px)';
         setTimeout(function () { if (ov.parentNode) ov.parentNode.removeChild(ov); }, 200);
         pushCushion();                                   // re-armar la trampa del gesto
-        try { window.dispatchEvent(new CustomEvent('periplo:resume')); } catch (e) {}
+        try { window.dispatchEvent(new CustomEvent('hg:resume')); } catch (e) {}
     }
 
     function onKey(e) { if (e.key === 'Escape') { e.preventDefault(); close(); } }
@@ -457,7 +457,7 @@
     }
 
     // ── API pública ──────────────────────────────────────────────────────
-    window.PeriploGamebar = {
+    window.HgGamebar = {
         open: open, close: close, isOpen: isOpen,
         // Reemplaza la lista completa de controles propios del juego. Se puede
         // llamar en cada render de React sin miedo: si la hoja está abierta se

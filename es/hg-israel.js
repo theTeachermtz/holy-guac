@@ -1,9 +1,9 @@
 /* ============================================================
- * es/periplo-israel.js — "Israel explica" (Holy Guac, español para angloparlantes)
+ * es/hg-israel.js — "Israel explica" (Holy Guac, español para angloparlantes)
  * ------------------------------------------------------------
  * Copia aparte de periplo-yostin.js (Israel, 5-dic-2026: los motores de español
  * son copias en es/, nunca un switch en los de inglés).
- * Expone window.PERIPLO_ISRAEL. es/israel.html?id=… reproduce una lección.
+ * Expone window.HG_ISRAEL. es/israel.html?id=… reproduce una lección.
  *
  * Habla Israel, en INGLÉS, con los ejemplos en ESPAÑOL.
  * El español va entre «comillas latinas»: en pantalla sale en cursiva y en la voz
@@ -31,7 +31,7 @@
     miss: [[F, 'Nope.'], [F, 'Not that one.']]
   };
 
-  const I = window.PERIPLO_ISRAEL || (window.PERIPLO_ISRAEL = { LESSONS: {} });
+  const I = window.HG_ISRAEL || (window.HG_ISRAEL = { LESSONS: {} });
   I.POOLS = POOLS;
   I.NAME = 'Israel';
   I.FACE = F;

@@ -1,8 +1,8 @@
 // ============================================================
-// PERIPLO — Comparación de respuestas escritas (fuente única de verdad)
+// HOLY GUAC — Comparación de respuestas escritas (fuente única de verdad)
 // ------------------------------------------------------------
 // Mismo patrón que periplo-ai.js / periplo-curriculum.js: se carga con
-// <script src> y expone window.PERIPLO_GRAMMAR.
+// <script src> y expone window.HG_GRAMMAR.
 //
 // Existe porque este par de funciones tiene que vivir EN UN SOLO LUGAR:
 //   · El DASHBOARD las usa para expandir la lista de respuestas aceptadas.
@@ -16,7 +16,7 @@
 // Edita SOLO este archivo. No vuelvas a escribir estas reglas dentro de
 // un dashboard o un renderer.
 // ============================================================
-window.PERIPLO_GRAMMAR = (function () {
+window.HG_GRAMMAR = (function () {
 
     // ── Normalización ────────────────────────────────────────────────
     // Se compara sin puntuación, sin apóstrofes y en minúsculas: lo que se
@@ -162,7 +162,7 @@ window.PERIPLO_GRAMMAR = (function () {
     //      letra de más junto a su vecina, dos letras cruzadas.
     //   3. Lo que tecleó NO es una palabra real. "work" por "works" o "then"
     //      por "when" son errores de gramática/vocabulario, no de dedo. Para
-    //      esto hace falta window.PERIPLO_WORDS_EN (periplo-words-en.js); sin
+    //      esto hace falta window.HG_WORDS_EN (periplo-words-en.js); sin
     //      él no se perdona nada — ante la duda, cuenta como fallo.
     //   4. No es un error de ORTOGRAFÍA DE GRAMÁTICA, que es temario y se
     //      cobra: consonante doble antes de sufijo (stoped, comming, biger,
@@ -289,7 +289,7 @@ window.PERIPLO_GRAMMAR = (function () {
     // opts.extraWords: texto cuyas palabras cuentan como reales además del
     // diccionario (la oración original de la ronda, p. ej.).
     const typoCheck = (accepted, input, opts) => {
-        const DICT = typeof window !== 'undefined' && window.PERIPLO_WORDS_EN;
+        const DICT = typeof window !== 'undefined' && window.HG_WORDS_EN;
         if (!DICT) return null;
         const list = (accepted || []).filter(Boolean);
         const got = tokens(input);

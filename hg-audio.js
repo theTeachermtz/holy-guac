@@ -1,5 +1,5 @@
 // ============================================================
-// PERIPLO — Audio TTS compartido
+// HOLY GUAC — Audio TTS compartido
 // Si el item trae un audioUrl (mp3 pregenerado por scripts/update-audio.js
 // con ElevenLabs y cacheado en Firebase Storage), lo reproduce directo.
 // Si todavía no existe (palabra nueva sin voz generada), cae a la voz
@@ -7,7 +7,7 @@
 // quede mudo. Edita SOLO este archivo para cambiar el comportamiento
 // de audio en todos los juegos.
 //
-// API pública (window.PERIPLO_AUDIO):
+// API pública (window.HG_AUDIO):
 //   speak(text, lang, audioUrl)      · reproduce UN item (corta lo anterior)
 //   preload(items)                   · baja de una vez los mp3 de ['word', …] o [{text,lang}]
 //                                       (suenan al instante). Llamarlo al armar la partida.
@@ -20,7 +20,7 @@
 //   isPlaying()                      · ¿algo sonando y NO en pausa?
 //   subscribe(fn)                    · fn({playing,paused}) en cada cambio; devuelve unsub
 // ============================================================
-window.PERIPLO_AUDIO = (function () {
+window.HG_AUDIO = (function () {
     let currentAudio = null;   // <audio> mp3 en curso (o null)
     let currentUtter = null;   // utterance TTS en curso (o null)
     let seq = null;            // secuencia activa {list,i,gap,gen,pre}
@@ -33,7 +33,7 @@ window.PERIPLO_AUDIO = (function () {
     const listeners = new Set();
 
     // Voz ElevenLabs para los juegos que llaman speak(texto) SIN audioUrl (memoria,
-    // carriles…). scripts/update-voice-map.mjs genera periplo-voice-map.json
+    // carriles…). scripts/update-voice-map.mjs genera hg-voice-map.json
     // { en: { "texto normalizado": sha1 }, es: {…} } — inglés con la voz modelo,
     // español con el clon de Israel. Si el texto está ahí suena ese mp3; si no,
     // la voz del navegador como siempre. voiceKey = MISMA normalización que el script.
@@ -46,7 +46,7 @@ window.PERIPLO_AUDIO = (function () {
     let mapReady = Promise.resolve(null);
     try {
         const base = (document.currentScript && document.currentScript.src) || location.href;
-        mapReady = fetch(new URL('periplo-voice-map.json', base)).then(r => r.ok ? r.json() : null)
+        mapReady = fetch(new URL('hg-voice-map.json', base)).then(r => r.ok ? r.json() : null)
             .then(m => { voiceMap = m || null; return voiceMap; }).catch(() => null);
     } catch (e) {}
     const mappedUrl = (text, lang) => {
@@ -73,9 +73,9 @@ window.PERIPLO_AUDIO = (function () {
     //    toque volvía a pedirlo a la red. Ahora se bajan una vez (por /fbs/, el proxy de
     //    vercel.json, porque Firebase no da permiso CORS) y se guardan en memoria.
     //    Los juegos llaman preload([...]) al arrancar y suena al instante.
-    // Las páginas con micro (Grábate, Chat) ponen `window.PERIPLO_USES_MIC = true` ANTES de cargar
+    // Las páginas con micro (Grábate, Chat) ponen `window.HG_USES_MIC = true` ANTES de cargar
     // este archivo: nacen en `play-and-record` y nunca pasan por `playback` (ver abajo por qué).
-    const USES_MIC = window.PERIPLO_USES_MIC === true;
+    const USES_MIC = window.HG_USES_MIC === true;
     try { if (navigator.audioSession) navigator.audioSession.type = USES_MIC ? 'play-and-record' : 'playback'; } catch (e) {}
     // OJO: con `playback` iOS PROHÍBE el micrófono (getUserMedia → InvalidStateError, en Safari y
     // Chrome; en compu no pasa). Grábate y Chat se rompían en iPhone por esto (18-nov). Así que
@@ -88,11 +88,11 @@ window.PERIPLO_AUDIO = (function () {
     // (19-nov, 2ª vuelta) Ni así: cambiar a `play-and-record` justo antes de pedir el micro, en una
     // página que nació en `playback`, también falla desde la 1ª ("AudioSession category is not
     // compatible with audio capture"). Por eso las páginas con micro nacen ya en `play-and-record`
-    // (PERIPLO_USES_MIC, arriba). Esto de aquí queda de red: si aun así truena, prueba `auto` y luego
+    // (HG_USES_MIC, arriba). Esto de aquí queda de red: si aun así truena, prueba `auto` y luego
     // `play-and-record`, y le pega al error la sesión que había (e.session) para el mensaje.
     if (navigator.audioSession && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
         const md = navigator.mediaDevices, gum = md.getUserMedia.bind(md);
-        const setType = t => { try { if (navigator.audioSession.type !== t) navigator.audioSession.type = t; } catch (e) { console.warn('periplo-audio: audioSession', t, e); } };
+        const setType = t => { try { if (navigator.audioSession.type !== t) navigator.audioSession.type = t; } catch (e) { console.warn('hg-audio: audioSession', t, e); } };
         const wait = ms => new Promise(r => setTimeout(r, ms));
         md.getUserMedia = async function (constraints) {
             if (!(constraints && constraints.audio)) return gum(constraints);
@@ -107,7 +107,7 @@ window.PERIPLO_AUDIO = (function () {
                         try { e.session = tried.join('→'); } catch (x) {}
                         throw e;
                     }
-                    console.warn('periplo-audio: micro rechazado con sesión', navigator.audioSession.type, e.message);
+                    console.warn('hg-audio: micro rechazado con sesión', navigator.audioSession.type, e.message);
                 }
             }
         };
@@ -115,9 +115,9 @@ window.PERIPLO_AUDIO = (function () {
     const contexts = new Set();
     ['AudioContext', 'webkitAudioContext'].forEach(n => {
         const Orig = window[n];
-        if (!Orig || Orig.__periplo) return;
+        if (!Orig || Orig.__hg) return;
         const Wrapped = function (...a) { const c = new Orig(...a); contexts.add(c); return c; };
-        Wrapped.prototype = Orig.prototype; Wrapped.__periplo = true;
+        Wrapped.prototype = Orig.prototype; Wrapped.__hg = true;
         try { window[n] = Wrapped; } catch (e) {}
     });
     let player = null, unlocked = false, silentUrl = null;
@@ -197,13 +197,13 @@ window.PERIPLO_AUDIO = (function () {
         const same = voices.filter(v => norm(v) === want), fam = voices.filter(v => norm(v).split('-')[0] === base);
         return same.find(v => v.localService) || fam.find(v => v.localService) || same[0] || fam[0] || null;
     }
-    // Interruptor global (periplo-sound.js). Si ese módulo no está cargado en
+    // Interruptor global (hg-sound.js). Si ese módulo no está cargado en
     // este juego, nunca hay silencio: el default es que suene.
     // Contra el canal de VOZ, no el de ambiente: este módulo SOLO reproduce
     // pronunciación. Apagar efectos y música ya no la calla.
-    const isMuted = () => !!(window.PERIPLO_SOUND && window.PERIPLO_SOUND.isVoiceMuted
-        ? window.PERIPLO_SOUND.isVoiceMuted()
-        : (window.PERIPLO_SOUND && window.PERIPLO_SOUND.isMuted()));
+    const isMuted = () => !!(window.HG_SOUND && window.HG_SOUND.isVoiceMuted
+        ? window.HG_SOUND.isVoiceMuted()
+        : (window.HG_SOUND && window.HG_SOUND.isMuted()));
     // `replayCurrent` cuenta como activo: es una frase TTS que pausamos cancelándola
     // (ver pause()), así que sigue habiendo algo que reanudar aunque no suene nada.
     const active = () => !!(currentAudio || currentUtter || seq || replayCurrent);
@@ -391,10 +391,10 @@ window.PERIPLO_AUDIO = (function () {
     // Apagar el sonido a media frase la corta en el acto (no espera a que
     // termine el clip en curso), que es lo que uno espera de un mute.
     // Solo el canal de voz corta la reproducción. (El fallback a subscribe() es
-    // para un periplo-sound.js viejo en caché que aún no tenga el canal nuevo.)
-    if (window.PERIPLO_SOUND) {
-        const subV = window.PERIPLO_SOUND.subscribeVoice || window.PERIPLO_SOUND.subscribe;
-        subV.call(window.PERIPLO_SOUND, m => { if (m) stop(); });
+    // para un hg-sound.js viejo en caché que aún no tenga el canal nuevo.)
+    if (window.HG_SOUND) {
+        const subV = window.HG_SOUND.subscribeVoice || window.HG_SOUND.subscribe;
+        subV.call(window.HG_SOUND, m => { if (m) stop(); });
     }
 
     // hasVoice: ¿este texto tiene mp3 en el voice map? Para quien NO quiere caer a la

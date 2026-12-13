@@ -1,17 +1,17 @@
 /* ============================================================
-   periplo-sky.js — el cielo de la hora (libro y juegos)
+   hg-sky.js — el cielo de la hora (libro y juegos)
    ------------------------------------------------------------
    Un solo lugar para los tintes del cielo. El libro pinta fondo,
    barras y tarjetas con la fase de la hora (amanecer, día, tarde,
    noche) de la ciudad de la semana y guarda esa zona en TZ_KEY.
-   Los juegos llaman PERIPLO_SKY.tint(THEMES) justo después de su
+   Los juegos llaman HG_SKY.tint(THEMES) justo después de su
    const THEMES: en vez del fondo crema de antes, el mismo cielo
    que el alumno acaba de ver en el libro (Israel, 11-dic-2026).
    Script plano: va en el <head>, antes de los módulos.
    ============================================================ */
 (function () {
-    window.PERIPLO_SKY = {
-        TZ_KEY: 'periplo-book-sky-tz',
+    window.HG_SKY = {
+        TZ_KEY: 'hg-sky-tz',
         phase: function (h) { return h >= 5 && h < 8 ? 'dawn' : h >= 8 && h < 17 ? 'day' : h >= 17 && h < 20 ? 'dusk' : 'night'; },
         // Modo claro teñido con el cielo: fondo, barras y tarjetas toman un tono pálido del cielo.
         light: {
@@ -37,7 +37,7 @@
         }
     };
 
-    var S = window.PERIPLO_SKY;
+    var S = window.HG_SKY;
     // Fase de ahora en la zona que usó el libro (si nunca abrió el libro, la del aparato).
     S.now = function () {
         var tz, h;

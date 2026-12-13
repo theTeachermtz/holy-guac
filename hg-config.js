@@ -1,8 +1,8 @@
 // ============================================================
-// PERIPLO — Firebase Config compartida
+// HOLY GUAC — Firebase Config compartida
 // Edita SOLO este archivo para cambiar credenciales en todos los juegos
 // ============================================================
-window.PERIPLO_FIREBASE_CONFIG = {
+window.HG_FIREBASE_CONFIG = {
     apiKey: "AIzaSyD4d-Kx1jQbgrKIdeOftv7BM729m7MIGPo",
     authDomain: "proyecto-periplo.firebaseapp.com",
     projectId: "proyecto-periplo",
@@ -28,4 +28,4 @@ window.PERIPLO_FIREBASE_CONFIG = {
 //   http://localhost:4137        (para probar en local)
 //
 // NO es un secreto — un client ID es público por diseño, igual que la key de Firebase.
-window.PERIPLO_GOOGLE_CLIENT_ID = "236795998392-a49t60vivfle72kgbup2eqlvbb76mpg4.apps.googleusercontent.com";
+window.HG_GOOGLE_CLIENT_ID = "236795998392-a49t60vivfle72kgbup2eqlvbb76mpg4.apps.googleusercontent.com";

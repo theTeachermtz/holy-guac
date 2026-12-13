@@ -1,5 +1,5 @@
 /* ============================================================
-   PERIPLO — Pantalla de entrada del alumno (multijugador)
+   HOLY GUAC — Pantalla de entrada del alumno (multijugador)
    ============================================================
 
    UNA sola pantalla para TODOS los juegos que el alumno abre desde "En Clase"
@@ -9,11 +9,11 @@
    y siempre se quedaba alguno atrás.
 
    Se carga como los demás módulos compartidos:
-       <script src="periplo-join.js"></script>
-   y expone window.PERIPLO_JOIN.
+       <script src="hg-join.js"></script>
+   y expone window.HG_JOIN.
 
    Uso desde un juego:
-       const JOIN = window.PERIPLO_JOIN;
+       const JOIN = window.HG_JOIN;
        const JoinScreen = JOIN.createJoinScreen(React);
        ...
        <JoinScreen emoji="🎯" title="Jeopardy!" subtitle="Quiz por equipos"
@@ -63,8 +63,8 @@
     // esa elección (misma llave de localStorage que usa student_portal).
     function theme() {
         var pick = 'light';
-        try { pick = localStorage.getItem('periplo-portal-theme') || 'light'; } catch (e) {}
-        if (window.PERIPLO_SKY) window.PERIPLO_SKY.tint(THEMES);   // mismo cielo de la hora que el libro
+        try { pick = localStorage.getItem('hg-theme') || 'light'; } catch (e) {}
+        if (window.HG_SKY) window.HG_SKY.tint(THEMES);   // mismo cielo de la hora que el libro
         return THEMES[pick] || THEMES.light;
     }
 
@@ -73,16 +73,16 @@
     // lo trae puesto en el siguiente, sin volver a elegir.
     var AVATARS = ['😎','🤩','🦊','🦁','🐯','🐼','🦋','🦄','🐉','🧙','🥷','🤖','👽','🐬','🦅','🎸','🏆','👑','⚡','🔥','🌙','🌈','💎','🚀','🎯','🎮','🍀','🦖','🦚','🤓'];
 
-    function loadName()   { try { return (localStorage.getItem('periplo_student_name')  || '').trim(); } catch (e) { return ''; } }
-    function saveName(n)  { try { localStorage.setItem('periplo_student_name', (n || '').trim()); } catch (e) {} }
-    function loadAvatar() { try { return localStorage.getItem('periplo_student_emoji') || AVATARS[0]; } catch (e) { return AVATARS[0]; } }
-    function saveAvatar(a){ try { localStorage.setItem('periplo_student_emoji', a); } catch (e) {} }
-    function hasAvatar()  { try { return !!localStorage.getItem('periplo_student_emoji'); } catch (e) { return false; } }
+    function loadName()   { try { return (localStorage.getItem('hg-student-name')  || '').trim(); } catch (e) { return ''; } }
+    function saveName(n)  { try { localStorage.setItem('hg-student-name', (n || '').trim()); } catch (e) {} }
+    function loadAvatar() { try { return localStorage.getItem('hg-student-emoji') || AVATARS[0]; } catch (e) { return AVATARS[0]; } }
+    function saveAvatar(a){ try { localStorage.setItem('hg-student-emoji', a); } catch (e) {} }
+    function hasAvatar()  { try { return !!localStorage.getItem('hg-student-emoji'); } catch (e) { return false; } }
 
     // ── Tipografías del portal ───────────────────────────────────────────
     // Los juegos cargan Plus Jakarta Sans; esta pantalla usa las del portal
     // para que la transición no se sienta un salto a otra aplicación.
-    var FONTS_ID = 'periplo-join-fonts';
+    var FONTS_ID = 'hg-join-fonts';
     function ensureFonts() {
         if (document.getElementById(FONTS_ID)) return;
         var l = document.createElement('link');
@@ -107,14 +107,14 @@
     })();
 
     // A dónde lleva la P. El alumno vuelve a SU portal, nunca al hub del
-    // teacher; si venía de una misión del Patio, PeriploSolo la cierra sin
+    // teacher; si venía de una misión del Patio, HgSolo la cierra sin
     // contarla como jugada.
     function defaultBack() {
         // Holy Guac (es/libro.html → En clase) entra con ?hg=1: vuelve a su libro, no al portal de inglés.
         try { if (new URLSearchParams(window.location.search).get('hg') === '1') { window.location.href = 'es/libro.html'; return; } } catch (e) {}
         if (STUDENT) {
             if (FROM_BOOK) { window.close(); window.location.href = 'student_book.html'; return; }
-            if (window.PeriploSolo && window.PeriploSolo.exit) { window.PeriploSolo.exit(); return; }
+            if (window.HgSolo && window.HgSolo.exit) { window.HgSolo.exit(); return; }
             window.location.href = 'student_portal.html';
             return;
         }
@@ -487,7 +487,7 @@
         };
     }
 
-    window.PERIPLO_JOIN = {
+    window.HG_JOIN = {
         THEMES: THEMES,
         theme: theme,
         AVATARS: AVATARS,
