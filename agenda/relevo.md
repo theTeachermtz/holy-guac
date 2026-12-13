@@ -19,11 +19,11 @@
 
 ## 2 · Planeación (temario y cinta)
 
-**Estado:** esqueleto aprobado el 12-dic (`agenda/decisiones.md`); bloques en `agenda/cinta.md`. **Lore aprobado el 12-dic (`agenda/ruta.md`):** el mismo de Periplo pero al revés: entras a México por Baja, te recibe Brayan en Tijuana (más inglés que español) y el camión va al este serpenteando de costa a costa mientras baja por la República; guías por región, voces que crea Israel en ElevenLabs. El serpenteo de estados es **propuesta** sin aprobar. Duda abierta de la cinta: ¿género, número y artículo dentro de "componentes" o bloque aparte?
+**Estado:** esqueleto aprobado (`agenda/decisiones.md`); bloques en `agenda/cinta.md`. Lore y **serpenteo aprobados el 12-dic** (`agenda/ruta.md`). **Referencias aprobadas el 12-dic** (`agenda/decisiones.md` § Referencias): PCIC para graduar (qué entra en A1/A2), ACTFL Can-Do para los "I can…" de la alumna, DELE opcional; el orden y el cómo son nuestros. **Orden de trabajo acordado:** primero el currículo, el lore se pega después. Propuesta de Claude sin aprobar: **una pasada del serpenteo = un bloque de la cinta, con su guía** (Sonidos en la frontera norte, etc.); de ahí saldría "guía por región".
 
-**Falta:** que Israel apruebe el serpenteo; guías (¿por región o por estado?, quiénes son, fichas para sus voces); víctimas de Brayan; cuánto mide la cinta (de ahí sale cuántos estados por parada).
+**Falta:** que Israel diga sí/no a pasada = bloque; Sonidos (orden fino, paradas, juego por peldaño, qué cubre del PCIC A1); duda de género/número/artículo (¿bloque aparte?); el plan de la palabra en función (Israel, de Gemini); guías y víctimas de Brayan (después del currículo).
 
-**Siguiente paso:** con Israel, bloque por bloque: Sonidos (orden, paradas, juego por peldaño) → componentes → la palabra en función (el plan que Israel trae de Gemini). Al medir la cinta, se le pega su estado a cada parada.
+**Siguiente paso:** Sonidos con Israel, a partir del borrador de paradas que Claude le propuso en el chat del 12-dic (vocales puras → sílabas → tónica al oído → agudas/graves/esdrújulas → reglas de la tilde → diptongo/hiato y tilde diacrítica), y checarlo contra el PCIC A1 (*Pronunciación* y *Ortografía*) antes de escribirlo en `agenda/cinta.md`.
 
 **Lee primero:** `agenda/decisiones.md`, `agenda/cinta.md`, `agenda/ruta.md`.
 
@@ -34,7 +34,7 @@
 **Estado:** primera versión de **`hub.html`** (12-dic), con el de Periplo de molde: a la izquierda la cinta en orden (⛽ Combustible → 🔊 Sonidos → 🧩 Componentes → ⚙️ La palabra en función, con sus paradas -ar / -er y ▶ Probar) y 👥 Grupos y alumnas (por construir); a la derecha lo que tiene cada bloque y lo que falta definir. Todo sale de **`hg-cinta.js`** (la cinta en datos; `es/libro.html` ya lee de ahí sus `STOPS`). Combustible **aprobado por Israel el 12-dic** (👍 en el hub): 8 temas × 3 rondas calcados del STARTER de Periplo y volteados para angloparlantes, cada uno con su ⚠️ "donde se atora quien habla inglés"; personaje: Brayan (ver § 2). Solo lectura y **sin login** por ahora.
 
 **Falta:**
-1. ~~Revisar Combustible~~ (aprobado). Pendiente de Israel: ¿tomamos el **PCIC del Instituto Cervantes** (niveles A1–C2) como referencia para graduar, como Cambridge en Periplo? Si dice que sí, va a `agenda/decisiones.md` (proyecto 2).
+1. ~~Revisar Combustible~~ (aprobado). ~~PCIC~~ (aprobado, `agenda/decisiones.md` § Referencias); al hub le tocará mostrar el "I can…" (ACTFL) y la casilla del PCIC por bloque.
 2. Login de Israel: cuando esté Google en Firebase (§ 1), portar `periplo-auth.js` como `hg-auth.js` (modo teacher + lista de correos).
 3. Grupos: platicar qué ve Israel por grupo (quién está, en qué parada va el grupo, cómo va cada alumna) y guardarlo en Firestore `artifacts/hg-app-v1/`.
 4. Armar el lesson plan desde el hub (en Periplo: casillas juego + banco por semana). Hoy el hub solo muestra.

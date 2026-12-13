@@ -1,6 +1,6 @@
 # La ruta de Holy Guac — el viaje al revés
 
-> Israel, 12-dic-2026. Lo **aprobado** es lo que Israel dijo; la tabla de estados es **propuesta** de Claude, falta que Israel la apruebe.
+> Israel, 12-dic-2026. Lo **aprobado** es lo que Israel dijo. El serpenteo de estados lo propuso Claude y **Israel lo aprobó el 12-dic**.
 
 ## Aprobado (Israel, 12-dic)
 
@@ -15,7 +15,7 @@
 - **La ciudad va pegada a la parada de la cinta**, no a la alumna. Como Holy Guac es 100 % progresivo y en grupo, el camión avanza con el grupo (no es circular).
 - **La ciudad entra sin romper el vocabulario cerrado:** escenario, nombres y lo visual; el vocabulario propio solo en la ficha y la lectura, opcionales.
 
-## Propuesta de serpenteo (por aprobar)
+## Serpenteo (aprobado por Israel, 12-dic)
 
 Cinco pasadas de costa a costa; cada pasada podría ser una región con su guía.
 
@@ -32,7 +32,8 @@ Cinco pasadas de costa a costa; cada pasada podría ser una región con su guía
 
 ## Por definir (con Israel)
 
-- Aprobar o mover el serpenteo.
+> **Orden acordado (12-dic):** primero el currículo (la cinta y cuánto mide); el lore se le pega encima después. Lo que falta aquí espera a que la cinta tenga paradas.
+
 - **Cuánto mide la cinta:** cuántas paradas tienen Sonidos, Componentes y La palabra en función; de ahí sale si va un estado por parada, por semana o por bloque.
 - ¿Un guía **por región** (5) o **por estado**?
 - Quiénes son los guías: nombre, de dónde, qué hacen, cómo hablan, su voz.
