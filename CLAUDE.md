@@ -13,7 +13,7 @@ Un chat largo gasta mucho más (cada mensaje relee todo el historial) e Israel c
 - Al terminar una tarea, si el chat ya es largo, **reescribe el Estado de su sección en `agenda/relevo.md`** (no le apiles párrafos con fecha; la historia la guarda git) y cierra recordándole a Israel: *"La siguiente mejor hazla en un chat nuevo. Ya dejé todo en la bitácora; solo dile: **continúa con la siguiente de <tema>**."*
 - Si Israel dice "continúa con la siguiente de <tema>", lee esa sección y lo que pide en "Lee primero", y arranca directo.
 
-**Mapa:** `agenda/relevo.md` (qué sigue, una sección por proyecto) · `agenda/decisiones.md` (qué se hereda de Periplo, qué cambia, los 7 proyectos) · `agenda/cinta.md` (cómo avanza el curso) · `docs/juegos.md` (los juegos que ya hay en `es/`) · `docs/renderer.md` (encabezado, safe area, teclado) · `moldes/` (los juegos de inglés para portar).
+**Mapa:** `agenda/relevo.md` (qué sigue, una sección por proyecto) · `agenda/decisiones.md` (qué se hereda de Periplo, qué cambia, los 7 proyectos) · `agenda/cinta.md` (cómo avanza el curso) · `agenda/ruta.md` (el lore: el viaje al revés por México) · `docs/juegos.md` (los juegos que ya hay en `es/`) · `docs/renderer.md` (encabezado, safe area, teclado) · `moldes/` (los juegos de inglés para portar).
 
 ## En qué es distinto de Periplo
 

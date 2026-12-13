@@ -19,17 +19,19 @@
 
 ## 2 · Planeación (temario y cinta)
 
-**Estado:** esqueleto aprobado el 12-dic (`agenda/decisiones.md`). La cinta tiene sus bloques en `agenda/cinta.md`, con varias cosas **por definir**, entre ellas una duda abierta: ¿género, número y artículo van dentro de "componentes de la palabra" o son bloque aparte?
+**Estado:** esqueleto aprobado el 12-dic (`agenda/decisiones.md`); bloques en `agenda/cinta.md`. **Lore aprobado el 12-dic (`agenda/ruta.md`):** el mismo de Periplo pero al revés: entras a México por Baja, te recibe Brayan en Tijuana (más inglés que español) y el camión va al este serpenteando de costa a costa mientras baja por la República; guías por región, voces que crea Israel en ElevenLabs. El serpenteo de estados es **propuesta** sin aprobar. Duda abierta de la cinta: ¿género, número y artículo dentro de "componentes" o bloque aparte?
 
-**Siguiente paso:** con Israel, bloque por bloque desde el principio (Combustible → sonidos → la palabra → conjugaciones). El plan de la palabra en función lo trae Israel de su chat con Gemini.
+**Falta:** que Israel apruebe el serpenteo; guías (¿por región o por estado?, quiénes son, fichas para sus voces); víctimas de Brayan; cuánto mide la cinta (de ahí sale cuántos estados por parada).
 
-**Lee primero:** `agenda/decisiones.md`, `agenda/cinta.md`.
+**Siguiente paso:** con Israel, bloque por bloque: Sonidos (orden, paradas, juego por peldaño) → componentes → la palabra en función (el plan que Israel trae de Gemini). Al medir la cinta, se le pega su estado a cada parada.
+
+**Lee primero:** `agenda/decisiones.md`, `agenda/cinta.md`, `agenda/ruta.md`.
 
 ---
 
 ## 3 · Hub, agenda y alumnos
 
-**Estado:** primera versión de **`hub.html`** (12-dic), con el de Periplo de molde: a la izquierda la cinta en orden (⛽ Combustible → 🔊 Sonidos → 🧩 Componentes → ⚙️ La palabra en función, con sus paradas -ar / -er y ▶ Probar) y 👥 Grupos y alumnas (por construir); a la derecha lo que tiene cada bloque y lo que falta definir. Todo sale de **`hg-cinta.js`** (la cinta en datos; `es/libro.html` ya lee de ahí sus `STOPS`). Combustible **aprobado por Israel el 12-dic** (👍 en el hub): 8 temas × 3 rondas calcados del STARTER de Periplo y volteados para angloparlantes, cada uno con su ⚠️ "donde se atora quien habla inglés"; solo falta el personaje. Solo lectura y **sin login** por ahora.
+**Estado:** primera versión de **`hub.html`** (12-dic), con el de Periplo de molde: a la izquierda la cinta en orden (⛽ Combustible → 🔊 Sonidos → 🧩 Componentes → ⚙️ La palabra en función, con sus paradas -ar / -er y ▶ Probar) y 👥 Grupos y alumnas (por construir); a la derecha lo que tiene cada bloque y lo que falta definir. Todo sale de **`hg-cinta.js`** (la cinta en datos; `es/libro.html` ya lee de ahí sus `STOPS`). Combustible **aprobado por Israel el 12-dic** (👍 en el hub): 8 temas × 3 rondas calcados del STARTER de Periplo y volteados para angloparlantes, cada uno con su ⚠️ "donde se atora quien habla inglés"; personaje: Brayan (ver § 2). Solo lectura y **sin login** por ahora.
 
 **Falta:**
 1. ~~Revisar Combustible~~ (aprobado). Pendiente de Israel: ¿tomamos el **PCIC del Instituto Cervantes** (niveles A1–C2) como referencia para graduar, como Cambridge en Periplo? Si dice que sí, va a `agenda/decisiones.md` (proyecto 2).
@@ -37,7 +39,7 @@
 3. Grupos: platicar qué ve Israel por grupo (quién está, en qué parada va el grupo, cómo va cada alumna) y guardarlo en Firestore `artifacts/hg-app-v1/`.
 4. Armar el lesson plan desde el hub (en Periplo: casillas juego + banco por semana). Hoy el hub solo muestra.
 
-**Siguiente paso:** login de Israel (cuando haya Google en Firebase) o platicar Grupos. El Combustible ya aprobado pasa a programarse (proyecto 6) en cuanto haya personaje.
+**Siguiente paso:** login de Israel (cuando haya Google en Firebase) o platicar Grupos. El Combustible ya aprobado y con personaje pasa a programarse (proyecto 6).
 
 **Lee primero:** `hub.html`, `hg-cinta.js`, `agenda/decisiones.md`.
 
@@ -66,7 +68,7 @@
 ## 6 · La cinta en la app (single player)
 
 **Estado:**
-- **Combustible:** temas aprobados el 12-dic (`hg-cinta.js`, se ven en el hub). Para programarlo falta el personaje (¿quién hace de Brayan?). Va antes de la cinta y vive solo en la app. Molde: `moldes/combustible.html`, `moldes/fichas/combustible-guion.md`.
+- **Combustible:** temas aprobados el 12-dic (`hg-cinta.js`, se ven en el hub). Personaje: **Brayan** en Tijuana, con más inglés que español (`agenda/ruta.md`). Ya se puede programar; falta decidir sus víctimas. Va antes de la cinta y vive solo en la app. Molde: `moldes/combustible.html`, `moldes/fichas/combustible-guion.md`.
 - **Sonidos:** sin empezar. Sílaba, tónica, tilde, agudas/graves/esdrújulas.
 - **Conjugaciones (lo que ya existía):** paradas -ar y -er completas en `es/libro.html`. Pendiente de antes de la mudanza: que Israel pruebe la parada 2 (Lectura, Chat, ¿Te la sabes?) y cuente cómo salió la clase del 12-dic; decidir la parada 3 (-ir); Ninja de -er (`er-1-ninja`).
 

@@ -13,7 +13,8 @@
 
 Temas introductorios para jugar en el cel antes de la primera clase, parecido al Combustible de Periplo (Brayan). No pasa en clase.
 **Aprobado (12-dic):** 8 temas × 3 rondas (las mismas del Combustible de Periplo): frases para sobrevivir en clase · saludos y presentarse · pronombres · números · la hora · días · familia · profesiones. Listas y ⚠️ de cada tema en `hg-cinta.js` (se ven en el hub).
-**Por definir:** el personaje (¿quién hace de Brayan?, y sus víctimas).
+**Personaje (Israel, 12-dic):** **Brayan**, que recibe a la alumna en Tijuana hablando spanglish con más inglés que español. El viaje y los guías: `agenda/ruta.md`.
+**Por definir:** sus víctimas (¿las mismas vecinas de Periplo?).
 
 ## 1 · Sonidos (arranque de la cinta)
 

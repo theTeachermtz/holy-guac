@@ -78,7 +78,7 @@
 
   const BLOCKS = [
     { id: 'combustible', n: 0, emoji: '⛽', title: 'Combustible', where: 'Solo en la app, antes de la primera clase', status: 'aprobado',
-      pending: ['El personaje: ¿quién hace de Brayan? (y sus víctimas)'] },
+      pending: ['Personaje: Brayan, en Tijuana, con más inglés que español (Israel, 12-dic). Falta: sus víctimas'] },
     { id: 'sonidos', n: 1, emoji: '🔊', title: 'Sonidos', where: 'Clase + app', status: 'por definir',
       topics: ['Separar en sílabas', 'La sílaba tónica', 'La tilde', 'Agudas · graves · esdrújulas (y sobresdrújulas)'],
       pending: ['El orden fino', 'Cuántas paradas', 'Qué juego va en cada peldaño'] },
