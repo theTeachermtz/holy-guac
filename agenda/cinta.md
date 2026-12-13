@@ -54,12 +54,15 @@ Holy Guac es el **prototipo 1** para escalar lo de los sábados: planes de 2 o 3
 
 ### El cajón de vocab del A1 (aprobado, Israel, 13-dic)
 
-**La regla: si la gramática pesa, el vocab se aligera, y al revés.** Es el "un cambio a la vez" aplicado al vocabulario. La lista de cada semana está en `hg-cinta.js` (`vocab`, se ve en el hub). Conteo de lo nuevo: S1 ~9 · S2 ~7 · S3 ~13 (meses, casi cognados) · S4 ~5 · S5 ~14 · S6 ~14-20 (las excepciones son el tema) · S7 ~7 · S8 ~17 · S9 ~22 · S10 ~12 · S11 ~12 · S12 ~9. En total ~150-170 nuevas + ~90 del Combustible; con la vuelta 2 (otro escenario, otro cajón) se acerca al doble.
+**La regla: si la gramática pesa, el vocab se aligera, y al revés.** Es el "un cambio a la vez" aplicado al vocabulario. La lista de cada semana está en `hg-cinta.js` (`vocab`, se ve en el hub).
+- **Cómo se escribe el cajón (Israel, 13-dic):** el hub es para Israel, que lo usa en clase para sacar retos y para checar los audios de ElevenLabs. Así que **una casilla = una palabra o frase = un audio**: nada de "+ las del Combustible", "los complementos de ar-1" ni pares juntos (*abuelo / abuela* son dos casillas). Lo nuevo va aparte de lo que se **repasa**, y el repaso también va escrito completo con de dónde sale (`repaso` en `hg-cinta.js`). Una palabra es nueva **una sola vez** en toda la cinta (*café* es nueva en la S2; en la S8 y la S9 es repaso).
+- **Conteo de casillas nuevas** (cada forma cuenta, *cansado* y *cansada* son dos): S1 9 · S2 8 · S3 14 (meses, casi cognados) · S4 10 · S5 18 · S6 30 (las excepciones son el tema; con artículo, porque el género es lo que se aprende) · S7 13 · S8 27 (12 verbos + 15 complementos de ar-1-comp, ya existen) · S9 18 + los -ir · S10 15 · S11 9 · S12 8. En total ~180 + ~100 del Combustible; con la vuelta 2 (otro escenario, otro cajón) se acerca al doble.
+- La S7 suma *el país, el lápiz, la luz, la vez*: son los ejemplos de su tabla (§ 2: *país → países*, *-z → -ces*) y necesitan su casilla para tener audio.
 - **Ajustes de Israel al borrador:** la S8 se queda con los 12 verbos de ar-1 y solo 4 complementos nuevos (reusa los de `ar-1-comp`). La S10 baja a ~12 (clima: *hace calor, hace frío, llueve, nieva*). La S7 suma *muchos, pocos, todos*, que obligan a la concordancia.
 - **Las semanas ligeras (S4, S7) no son teletubi:** el **vocab personal** de cada alumna (*suegra, sobrino, nieta*) va a su Libreta, no cuenta en el cajón y se reparte en el grupo cuando se preguntan entre ellas. La estructura es fácil y lo que dicen es nuevo y suyo.
 - La S9 tiene 22 palabras en semana 🟡, pero es comida: concreta, se dibuja, cuesta poco reconocerla.
 
-### La escalera repartida en la semana (sí de Israel, tentativo)
+### La escalera repartida en la semana (decisión, Israel, 13-dic)
 
 Con 2-3 clases por semana, cada clase sube un peldaño. **Clase 1:** lo reconoce escrito y al oído (vocab + gramática + lectura). **Clase 2:** lo arma (el puente; preguntas cortas casadas con un verbo, como la clase de Magda de Periplo). **Clase 3:** lo dice (úsalo, sin ayudas, roleplay). Con 2 clases, la segunda junta armar y decir. Sale de la semana de **Al aire** de Periplo (`agenda/plan-decisiones.md` § Clases de la semana: lun-mar vocab, gramática y lectura → mié puente → jue listening → vie-sáb arena), comprimida de 6 días a 3. Diferencia: en Periplo cada clase se puede tomar sola (es circular); aquí no hace falta, porque el grupo avanza junto.
 

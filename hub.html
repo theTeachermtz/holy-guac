@@ -158,6 +158,33 @@ const BlockView = ({ b }) => (
   </>
 );
 
+/* ---------- El cajón de vocab: una casilla = una palabra = un audio ---------- */
+const ALL_STOPS = CINTA.BLOCKS.flatMap(b => b.stops || []);
+const repasoDe = r => {
+  const c = CINTA.COMBUSTIBLE.find(x => x.id === r.de);
+  if (c) return { label: `Combustible · ${c.en}`, words: r.w || c.words || [] };
+  const st = ALL_STOPS.find(x => x.id === r.de);
+  return st ? { label: `Sem ${st.n} · ${st.escenario}`, words: r.w || st.vocab || [] } : { label: r.de, words: r.w || [] };
+};
+const VocabBox = ({ s }) => {
+  const rep = (s.repaso || []).map(repasoDe);
+  const nRep = rep.reduce((n, r) => n + r.words.length, 0);
+  return <div className="pt-2 space-y-2">
+    <div>
+      <p className="text-xs font-bold text-[#0b3d14] mb-1">Nuevo esta semana · {s.vocab.length}</p>
+      <div className="flex flex-wrap gap-1">{s.vocab.map(w => <span key={w} className="inline-flex px-2.5 py-0.5 rounded-full text-[13px] font-medium bg-[#d7efd8] text-[#0b3d14]">{w}</span>)}</div>
+    </div>
+    {s.falta && <p className="text-xs text-[#b45309]">Falta: {s.falta}</p>}
+    {rep.length > 0 && <div>
+      <p className="text-xs font-bold text-[#747775] mb-1">Repaso (ya lo vieron) · {nRep}</p>
+      {rep.map(r => <div key={r.label} className="flex flex-wrap items-center gap-1 mb-1">
+        <span className="text-[11px] text-[#747775] mr-1">{r.label}:</span>
+        {r.words.map(w => <Chip key={w}>{w}</Chip>)}
+      </div>)}
+    </div>}
+  </div>;
+};
+
 /* ---------- Vista de una parada: sus casillas en orden ---------- */
 const StopView = ({ s }) => {
   const acts = CINTA.STOPS.filter(x => x.stop === s.id);
@@ -165,7 +192,7 @@ const StopView = ({ s }) => {
     <div className="text-sm space-y-1">
       <p><b>Gramática:</b> {s.title} {s.peso && <span title="peso">{s.peso}</span>}</p>
       {s.escenario && <p><b>Escenario:</b> {s.escenario}{!s.vocab && <span className="text-[#747775]"> · cajón de vocab por definir</span>}</p>}
-      {s.vocab && <div className="flex flex-wrap gap-1 pt-1">{s.vocab.map(w => <Chip key={w}>{w}</Chip>)}</div>}
+      {s.vocab && <VocabBox s={s}/>}
       <p><b>Parada del viaje:</b> <span className="text-[#747775]">por definir (agenda/ruta.md)</span></p>
     </div>
   </Card>;

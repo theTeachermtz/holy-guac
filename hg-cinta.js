@@ -63,8 +63,8 @@
       'mamá', 'papá', 'padres', 'hijo', 'hija', 'hermano', 'hermana', 'esposo', 'esposa', 'familia'
     ], trap: 'Padres = parents (no solo "fathers"); parientes = relatives, no parents.' },
     { id: 'jobs', title: 'Profesiones (la de la alumna, si no está, va a su Libreta)', en: 'Jobs', words: [
-      'maestro / maestra', 'doctor / doctora', 'enfermero / enfermera', 'abogado / abogada', 'contador / contadora',
-      'ingeniero / ingeniera', 'cocinero / cocinera', 'policía', 'estudiante', 'jubilado / jubilada'
+      'maestro', 'maestra', 'doctor', 'doctora', 'enfermero', 'enfermera', 'abogado', 'abogada', 'contador', 'contadora',
+      'ingeniero', 'ingeniera', 'cocinero', 'cocinera', 'policía', 'estudiante', 'jubilado', 'jubilada'
     ], trap: 'Soy maestra, sin "una" (*soy una maestra). La -o / -a se ve aquí de pasada; el género se enseña en la cinta.' }
   ];
 
@@ -86,7 +86,7 @@
   // BLOCKS: el Combustible (sin nivel) y los 6 bloques de 4 semanas.
   // Cada semana (stops) = una parada: n = número de semana en la cinta,
   // escenario = en qué parte de la vida se usa (de ahí sale su cajón de vocab),
-  // peso = 🟢 ligera · 🟡 media · 🔴 pesada. vocab = el cajón cerrado de la semana (A1 aprobado el 13-dic: si la gramática pesa, el vocab se aligera; el vocab personal de cada alumna va a su Libreta y no cuenta aquí). Las paradas 'listo' ya tienen casillas en STOPS.
+  // peso = 🟢 ligera · 🟡 media · 🔴 pesada. vocab = el cajón cerrado de la semana, UNA palabra o frase por casilla (= un audio de ElevenLabs; nada de "+ esto" ni pares juntos). repaso = lo que la semana reutiliza, escrito completo: [{ de: id del Combustible o de otra semana, w?: solo esas }]. falta = lo que todavía no está (A1 aprobado el 13-dic: si la gramática pesa, el vocab se aligera; el vocab personal de cada alumna va a su Libreta y no cuenta aquí). Las paradas 'listo' ya tienen casillas en STOPS.
   const BLOCKS = [
     { id: 'combustible', level: null, n: 0, emoji: '⛽', tone: '#f6b26b', title: 'Combustible', where: 'Solo en la app, antes de la primera clase', status: 'aprobado',
       pending: ['Personaje: Brayan, en Tijuana, con más inglés que español (Israel, 12-dic). Falta: sus víctimas'] },
@@ -94,30 +94,30 @@
     { id: 'a1-suena', level: 'A1', n: 1, emoji: '🔊', tone: '#6fa8dc', title: 'Cómo suena', where: 'Clase + app · semanas 1–4', status: 'aprobado',
       topics: ['Sonidos (3 semanas) + la diacrítica, que cierra el arco de la tilde', 'Vocab del Combustible: semana de concepto = vocab conocido', 'Detalle, vocab y trampas: agenda/cinta.md § 1 y § 2'],
       stops: [
-        { id: 'son-1', n: 1, title: 'Vocales, sílabas y deletrear', escenario: 'Mis datos (nombre, correo)', peso: '🟡', vocab: ['nombre','apellido','correo','arroba','punto','guion bajo','teléfono','¿Cómo se escribe?','¿Me lo deletreas?','(+ números del Combustible)'], status: 'aprobado' },
-        { id: 'son-2', n: 2, title: 'La tónica: agudas, graves, esdrújulas', escenario: 'Profesiones (cognados)', peso: '🟡', vocab: ['(+ las 10 profesiones del Combustible)','profesor / profesora','hotel','hospital','animal','chocolate','música','café'], status: 'aprobado' },
-        { id: 'son-3', n: 3, title: 'La tilde, diptongo e hiato', escenario: 'Fechas y números', peso: '🔴', vocab: ['enero … diciembre (los 12 meses)','¿Cuándo es tu cumpleaños?','el 16 de mayo','(+ números y días del Combustible)'], status: 'aprobado' },
-        { id: 'comp-1', n: 4, title: 'La diacrítica y el artículo (el/él, mi/tu/su, al/del)', escenario: 'Mi familia', peso: '🟢', vocab: ['(+ la familia del Combustible)','abuelo / abuela','tío / tía','primo / prima','novio / novia','amigo / amiga'], status: 'aprobado' }
+        { id: 'son-1', n: 1, title: 'Vocales, sílabas y deletrear', escenario: 'Mis datos (nombre, correo)', peso: '🟡', vocab: ['nombre','apellido','correo','arroba','punto','guion bajo','teléfono','¿Cómo se escribe?','¿Me lo deletreas?'], repaso: [{ de: 'numbers' }], status: 'aprobado' },
+        { id: 'son-2', n: 2, title: 'La tónica: agudas, graves, esdrújulas', escenario: 'Profesiones (cognados)', peso: '🟡', vocab: ['profesor','profesora','hotel','hospital','animal','chocolate','música','café'], repaso: [{ de: 'jobs' }], status: 'aprobado' },
+        { id: 'son-3', n: 3, title: 'La tilde, diptongo e hiato', escenario: 'Fechas y números', peso: '🔴', vocab: ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre','¿Cuándo es tu cumpleaños?','el 16 de mayo'], repaso: [{ de: 'numbers' }, { de: 'days' }], status: 'aprobado' },
+        { id: 'comp-1', n: 4, title: 'La diacrítica y el artículo (el/él, mi/tu/su, al/del)', escenario: 'Mi familia', peso: '🟢', vocab: ['abuelo','abuela','tío','tía','primo','prima','novio','novia','amigo','amiga'], repaso: [{ de: 'family' }, { de: 'pronouns' }], status: 'aprobado' }
       ],
       pending: ['Qué juego va en cada peldaño de cada semana'] },
 
     { id: 'a1-raiz', level: 'A1', n: 2, emoji: '🧩', tone: '#c27ba0', title: 'Raíz + terminación', where: 'Clase + app · semanas 5–8 · aquí arrancó el curso de los sábados (-ar)', status: 'aprobado',
       topics: ['La palabra = raíz + terminación: herman-os → habl-amos, la misma idea', 'Las excepciones tienen su semana y regresan en cada parada después', 'Detalle: agenda/cinta.md § 2 y § 3'],
       stops: [
-        { id: 'comp-2', n: 5, title: 'Regla rápida del género + adjetivos', escenario: 'Describir personas, nacionalidades', peso: '🟢', vocab: ['canadiense','mexicano / mexicana','español / española','inglés / inglesa','alto','bajo','simpático','interesante','fácil','difícil','joven','mayor','inteligente','trabajador / trabajadora'], status: 'aprobado' },
-        { id: 'comp-3', n: 6, title: 'Las excepciones (el problema, la mano, el agua…)', escenario: 'Cosas de todos los días', peso: '🔴', vocab: ['las excepciones de agenda/cinta.md § 2 (el problema, el día, el mapa, la foto, la mano, el agua, la ciudad, la información…)','casa','carro','libro','mesa','llave','computadora'], status: 'aprobado' },
-        { id: 'comp-4', n: 7, title: 'Número y concordancia (país/países, lápiz/lápices)', escenario: 'La familia y la gente', peso: '🟡', vocab: ['gente','persona','niño / niña','vecino / vecina','muchos','pocos','todos','(+ hijos, padres, abuelos, amigos en plural)'], status: 'aprobado' },
-        { id: 'ar-1', n: 8, title: 'Regulares -ar + negación y pregunta', escenario: 'El trabajo y la escuela', peso: '🔴', vocab: ['los 12 verbos -ar de Israel (ar-1)','los complementos de ar-1-comp (café, en casa, a las 7…)','oficina','escuela','tarea','jefe / jefa'], status: 'listo' }
+        { id: 'comp-2', n: 5, title: 'Regla rápida del género + adjetivos', escenario: 'Describir personas, nacionalidades', peso: '🟢', vocab: ['canadiense','mexicano','mexicana','español','española','inglés','inglesa','alto','bajo','simpático','interesante','fácil','difícil','joven','mayor','inteligente','trabajador','trabajadora'], repaso: [{ de: 'jobs' }, { de: 'son-2', w: ['profesor','profesora'] }], status: 'aprobado' },
+        { id: 'comp-3', n: 6, title: 'Las excepciones (el problema, la mano, el agua…)', escenario: 'Cosas de todos los días', peso: '🔴', vocab: ['el problema','el tema','el día','el mapa','la foto','la moto','la radio','la mano','el hombre','la mujer','el padre','la madre','el príncipe','la princesa','el actor','la actriz','el rey','la reina','el naranja','el rosa','el agua','el aula','la información','la ciudad','la casa','el carro','el libro','la mesa','la llave','la computadora'], status: 'aprobado' },
+        { id: 'comp-4', n: 7, title: 'Número y concordancia (país/países, lápiz/lápices)', escenario: 'La familia y la gente', peso: '🟡', vocab: ['la gente','la persona','el niño','la niña','el vecino','la vecina','muchos','pocos','todos','el país','el lápiz','la luz','la vez'], repaso: [{ de: 'family' }, { de: 'comp-1' }, { de: 'days' }, { de: 'comp-3', w: ['el problema','la mano','la ciudad','la foto'] }], status: 'aprobado' },
+        { id: 'ar-1', n: 8, title: 'Regulares -ar + negación y pregunta', escenario: 'El trabajo y la escuela', peso: '🔴', vocab: ['hablar','trabajar','estudiar','comprar','necesitar','escuchar','mirar','cocinar','caminar','tomar','viajar','pagar','pan','en casa','con tarjeta','a las 7','la cena','la tele','mucho','a México','mi mamá','mis amigos','la oficina','la escuela','la tarea','el jefe','la jefa'], repaso: [{ de: 'son-2', w: ['café','música'] }, { de: 'comp-3', w: ['el agua'] }, { de: 'comp-2', w: ['inglés','español'] }], status: 'listo' }
       ],
       pending: ['Qué juego va en cada peldaño de cada semana'] },
 
     { id: 'a1-dia', level: 'A1', n: 3, emoji: '☀️', tone: '#6fcf97', title: 'Mi día', where: 'Clase + app · semanas 9–12', status: 'aprobado',
       topics: ['-er + -ir, estar + gerundio (con ser / estar); gustar e ir a cierran el A1', 'Detalle y trampas: agenda/cinta.md § 3'],
       stops: [
-        { id: 'er-1', n: 9, title: 'Regulares -er + -ir + y / pero / porque (falta pegarle -ir)', escenario: 'Comida y bebida', peso: '🟡', vocab: ['los 10 verbos -er de Israel (er-1) + los -ir (lista de Israel)','desayuno','comida','cena','agua','café','leche','pan','huevo','fruta','pollo','tortilla','frijoles'], status: 'listo' },
-        { id: 'est-1', n: 10, title: 'Estar + gerundio y el contraste ser / estar', escenario: '¿Dónde estás y qué haces? El clima', peso: '🔴', vocab: ['en casa','en el trabajo','en el súper','en el parque','cansado / cansada','enfermo / enferma','ocupado / ocupada','contento / contenta','hace calor','hace frío','llueve','nieva'], status: 'aprobado' },
-        { id: 'gus-1', n: 11, title: 'Gustar: me gusta / me gustan', escenario: 'Tiempo libre', peso: '🟡', vocab: ['bailar','cantar','nadar','cocinar','viajar','la música','el cine','las películas','el fútbol','el hockey','los perros','los gatos'], status: 'aprobado' },
-        { id: 'ira-1', n: 12, title: 'Ir a + infinitivo (voy, vas, va)', escenario: 'Planes y vacaciones', peso: '🟡', vocab: ['la playa','la montaña','el avión','la maleta','el boleto','las vacaciones','mañana','el próximo fin de semana','este verano'], status: 'aprobado' }
+        { id: 'er-1', n: 9, title: 'Regulares -er + -ir + y / pero / porque (falta pegarle -ir)', escenario: 'Comida y bebida', peso: '🟡', vocab: ['comer','beber','leer','aprender','comprender','correr','vender','creer','romper','responder','el desayuno','la comida','la leche','el huevo','la fruta','el pollo','la tortilla','los frijoles'], falta: 'Los verbos -ir: lista de Israel', repaso: [{ de: 'son-2', w: ['café'] }, { de: 'comp-3', w: ['el agua'] }, { de: 'ar-1', w: ['pan','la cena','cocinar','tomar'] }], status: 'listo' },
+        { id: 'est-1', n: 10, title: 'Estar + gerundio y el contraste ser / estar', escenario: '¿Dónde estás y qué haces? El clima', peso: '🔴', repaso: [{ de: 'ar-1', w: ['en casa'] }], vocab: ['en el trabajo','en el súper','en el parque','cansado','cansada','enfermo','enferma','ocupado','ocupada','contento','contenta','hace calor','hace frío','llueve','nieva'], status: 'aprobado' },
+        { id: 'gus-1', n: 11, title: 'Gustar: me gusta / me gustan', escenario: 'Tiempo libre', peso: '🟡', repaso: [{ de: 'ar-1', w: ['cocinar','viajar'] }, { de: 'son-2', w: ['música'] }], vocab: ['bailar','cantar','nadar','el cine','las películas','el fútbol','el hockey','los perros','los gatos'], status: 'aprobado' },
+        { id: 'ira-1', n: 12, title: 'Ir a + infinitivo (voy, vas, va)', escenario: 'Planes y vacaciones', peso: '🟡', vocab: ['la playa','la montaña','el avión','la maleta','el boleto','las vacaciones','el próximo fin de semana','este verano'], repaso: [{ de: 'days', w: ['mañana','el fin de semana'] }, { de: 'ar-1', w: ['viajar'] }], status: 'aprobado' }
       ],
       pending: ['Los verbos -ir de er-1 y los de cada parada (listas de Israel)', 'Qué juego va en cada peldaño'] },
 
