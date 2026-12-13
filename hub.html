@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Holy Guac Hub</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🥑</text></svg>">
+<script type="importmap">
+{ "imports": { "react": "./vendor/react.js", "react/jsx-runtime": "./vendor/react.js", "react-dom/client": "./vendor/react.js" } }
+</script>
+<script src="vendor/tailwind.js"></script>
+<script src="vendor/babel.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  html, body { height: 100%; margin: 0; background: #f7faf5; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; color: #1f1f1f; }
+  #root { height: 100%; }
+  .scroll::-webkit-scrollbar { width: 10px; } .scroll::-webkit-scrollbar-thumb { background: #d5dccf; border-radius: 8px; border: 3px solid transparent; background-clip: content-box; }
+</style>
+<script src="hg-cinta.js"></script>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel" data-type="module">
+import React, { useState } from 'react';
+import { createRoot } from 'react-dom/client';
+
+/* ══════════════════════════════════════════════════════════════════
+   HOLY GUAC HUB — molde: hub.html de Periplo, organizado por el PLAN.
+   Izquierda: la cinta (bloque → parada) y los grupos. Derecha: lo que
+   tiene ese bloque. Todo sale de hg-cinta.js; el libro lee las mismas
+   paradas. Por ahora es de solo lectura y sin login (llega cuando se
+   habilite Google en Firebase: relevo § 1 y § 3).
+   ══════════════════════════════════════════════════════════════════ */
+const CINTA = window.HG_CINTA;
+const store = { get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+                set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
+
+const BLOCK_TONE = ['#f6b26b', '#6fa8dc', '#c27ba0', '#6fcf97'];
+const STATUS = {
+  'listo':       ['#c4eed0', '#0f5223', '✓ Listo'],
+  'propuesta':   ['#ffe7a8', '#5b4300', '✍️ Propuesta'],
+  'por definir': ['#f1f3f4', '#444746', '⏳ Por definir']
+};
+const Status = ({ s }) => { const t = STATUS[s] || STATUS['por definir'];
+  return <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold shrink-0" style={{ background: t[0], color: t[1] }}>{t[2]}</span>; };
+const Chip = ({ children }) => <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[13px] font-medium bg-[#f1f3f4] text-[#303030]">{children}</span>;
+const Card = ({ title, children, className = '' }) => (
+  <section className={`bg-white border border-[#e3e3e3] rounded-2xl p-4 mb-4 ${className}`}>
+    {title && <h3 className="text-xs font-bold uppercase tracking-wider text-[#747775] mb-2">{title}</h3>}
+    {children}
+  </section>
+);
+const Pending = ({ list }) => (list || []).length > 0 && (
+  <Card title="Por definir con Israel">
+    <ul className="text-sm space-y-1 list-disc pl-5">{list.map(p => <li key={p}>{p}</li>)}</ul>
+  </Card>
+);
+
+/* ---------- Panel: la cinta ---------- */
+const Tree = ({ sel, onSel }) => {
+  const item = (on, extra = '') => `w-full flex items-center gap-2 pr-3 py-1.5 rounded-r-full text-left ${on ? 'bg-[#cdeccf] text-[#0b3d14] font-bold' : 'hover:bg-[#e8f0e4]'} ${extra}`;
+  return (
+    <nav className="py-2 text-sm">
+      <p className="px-4 pt-1 pb-1 text-[11px] font-bold uppercase tracking-wide text-[#747775]">La cinta · en orden</p>
+      {CINTA.BLOCKS.map(b => (
+        <div key={b.id}>
+          <button onClick={() => onSel({ block: b.id })} style={{ boxShadow: `inset 3px 0 0 ${BLOCK_TONE[b.n]}` }}
+            className={item(sel.block === b.id && !sel.stop, 'pl-4 font-semibold')}>
+            <span className="w-5 text-[#747775]">{b.n}</span><span>{b.emoji}</span>
+            <span className="flex-1 min-w-0 truncate">{b.title}</span>
+            {b.status !== 'listo' && <span className="text-[10px] font-bold text-[#747775]">{b.status === 'propuesta' ? '✍️' : '⏳'}</span>}
+          </button>
+          {b.id === 'combustible' && sel.block === b.id && CINTA.COMBUSTIBLE.map((c, i) => (
+            <button key={c.id} onClick={() => { onSel({ block: b.id, t: Date.now() }); requestAnimationFrame(() => document.getElementById(`cap-${c.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })); }}
+              className={item(false, 'pl-12 text-[13px]')}>
+              <span className="text-[#747775] w-5 shrink-0">{i + 1}</span><span className="flex-1 min-w-0 truncate">{c.en}</span>
+            </button>
+          ))}
+          {(b.stops || []).map(s => (
+            <button key={s.id} onClick={() => onSel({ block: b.id, stop: s.id })} className={item(sel.stop === s.id, `pl-12 text-[13px] ${s.status === 'listo' ? '' : 'text-[#747775]'}`)}>
+              <span className="flex-1 min-w-0 truncate">{s.title}</span>
+              {s.status === 'listo' && <span className="text-[10px] font-bold text-[#0f5223]">{CINTA.STOPS.filter(x => x.stop === s.id).length}</span>}
+            </button>
+          ))}
+        </div>
+      ))}
+      <button onClick={() => onSel({ groups: true })}
+        className={`w-full flex items-center gap-2 px-4 py-2 mt-3 font-bold rounded-r-full text-left ${sel.groups ? 'bg-[#ffe0c7] text-[#7a3300]' : 'text-[#7a3300] hover:bg-[#fff1e6]'}`}>
+        👥 Grupos y alumnas
+      </button>
+    </nav>
+  );
+};
+
+/* ---------- Vista Combustible (la propuesta) ---------- */
+const CombustibleView = ({ b }) => (
+  <>
+    <div className="bg-[#fef7e0] border border-[#f9e2a7] rounded-2xl px-4 py-3 mb-4 text-sm text-[#5f4b00]">
+      <b>Propuesta de Claude, sin aprobar.</b> Calcada del Combustible de Periplo (8 temas × 3 rondas) y volteada para angloparlantes:
+      la interfaz en inglés, lo que aprenden en español. Nada de esto se programa hasta que Israel lo apruebe.
+    </div>
+    <Card title={`Cada tema = ${CINTA.COMBUSTIBLE_RONDAS.length} rondas (las mismas de Periplo)`}>
+      <div className="space-y-1.5 text-sm">
+        {CINTA.COMBUSTIBLE_RONDAS.map(r => (
+          <div key={r.n} className="flex gap-3"><span className="w-28 shrink-0 font-bold">{r.n} · {r.name}</span><span className="text-[#444746]">{r.does}</span></div>
+        ))}
+      </div>
+      <p className="text-xs text-[#747775] mt-3">{CINTA.COMBUSTIBLE.length} temas × 3 = {CINTA.COMBUSTIBLE.length * 3} rondas. Molde: moldes/combustible.html · guion: moldes/fichas/combustible-guion.md.</p>
+    </Card>
+    {CINTA.COMBUSTIBLE.map((c, i) => {
+      const list = c.words || c.phrases;
+      return (
+        <section key={c.id} id={`cap-${c.id}`} className="bg-white border border-[#e3e3e3] rounded-2xl p-4 mb-3 scroll-mt-4">
+          <div className="flex items-baseline gap-2 flex-wrap">
+            <span className="text-[#747775] font-bold">{i + 1}</span>
+            <h4 className="font-bold">{c.title}</h4>
+            <span className="text-xs text-[#747775]">· la alumna ve: <i>{c.en}</i> · {list.length} {c.words ? 'palabras' : 'frases'}</span>
+          </div>
+          <div className={`mt-2 ${c.words ? 'flex flex-wrap gap-1' : 'space-y-1 text-sm'}`}>
+            {c.words ? list.map(w => <Chip key={w}>{w}</Chip>) : list.map(p => <p key={p} className="pl-3 border-l-2 border-[#e3e3e3]">{p}</p>)}
+          </div>
+          {c.trap && <p className="text-sm text-[#7a3300] bg-[#fff1e6] rounded-xl px-3 py-2 mt-3">⚠️ Donde se atora quien habla inglés: {c.trap}</p>}
+        </section>
+      );
+    })}
+    <Pending list={b.pending}/>
+  </>
+);
+
+/* ---------- Vista de un bloque que aún no tiene paradas ---------- */
+const BlockView = ({ b }) => (
+  <>
+    {(b.topics || []).length > 0 && (
+      <Card title="Lo que entra (agenda/cinta.md)">
+        <ul className="text-sm space-y-1 list-disc pl-5">{b.topics.map(t => <li key={t}>{t}</li>)}</ul>
+      </Card>
+    )}
+    {(b.stops || []).length > 0 && (
+      <Card title="Paradas">
+        <div className="divide-y divide-[#eceff1]">
+          {b.stops.map(s => (
+            <div key={s.id} className="flex items-center gap-3 py-2 text-sm">
+              <span className="flex-1 font-semibold">{s.title}</span>
+              {s.status === 'listo' && <span className="text-xs text-[#747775]">{CINTA.STOPS.filter(x => x.stop === s.id).length} casillas</span>}
+              <Status s={s.status}/>
+            </div>
+          ))}
+        </div>
+      </Card>
+    )}
+    {!b.topics && !b.stops && <Card><p className="text-sm text-[#747775]">Todavía no hay nada escrito para este bloque.</p></Card>}
+    <Pending list={b.pending}/>
+  </>
+);
+
+/* ---------- Vista de una parada: sus casillas en orden ---------- */
+const StopView = ({ s }) => {
+  const acts = CINTA.STOPS.filter(x => x.stop === s.id);
+  if (!acts.length) return <Card><p className="text-sm text-[#747775]">Esta parada todavía no tiene casillas.</p></Card>;
+  return (
+    <div className="bg-white border border-[#e3e3e3] rounded-2xl divide-y divide-[#eceff1]">
+      {acts.map((a, i) => (
+        <div key={a.done} className="flex items-center gap-3 px-4 py-3">
+          <span className="w-6 text-right text-sm font-bold text-[#747775] shrink-0">{i + 1}</span>
+          <span className="text-2xl w-8 text-center shrink-0">{a.icon}</span>
+          <div className="flex-1 min-w-0">
+            <p className="font-semibold">{a.name}</p>
+            <p className="text-sm text-[#5f6368]">{a.what}</p>
+          </div>
+          <a href={`es/${a.href}`} target="_blank" rel="noopener" className="shrink-0 px-4 py-2 rounded-full bg-[#d7efd8] text-[#0b3d14] text-sm font-bold hover:bg-[#c3e6c5]">▶ Probar</a>
+        </div>
+      ))}
+    </div>
+  );
+};
+
+/* ---------- Vista Grupos ---------- */
+const GroupsView = () => (
+  <>
+    <Card title="Lo que hay hoy">
+      <div className="flex items-center gap-3 text-sm">
+        <span className="text-2xl">🇨🇦</span>
+        <div className="flex-1"><p className="font-semibold">Sábados · nivel básico</p>
+          <p className="text-[#5f6368]">Alumnas canadienses · van en <b>La palabra en función</b> (-ar y -er)</p></div>
+      </div>
+    </Card>
+    <div className="bg-white border border-dashed border-[#c4c7c5] rounded-2xl p-6 text-center text-[#444746]">
+      <div className="text-4xl mb-2">👥</div>
+      <p className="font-bold">Por construir</p>
+      <p className="text-sm text-[#747775] mt-1 max-w-md mx-auto">El grupo avanza junto: aquí va quién está en cada grupo, en qué parada va el grupo y cómo va cada alumna.
+        Necesita el login de Israel (Google en Firebase) y platicar qué ves por grupo.</p>
+    </div>
+  </>
+);
+
+/* ---------- App ---------- */
+const App = () => {
+  const [sel, setSel] = useState(() => store.get('hg-hub-sel', { block: 'combustible' }));
+  const [drawer, setDrawer] = useState(false);
+  const pick = s => { setSel(s); store.set('hg-hub-sel', s); setDrawer(false); };
+  const b = CINTA.BLOCKS.find(x => x.id === sel.block);
+  const stop = b && (b.stops || []).find(x => x.id === sel.stop);
+  const title = sel.groups ? '👥 Grupos y alumnas' : stop ? stop.title : b ? `${b.emoji} ${b.title}` : '';
+  const sub = sel.groups ? 'Clase grupal: el grupo avanza junto' : stop ? `${b.title} · parada` : b ? `Bloque ${b.n} · ${b.where}` : '';
+  return (
+    <div className="h-full flex flex-col">
+      <header className="shrink-0 flex items-center gap-2 px-3 sm:px-4" style={{ minHeight: 64, paddingTop: 'env(safe-area-inset-top)' }}>
+        <button onClick={() => setDrawer(!drawer)} className="md:hidden w-10 h-10 rounded-full hover:bg-[#e8f0e4] text-xl" aria-label="Menú">☰</button>
+        <span className="text-2xl">🥑</span>
+        <h1 className="text-lg font-extrabold flex-1">Holy Guac <span className="font-medium text-[#747775]">Hub</span></h1>
+        <a href="es/libro.html" target="_blank" rel="noopener" className="px-3.5 py-2 rounded-full text-sm font-semibold text-[#1e6b2a] hover:bg-[#e8f0e4]">📖 Libro de la alumna</a>
+      </header>
+      <div className="flex-1 flex min-h-0">
+        <aside className={`${drawer ? 'block' : 'hidden'} md:block w-72 shrink-0 overflow-y-auto scroll pr-2 bg-[#f7faf5] absolute md:static inset-x-0 top-16 bottom-0 z-40`}>
+          <Tree sel={sel} onSel={pick}/>
+        </aside>
+        <main className="flex-1 min-w-0 overflow-y-auto scroll px-3 sm:px-6 pb-10" style={{ paddingBottom: 'calc(2.5rem + env(safe-area-inset-bottom))' }}>
+          <div className="max-w-3xl">
+            <div className="flex items-center gap-3 flex-wrap py-3">
+              <div className="flex-1 min-w-0"><h2 className="text-2xl font-extrabold">{title}</h2><p className="text-sm text-[#747775]">{sub}</p></div>
+              {!sel.groups && (stop || b) && <Status s={(stop || b).status}/>}
+            </div>
+            {sel.groups ? <GroupsView/> : stop ? <StopView s={stop}/> : b && b.id === 'combustible' ? <CombustibleView b={b}/> : b ? <BlockView b={b}/> : null}
+          </div>
+        </main>
+      </div>
+    </div>
+  );
+};
+
+createRoot(document.getElementById('root')).render(<App/>);
+</script>
+</body>
+</html>

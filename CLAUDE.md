@@ -42,7 +42,7 @@ Lo que **sí** se queda igual: la **escalera de cómo reconoces** (lo entiendes 
 ## Stack
 
 - HTML + JS + React (Babel standalone, `vendor/`) **sin build step** · Tailwind (`vendor/tailwind.js`).
-- Runtime compartido en la raíz (nació como copia de Periplo el 12-dic; ya es de aquí y se llama `hg-*`): `hg-gamebar.js` (hoja de Pausa), `hg-sound.js`, `hg-audio.js`, `hg-join.js`, `hg-grammar.js`, `hg-sky.js`, `hg-config.js`, `hg.css`. Lo único que todavía apunta a Periplo: el link del Party en `es/libro.html` (se va cuando se porte el Party, relevo § 5).
+- Runtime compartido en la raíz (nació como copia de Periplo el 12-dic; ya es de aquí y se llama `hg-*`): `hg-gamebar.js` (hoja de Pausa), `hg-sound.js`, `hg-audio.js`, `hg-join.js`, `hg-grammar.js`, `hg-sky.js`, `hg-config.js`, `hg.css`. **La cinta en datos:** `hg-cinta.js` (la leen `hub.html`, el hub de Israel, y `es/libro.html`). Lo único que todavía apunta a Periplo: el link del Party en `es/libro.html` (se va cuando se porte el Party, relevo § 5).
 - Avance del alumno en el navegador (`localStorage`: `hg-name`, `hg-progress`). Firebase **propio**: proyecto `holy-guac` (config en `hg-config.js`). Storage `tts-cache/` = el audio; Firestore bajo `artifacts/hg-app-v1/`. Reglas en `firebase/*.rules` (versionadas aquí, se pegan a mano en la consola).
 - Voz de Israel: `node scripts/holyguac-voz.mjs` (necesita `ELEVENLABS_API_KEY` en el entorno; `cd scripts && npm install` la primera vez).
 - Deploy: Vercel, **https://holy-guac.vercel.app** (cada push a `main` publica); `vercel.json` manda `/` a `/es/libro.html`. Las alumnas todavía entran por la copia de Periplo (ver relevo § Mudanza).

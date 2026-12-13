@@ -29,17 +29,23 @@
 
 ## 3 · Hub, agenda y alumnos
 
-**Estado:** sin empezar. Va a ser como en Periplo: login de Israel, un hub donde él arma el lesson plan, los grupos y las alumnas. Hoy no hay nada de eso aquí (lo de Periplo es `hub.html`, `login.html`, `students.html`; se toma de molde, no se comparte).
+**Estado:** primera versión de **`hub.html`** (12-dic), con el de Periplo de molde: a la izquierda la cinta en orden (⛽ Combustible → 🔊 Sonidos → 🧩 Componentes → ⚙️ La palabra en función, con sus paradas -ar / -er y ▶ Probar) y 👥 Grupos y alumnas (por construir); a la derecha lo que tiene cada bloque y lo que falta definir. Todo sale de **`hg-cinta.js`** (la cinta en datos; `es/libro.html` ya lee de ahí sus `STOPS`). Combustible trae la **propuesta de Claude, sin aprobar**: 8 temas × 3 rondas calcados del STARTER de Periplo y volteados para angloparlantes, cada uno con su ⚠️ "donde se atora quien habla inglés". Solo lectura y **sin login** por ahora.
 
-**Siguiente paso:** el Firebase propio ya está (proyecto 1). Platicar con Israel qué necesita el hub para un curso **por grupos y progresivo** (en Periplo cada alumno va suelto).
+**Falta:**
+1. Israel: abrir https://holy-guac.vercel.app/hub.html y revisar la propuesta de Combustible (temas, listas, personaje).
+2. Login de Israel: cuando esté Google en Firebase (§ 1), portar `periplo-auth.js` como `hg-auth.js` (modo teacher + lista de correos).
+3. Grupos: platicar qué ve Israel por grupo (quién está, en qué parada va el grupo, cómo va cada alumna) y guardarlo en Firestore `artifacts/hg-app-v1/`.
+4. Armar el lesson plan desde el hub (en Periplo: casillas juego + banco por semana). Hoy el hub solo muestra.
 
-**Lee primero:** `agenda/decisiones.md`.
+**Siguiente paso:** que Israel revise el Combustible en el hub; lo aprobado pasa a la cinta (proyecto 2) y a programarse (proyecto 6).
+
+**Lee primero:** `hub.html`, `hg-cinta.js`, `agenda/decisiones.md`.
 
 ---
 
 ## 4 · Libro y portal (lo que abre la alumna)
 
-**Estado:** `es/libro.html` es el portal provisional: paradas en orden (`STOPS`), Notebook, In class; avance en `localStorage`. Ver `docs/juegos.md`.
+**Estado:** `es/libro.html` es el portal provisional: paradas en orden (`STOPS` en `hg-cinta.js`, las mismas que ve el hub), Notebook, In class; avance en `localStorage`. Ver `docs/juegos.md`.
 
 **Siguiente paso:** cuando exista el hub (proyecto 3), que el libro lea lo que Israel arma ahí, como el `student_book.html` de Periplo.
 
@@ -60,13 +66,13 @@
 ## 6 · La cinta en la app (single player)
 
 **Estado:**
-- **Combustible:** sin empezar. Va antes de la cinta y vive solo en la app. Molde: `moldes/combustible.html`, `moldes/fichas/combustible-guion.md`.
+- **Combustible:** propuesta de temas en `hg-cinta.js` (se ve en el hub), sin aprobar. Va antes de la cinta y vive solo en la app. Molde: `moldes/combustible.html`, `moldes/fichas/combustible-guion.md`.
 - **Sonidos:** sin empezar. Sílaba, tónica, tilde, agudas/graves/esdrújulas.
 - **Conjugaciones (lo que ya existía):** paradas -ar y -er completas en `es/libro.html`. Pendiente de antes de la mudanza: que Israel pruebe la parada 2 (Lectura, Chat, ¿Te la sabes?) y cuente cómo salió la clase del 12-dic; decidir la parada 3 (-ir); Ninja de -er (`er-1-ninja`).
 
 **Siguiente paso:** sale de la planeación (proyecto 2): primero se define el bloque, luego sus paradas y qué juego va en cada peldaño de la escalera.
 
-**Lee primero:** `agenda/cinta.md`, `docs/juegos.md`, `es/libro.html` (`STOPS`).
+**Lee primero:** `agenda/cinta.md`, `docs/juegos.md`, `hg-cinta.js`.
 
 ---
 

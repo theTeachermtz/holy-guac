@@ -116,25 +116,12 @@
 <script src="../hg-audio.js"></script>
 <script src="hg-israel.js"></script>
 <script src="hg-voz.js"></script>
+<script src="../hg-cinta.js"></script>
 <script>
   // Las paradas de hoy, en orden. "done" = la llave que el juego escribe en hg-progress.
   // soon: true = sombra (aún no está hecho): se ve, pero no se abre.
-  const STOPS = [
-    { href: 'israel.html?id=ar-1',       done: 'ar-1',         name: 'Israel explains', what: 'The ending tells you who', icon: '🧑🏽‍🏫' },
-    { href: 'memoria.html?id=ar-1-memoria', done: 'ar-1-memoria', name: 'Memory',          what: 'Listen and remember the verbs', icon: '🧠' },
-    { href: 'ninja.html?id=ar-1-ninja',  done: 'ar-1-ninja',   name: 'Ninja',           what: 'Rescue the kittens: watch the ending', icon: '🥷' },
-    { href: 'holycow.html?id=ar-1-holycow', done: 'ar-1-holycow', name: 'Holy Cow!',     what: 'Build the phrase, watch the ending', icon: '🐄' },
-    { href: 'memoria.html?id=ar-1-memoria-comp', done: 'ar-1-memoria-comp', name: 'Memory', what: 'Listen and remember: café, en casa, a las 7…', icon: '🧠' },
-    { href: 'ninja.html?id=ar-1-ninja-comp', done: 'ar-1-ninja-comp', name: 'Ninja', what: 'Rescue the kittens: café, en casa, a las 7…', icon: '🥷' },
-    { href: 'spell.html?id=ar-1-spell',  done: 'ar-1-spell',   name: 'Spell the Phrase', what: 'Type short phrases in Spanish', icon: '✏️' },
-    { href: 'darts.html?id=ar-1-darts', done: 'ar-1-darts', name: 'Grammar Darts', what: 'Change the person: watch the ending', icon: '🎯' },
-    { href: 'israel.html?id=er-1',       done: 'er-1',         name: 'Israel explains', what: 'The «a» becomes «e»', icon: '🧑🏽‍🏫' },
-    { href: 'wordcascade.html?id=er-1-wordcascade', done: 'er-1-wordcascade', name: 'Word Cascade', what: 'Drag each verb to who does it', icon: '🌊' },
-    { href: 'carriles.html?id=er-1-carriles', done: 'er-1-carriles', name: 'Lanes', what: 'Race: 10 new -er verbs', icon: '🏎️' },
-    { href: 'telasabes.html?id=er-1-telasabes', done: 'er-1-telasabes', name: '¿Te la sabes?', what: 'Game show: everything you know so far', icon: '🎤' },
-    { href: 'chat.html?id=er-1-chat', done: 'er-1-chat', name: 'Chat', what: 'Israel invites you to lunch: answer in Spanish', icon: '💬' },
-    { href: 'lectura.html?id=er-1-lectura', done: 'er-1-lectura', name: 'Reading', what: "Read Israel's story about Saturday dinner", icon: '📖' }
-  ];
+  // Las paradas viven en ../hg-cinta.js (también las lee el hub).
+  const STOPS = window.HG_CINTA.STOPS;
 
   const get = (k, d) => { try { return localStorage.getItem(k) || d; } catch (e) { return d; } };
   const app = document.getElementById('app');
