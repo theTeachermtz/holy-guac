@@ -50,24 +50,33 @@ Holy Guac es el **prototipo 1** para escalar lo de los sábados: planes de 2 o 3
 | 21 | **Cómo era** | Imperfecto: *era, iba, veía*, -aba / -ía | Cuando era niña | 🟡 |
 | 22 | | Pronombres *lo / la / le* (*lo compré, le di*) | Regalos y fiestas | 🔴 |
 | 23 | | Pretérito perfecto como frase: *¿alguna vez has…?*, *ya / todavía no* | Experiencias | 🟡 |
-| 24 | | Imperativo + pronombres pegados (*di, haz, pon, sal, ven, cómpralo*): repasa los yo-go | Recetas y direcciones | 🔴 |
+| 24 | | Imperativo + pronombres pegados (*di, haz, pon, sal, ven, cómpralo*): repasa los yo-go | La receta del guacamole (las direcciones, a la vuelta 2) | 🔴 |
 
 ### El cajón de vocab del A1 (aprobado, Israel, 13-dic)
 
 **La regla: si la gramática pesa, el vocab se aligera, y al revés.** Es el "un cambio a la vez" aplicado al vocabulario. La lista de cada semana está en `hg-cinta.js` (`vocab`, se ve en el hub).
 - **Cómo se escribe el cajón (Israel, 13-dic):** el hub es para Israel, que lo usa en clase para sacar retos y para checar los audios de ElevenLabs. Así que **una casilla = una palabra o frase = un audio**: nada de "+ las del Combustible", "los complementos de ar-1" ni pares juntos (*abuelo / abuela* son dos casillas). Lo nuevo va aparte de lo que se **repasa**, y el repaso también va escrito completo con de dónde sale (`repaso` en `hg-cinta.js`). Una palabra es nueva **una sola vez** en toda la cinta (*café* es nueva en la S2; en la S8 y la S9 es repaso).
-- **Conteo de casillas nuevas** (cada forma cuenta, *cansado* y *cansada* son dos): S1 9 · S2 8 · S3 14 (meses, casi cognados) · S4 10 · S5 18 · S6 30 (las excepciones son el tema; con artículo, porque el género es lo que se aprende) · S7 13 · S8 27 (12 verbos + 15 complementos de ar-1-comp, ya existen) · S9 18 + los -ir · S10 15 · S11 9 · S12 8. En total ~180 + ~100 del Combustible; con la vuelta 2 (otro escenario, otro cajón) se acerca al doble.
+- **Conteo de casillas nuevas** (cada forma cuenta, *cansado* y *cansada* son dos): S1 9 · S2 8 · S3 14 (meses, casi cognados) · S4 10 · S5 18 · S6 30 (las excepciones son el tema; con artículo, porque el género es lo que se aprende) · S7 13 · S8 27 (12 verbos + 15 complementos de ar-1-comp, ya existen) · S9 24 (con 6 -ir: *vivir, escribir, abrir, recibir, compartir, subir*) · S10 15 · S11 9 · S12 8. En total ~180 + ~100 del Combustible; con la vuelta 2 (otro escenario, otro cajón) se acerca al doble.
 - La S7 suma *el país, el lápiz, la luz, la vez*: son los ejemplos de su tabla (§ 2: *país → países*, *-z → -ces*) y necesitan su casilla para tener audio.
 - **Ajustes de Israel al borrador:** la S8 se queda con los 12 verbos de ar-1 y solo 4 complementos nuevos (reusa los de `ar-1-comp`). La S10 baja a ~12 (clima: *hace calor, hace frío, llueve, nieva*). La S7 suma *muchos, pocos, todos*, que obligan a la concordancia.
 - **Las semanas ligeras (S4, S7) no son teletubi:** el **vocab personal** de cada alumna (*suegra, sobrino, nieta*) va a su Libreta, no cuenta en el cajón y se reparte en el grupo cuando se preguntan entre ellas. La estructura es fácil y lo que dicen es nuevo y suyo.
-- La S9 tiene 22 palabras en semana 🟡, pero es comida: concreta, se dibuja, cuesta poco reconocerla.
+- La S9 tiene 24 palabras en semana 🟡, pero es comida: concreta, se dibuja, cuesta poco reconocerla.
+
+### El cajón de vocab del A2 (aprobado, Israel, 13-dic)
+
+Misma regla y mismo formato que el A1 (listas en `hg-cinta.js`, con su `trampa` de cada semana; se ve en el hub).
+- **Los verbos los elige Claude con el benchmark en mano** (PCIC + listas de frecuencia) más lo que pida cada semana (Israel, 13-dic: *"tú lo puedes decidir"*). Cambia la regla de antes ("los verbos salen de las listas de Israel"): ar-1 y er-1 se quedan con las listas de Israel, que ya se juegan. Los -ir de er-1 entraron por esta vía.
+- **En el A2 la gramática casi siempre es el verbo**, así que, como en la S8, los verbos son lo pesado del cajón y el escenario va ligero. Donde la gramática es nueva pero los verbos son viejos (S17, S18, S20), el cajón casi no trae verbos: **gramática nueva con verbos viejos**.
+- **Conteo de casillas nuevas:** S13 29 (8 verbos e → ie + 10 centenas) · S14 19 · S15 21 · S16 20 · S17 6 · S18 12 · S19 24 (semana 🟢: aquí el vocab carga) · S20 7 · S21 12 · S22 12 · S23 10 · S24 13. Unas 185 en total.
+- **Decisiones de Israel al borrador:** *¿Cuánto cuesta?* va desde la S13 **como frase hecha** (la bota o → ue se enseña en la S14). **Las centenas** (*ciento… novecientos, mil*) entran en la S13 con los precios y se repasan en la S18, con la cuenta. **S18:** *pidió, durmió* se quedan como posible trampa para la que va adelantada. **S24 = la receta del guacamole** (cierra el A2 con el nombre del curso); las direcciones (*a la derecha, la esquina, la cuadra*) pasan a la vuelta 2.
+- **Amarres que salen solos:** *me duele* funciona como *gustar* (S11); *¿Puede repetir?* del Combustible trae dos verbos de la S14; *me llamo* ya era reflexivo (S16); *despertarse, acostarse, vestirse* repasan la bota; *muchas veces* paga el *-z → -ces* de la S7; los imperativos de la S24 (*di, haz, pon, sal, ven, ten*) repasan los yo-go de la S15. *Ver* entra hasta la S21 (*veía*): hasta ahí bastaba *mirar*.
 
 ### La escalera repartida en la semana (decisión, Israel, 13-dic)
 
 Con 2-3 clases por semana, cada clase sube un peldaño. **Clase 1:** lo reconoce escrito y al oído (vocab + gramática + lectura). **Clase 2:** lo arma (el puente; preguntas cortas casadas con un verbo, como la clase de Magda de Periplo). **Clase 3:** lo dice (úsalo, sin ayudas, roleplay). Con 2 clases, la segunda junta armar y decir. Sale de la semana de **Al aire** de Periplo (`agenda/plan-decisiones.md` § Clases de la semana: lun-mar vocab, gramática y lectura → mié puente → jue listening → vie-sáb arena), comprimida de 6 días a 3. Diferencia: en Periplo cada clase se puede tomar sola (es circular); aquí no hace falta, porque el grupo avanza junto.
 
 **Twists contra el PCIC:** el **indefinido va antes que el perfecto** (el PCIC está hecho desde España; en México se dice *¿ya comiste?*). **Sin vosotros.** **Fuera, para el B1:** futuro simple, condicional, subjuntivo (y con él el imperativo negativo), el contraste a fondo indefinido / imperfecto al narrar.
-**Por definir:** el cajón de vocab del A2; cómo se arma cada semana de la vuelta 2 (qué escenario le toca a cada gramática); los verbos de cada parada (listas de Israel).
+**Por definir:** cómo se arma cada semana de la vuelta 2 (qué escenario le toca a cada gramática).
 
 ## 0 · Combustible (solo en la app)
 
@@ -117,7 +126,7 @@ El vocab **no es nuevo**: sale del Combustible (semana de concepto = vocab conoc
 > **Antes "la palabra en función"** (Israel, 13-dic: es prácticamente la oración). Las 7 semanas de abajo se quedan en su orden pero ya no van seguidas: **-ar, -er + -ir y estar + gerundio** son A1 S8-S10 (con *gustar* e *ir a* en S11-S12) y **bota, yo-go y reflexivos** abren el A2 (S13-S16). La numeración que manda es la de § Los niveles; la tabla de abajo guarda el detalle de cada cambio.
 
 **Aquí arrancó el curso de los sábados:** las paradas -ar y -er que ya existen en `es/` (ver `docs/juegos.md`) caen en este bloque.
-**Orden aprobado (Israel, 12-dic):** sale de lo que Israel le pidió a Gemini (solo el orden, no las listas de verbos), con dos cambios suyos: **-ir se pega a -er**, y **estar + gerundio entra antes de los de bota**. Así se siente un avance seguido, y además es necesario: el continuo se arma con *estar*, y los de bota lo usan de trampa. **Un cambio a la vez.** Los verbos de cada parada salen de las listas de Israel, como en ar-1 y er-1 (12 -ar + complementos, 10 -er); no se inventan.
+**Orden aprobado (Israel, 12-dic):** sale de lo que Israel le pidió a Gemini (solo el orden, no las listas de verbos), con dos cambios suyos: **-ir se pega a -er**, y **estar + gerundio entra antes de los de bota**. Así se siente un avance seguido, y además es necesario: el continuo se arma con *estar*, y los de bota lo usan de trampa. **Un cambio a la vez.** ar-1 y er-1 usan las listas de Israel (12 -ar + complementos, 10 -er); los demás verbos los elige Claude con el benchmark (§ El cajón de vocab del A2).
 
 | Sem | Parada | El cambio nuevo | Trampas / pista |
 |---|---|---|---|
@@ -126,10 +135,10 @@ El vocab **no es nuevo**: sale del Combustible (semana de concepto = vocab conoc
 | 3 | **Estar + gerundio** | *estar* (estoy, estás, está, estamos, están) + -ando / -iendo, con los **mismos** -ar / -er / -ir que ya saben | *Ser* no se enseña aparte: ya salió en el Combustible y casi todos lo traen ("ese poquitou"). **leer → leyendo, creer → creyendo** (de la lista de -er). *Está / están* son agudas; **esta / está** (repaso de Sonidos) |
 | 4 | **Los de bota, parte 1: e → ie** | el mecanismo de la bota: la raíz cambia **solo cuando la tónica cae en ella** (*quiero* sí, *queremos* no) | La pista de tónica de esta parada *es* la regla. El continuo de trampa: con los de -ar / -er no cambia (*pensando, entendiendo*) |
 | 5 | **Los de bota, parte 2: o → ue (y jugar u → ue) + e → i** | el mismo mecanismo con otra vocal; e → i son pocos y todos de -ir | El continuo de trampa para quien ya domina: **dormir → durmiendo, pedir → pidiendo** |
-| 6 | **Yo-go / yo-zco** | solo cambia *yo*: *hago, salgo, pongo, conozco* | *Tener* de jefe final: bota + yo-go a la vez (*tengo, tienes*). Por detallar |
-| 7 | **Pronominales y reflexivos** | la partícula me / te / se / nos, cuando la terminación ya sale sola | *Me levanto*. Por detallar |
+| 6 | **Yo-go / yo-zco** | solo cambia *yo*: *hago, salgo, pongo, conozco* | Jefes finales: *tener, decir, venir* son bota + yo-go a la vez (*tengo / tienes*). Verbos: *hacer, poner, salir, traer, conocer, decir, venir, tener* + *tener que* |
+| 7 | **Pronominales y reflexivos** | la partícula me / te / se / nos, cuando la terminación ya sale sola | *Me llamo* ya era reflexivo. Verbos: *levantarse, despertarse, acostarse, bañarse, vestirse, peinarse, lavarse, irse, llamarse* (tres son bota: se repasan solas) |
 
 **Los de bota en dos semanas (recomendación, Israel lo dejó a criterio pedagógico):** en la primera se aprende **el mecanismo** con un solo cambio (e → ie, el más común). En la segunda, o → ue es el mismo mecanismo con otra vocal, y e → i son pocos verbos. Una tercera semana se sentiría como repetir la misma regla; el repaso que buscaba Israel ya entra solo, porque cada parada trae de vuelta lo anterior (tónica, excepciones, los verbos ya vistos).
 
 **Contra el PCIC A1-A2** (*Gramática*, el verbo): sí están el paradigma regular, *ser / estar / ir* como irregulares propios, las "irregularidades vocálicas y consonánticas más frecuentes" (no nombra e → ie ni o → ue, pero son eso), el pronombre reflexivo (*levantarse*), el gerundio en las tres conjugaciones y *estar + gerundio*. Fuera de la lista, pero también en el A1-A2: *gustar* (A1 S11), *ir a* + infinitivo (A1 S12), *tener que* + infinitivo (con *tener*, A2 S15). Releído el 13-dic: el PCIC también trae imperfecto, indefinido, perfecto, imperativo afirmativo y *lo / la / le*, que van en el A2 (S17-S24).
-**Por definir:** el detalle de yo-go y reflexivos (A2 S15-S16), los verbos de cada parada (listas de Israel) y qué juego va en cada peldaño.
+**Por definir:** qué juego va en cada peldaño.

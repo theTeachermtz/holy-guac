@@ -184,6 +184,7 @@ const VocabBox = ({ s }) => {
       <p className="text-xs font-bold text-[#0b3d14] mb-1">Nuevo esta semana · {s.vocab.length}</p>
       <div className="flex flex-wrap gap-1">{s.vocab.map(w => <span key={w} className="inline-flex px-2.5 py-0.5 rounded-full text-[13px] font-medium bg-[#d7efd8] text-[#0b3d14]">{w}</span>)}</div>
     </div>
+    {s.trampa && <p className="text-xs text-[#747775]"><b>Trampa / pista:</b> {s.trampa}</p>}
     {s.falta && <p className="text-xs text-[#b45309]">Falta: {s.falta}</p>}
     {rep.length > 0 && <div>
       <p className="text-xs font-bold text-[#747775] mb-1">Repaso (ya lo vieron) · {nRep}</p>

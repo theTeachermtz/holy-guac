@@ -19,18 +19,15 @@
 
 ## 2 · Planeación (temario y cinta)
 
-**Estado:** **A1 + A2 en 24 semanas, aprobado (13-dic)** en `agenda/cinta.md` § Los niveles: un nivel = 12 semanas = 3 bloques de 4, como en Periplo. A1: Cómo suena (son-1…3 + comp-1) · Raíz + terminación (comp-2…4 + -ar) · Mi día (-er+-ir · estar + gerundio con ser/estar · gustar · ir a). A2: Los que cambian (bota ×2 · yo-go + tener que · reflexivos) · Lo que pasó (pretérito -ar · -er/-ir · comparativos · irregulares) · Cómo era (imperfecto · lo/la/le · perfecto como frase · imperativo). Cada semana tiene **tres brújulas**: gramática + **escenario** (borrador aprobado, benchmark: *Nociones específicas* del PCIC) + parada del viaje (después). **Vuelta 2** como en Periplo: misma gramática en otro escenario hasta juntar las horas (~4 semanas con 3 clases, ~7-8 con 2); Sonidos y Componentes no regresan como semanas, van de pista. El tercer tramo se llama ahora **La oración** (antes "la palabra en función"). Holy Guac = prototipo 1 para escalar lo de los sábados: planes de 2-3 clases, VIP y grupos chicos, presencial; la app suma horas. El PCIC es referencia, no lo que se vende.
-Antes (12-dic): Sonidos, Componentes y el orden de las 7 semanas de conjugación (detalle en `cinta.md` § 1-3); Israel no quiere ir "teletubi", un cambio a la vez.
+**Estado:** **A1 + A2 en 24 semanas, aprobado (13-dic)** en `agenda/cinta.md` § Los niveles: un nivel = 12 semanas = 3 bloques de 4, como en Periplo. A1: Cómo suena (son-1…3 + comp-1) · Raíz + terminación (comp-2…4 + -ar) · Mi día (-er+-ir · estar + gerundio con ser/estar · gustar · ir a). A2: Los que cambian (bota ×2 · yo-go + tener que · reflexivos) · Lo que pasó (pretérito -ar · -er/-ir · comparativos · irregulares) · Cómo era (imperfecto · lo/la/le · perfecto como frase · imperativo con la receta del guacamole). Cada semana tiene **tres brújulas**: gramática + escenario + estado del viaje (1 semana = 1 estado, 1 bloque = 1 región con su guía, `agenda/ruta.md` § Serpenteo). **Vuelta 2** como en Periplo: misma gramática en otro escenario hasta juntar horas; Sonidos y Componentes van de pista.
 
-**Cajón de vocab del A1 aprobado (13-dic)** con la regla "gramática pesada → vocab ligero" (`cinta.md` § Los niveles, listas en `hg-cinta.js`). **Escrito como lo quiere Israel:** una casilla = una palabra = un audio, lo nuevo aparte del repaso (escrito completo y con su origen), cada palabra nueva una sola vez en la cinta. **La escalera repartida en las clases de la semana ya es decisión** (clase 1 reconoce · 2 arma · 3 dice; sale de Al aire de Periplo).
+**Los cajones de vocab del A1 y del A2 están aprobados (13-dic)**, en `hg-cinta.js` (se ven en el hub, cada semana con su **Trampa / pista**). Regla: gramática pesada → vocab ligero. Formato de Israel: una casilla = una palabra = un audio, lo nuevo aparte del repaso (con su origen), cada palabra nueva una sola vez en la cinta (se revisó con un script). **Regla nueva:** los verbos ya no esperan listas de Israel; los elige Claude con el benchmark (PCIC + frecuencia), salvo ar-1 y er-1, que ya se juegan. Así entraron los -ir de er-1 y los verbos de S13-S16. Escalera repartida en la semana: clase 1 reconoce · 2 arma · 3 dice.
 
-**Falta:** el cajón de vocab del A2; cómo se arma la vuelta 2 (qué escenario le toca a cada gramática); detallar yo-go y reflexivos (A2 S15-16); los verbos de cada parada (listas de Israel); qué juego va en cada peldaño; los 6 guías y qué escenario de la vuelta 2 le toca a cada estado (`agenda/ruta.md`).
+**Falta:** cómo se arma la vuelta 2 (qué escenario le toca a cada gramática; ya hay uno: las direcciones de la S24); qué juego va en cada peldaño; los 6 guías; pegarles los -ir a los juegos de er-1 (proyecto 7).
 
-**El viaje ya concuerda con la cinta (13-dic, `agenda/ruta.md` § Serpenteo):** 1 semana = 1 estado, 1 bloque = 1 región con su guía (6 + Brayan), la vuelta 2 = los estados que siguen (Bajío en el A1, Península en el A2) y, si dura más, otra ciudad del mismo estado. Cada semana del hub ya trae su estado.
+**Siguiente paso:** con Israel, **la vuelta 2**: un escenario nuevo por cada semana de la oración (A1 S8-S12, A2 S13-S24), con su estado del Bajío / la Península (`ruta.md`). Otra opción, si quiere lore primero: los 6 guías (nombre, de dónde, cómo hablan, ficha de voz).
 
-**Siguiente paso:** con Israel, el cajón de vocab del A2 (misma regla, mismo formato: una casilla = un audio, nuevo aparte del repaso). Si conviene el lore primero: los 6 guías (nombre, de dónde, cómo hablan, ficha de voz).
-
-**Lee primero:** `agenda/cinta.md` (§ Los niveles), `agenda/ruta.md`.
+**Lee primero:** `agenda/cinta.md` (§ Los niveles y los dos cajones), `agenda/ruta.md`, `hg-cinta.js` (BLOCKS).
 
 ---
 
