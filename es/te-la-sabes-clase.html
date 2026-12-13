@@ -23,10 +23,10 @@
       }
     }
     </script>
-    <script src="../periplo-sky.js"></script>
+    <script src="../hg-sky.js"></script>
     <script src="../vendor/babel.min.js"></script>
     <script src="hg-bancos.js"></script>
-    <link rel="stylesheet" href="../periplo.css">
+    <link rel="stylesheet" href="../hg.css">
     <style>
         body { font-family: Nunito, sans-serif; overscroll-behavior-y: none; -webkit-tap-highlight-color: transparent; }
         .px-safe { padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
@@ -41,8 +41,8 @@
         button { font-family: Fredoka, sans-serif; }
     </style>
     <script id="paint-chrome-boot">(function(){try{
-        var d = localStorage.getItem('periplo-portal-theme') === 'dark';
-        var S = window.PERIPLO_SKY, c = S && (d ? S.dark : S.light)[S.now()];
+        var d = localStorage.getItem('hg-theme') === 'dark';
+        var S = window.HG_SKY, c = S && (d ? S.dark : S.light)[S.now()];
         document.documentElement.style.background = c ? c.bg.match(/#[0-9a-fA-F]{6}/g).pop() : (d ? '#120F26' : '#F6DEB4');   // cielo de la hora
     }catch(e){}})();</script>
 </head>
@@ -82,7 +82,7 @@
             purple:{ f: '#A98BFF', e: '#7553E0' }, pink:  { f: '#FF6E9E', e: '#D43E72' },
         },
     };
-    if (window.PERIPLO_SKY) window.PERIPLO_SKY.tint(THEMES);   // fondo = cielo de la hora del libro (periplo-sky.js)
+    if (window.HG_SKY) window.HG_SKY.tint(THEMES);   // fondo = cielo de la hora del libro (hg-sky.js)
     const GLBL = { fontFamily: FRED, fontWeight: 600, fontSize: 12, letterSpacing: '.13em', textTransform: 'uppercase' };
 
     const safeGet = (k, d) => { try { return localStorage.getItem(k) || d; } catch (e) { return d; } };
@@ -98,11 +98,11 @@
         } catch (e) {}
     };
     const useTheme = () => {
-        const [themeKey, setThemeKey] = useState(() => safeGet('periplo-portal-theme', 'light'));
+        const [themeKey, setThemeKey] = useState(() => safeGet('hg-theme', 'light'));
         useEffect(() => {
             const onTheme = e => setThemeKey(e.detail === 'dark' ? 'dark' : 'light');
-            window.addEventListener('periplo:theme', onTheme);
-            return () => window.removeEventListener('periplo:theme', onTheme);
+            window.addEventListener('hg:theme', onTheme);
+            return () => window.removeEventListener('hg:theme', onTheme);
         }, []);
         const t = THEMES[themeKey] || THEMES.light;
         useEffect(() => { paintChrome(t.bg); }, [themeKey]);
@@ -184,7 +184,7 @@
                 {sub && <p style={{ fontFamily: NUN, fontWeight: 700, fontSize: 12, color: t.ink2, marginTop: 2, marginBottom: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{sub}</p>}
             </div>
             {marker}
-            <RoundBtn t={t} onClick={() => window.PeriploGamebar && window.PeriploGamebar.open()} label="Pausa">
+            <RoundBtn t={t} onClick={() => window.HgGamebar && window.HgGamebar.open()} label="Pausa">
                 <Ico d={P_PAUSE} size={20} sw={3} color={t.ink2}/>
             </RoundBtn>
         </header>
@@ -551,7 +551,7 @@
 
     createRoot(document.getElementById('root')).render(<App/>);
 </script>
-<script>window.PERIPLO_GAMEBAR_NO_SOUND = true; window.PERIPLO_HOME_URL = 'libro.html';   // Israel la abre desde el hub</script>
-<script src="../periplo-gamebar.js"></script>
+<script>window.HG_GAMEBAR_NO_SOUND = true; window.HG_HOME_URL = 'libro.html';   // Israel la abre desde el hub</script>
+<script src="../hg-gamebar.js"></script>
 </body>
 </html>

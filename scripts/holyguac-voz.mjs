@@ -1,8 +1,8 @@
-// Voz de Holy Guac: genera el audio de es/periplo-israel.js (Israel explica) y de
+// Voz de Holy Guac: genera el audio de es/hg-israel.js (Israel explica) y de
 // los bancos de es/hg-bancos.js, y escribe es/israel-voz.json ({ en: {llave: url}, es: {llave: url} }).
-// Mapa propio, aparte de periplo-voice-map.json: el español no toca el inglés.
+// Mapa propio, aparte de hg-voice-map.json: el español no toca el inglés.
 //
-// Cada burbuja se parte por idioma (PERIPLO_ISRAEL.segments): lo de «…» va a
+// Cada burbuja se parte por idioma (HG_ISRAEL.segments): lo de «…» va a
 // ElevenLabs marcado como español y lo demás como inglés (turbo v2.5 deja forzar
 // el idioma), así el clon no lee "He" /je/ ni "Do" /do/. Las dos con el clon de Israel.
 //
@@ -20,7 +20,7 @@ import { makeStorage, ELEVENLABS_API_KEY } from './tts-cache.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(HERE, '..');
-const SRC = path.join(ROOT, 'es', 'periplo-israel.js');
+const SRC = path.join(ROOT, 'es', 'hg-israel.js');
 const MAP_FILE = path.join(ROOT, 'es', 'israel-voz.json');
 const BANCOS = path.join(ROOT, 'es', 'hg-bancos.js');
 // Lo que dicen los juegos de es/ sin venir de un banco (la cuenta de memoria).
@@ -64,7 +64,7 @@ const voiceKey = t => String(t || '').toLowerCase().replace(/[.,!?¿¡"“”«�
 const sandbox = { window: {} };
 vm.runInNewContext(fs.readFileSync(SRC, 'utf8'), sandbox);
 vm.runInNewContext(fs.readFileSync(BANCOS, 'utf8'), sandbox);
-const I = sandbox.window.PERIPLO_ISRAEL;
+const I = sandbox.window.HG_ISRAEL;
 const segs = I.voiceSegments();
 // Juegos de es/: lo que se oye es español (memoria: cada palabra + la cuenta; ninja: cada forma; spell: cada frase).
 const esSet = new Set(segs.es);

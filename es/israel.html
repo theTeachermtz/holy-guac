@@ -18,16 +18,16 @@
     <script src="../vendor/confetti.browser.min.js"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="../periplo.css">
+    <link rel="stylesheet" href="../hg.css">
     <script src="hg-minigames.js"></script>
-    <script src="periplo-israel.js"></script>
+    <script src="hg-israel.js"></script>
     <style>
         *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
         body{font-family:Nunito,sans-serif;height:100dvh;overflow:hidden;}
         #root{height:100dvh;display:flex;flex-direction:column;overflow:hidden;}
     </style>
     <script id="paint-chrome-boot">(function(){try{
-        var d = localStorage.getItem('periplo-portal-theme') === 'dark';
+        var d = localStorage.getItem('hg-theme') === 'dark';
         document.documentElement.style.background = d ? '#120F26' : '#F6DEB4';
     }catch(e){}})();</script>
 </head>
@@ -37,15 +37,15 @@
     // Holy Guac (español para angloparlantes): copia de yostin.html, sin libro ni login.
     // El nombre y el avance viven en el navegador (localStorage: hg-name, hg-progress).
     // El nombre lo pide la intro de es/libro.html. "Salir" de la hoja de Pausa va a ese portal, nunca al hub.
-    window.PERIPLO_HOME_URL = 'libro.html';
+    window.HG_HOME_URL = 'libro.html';
 </script>
 <script type="text/babel" data-type="module">
     import React, { useState, useEffect, useRef, useMemo } from 'react';
     import { createRoot } from 'react-dom/client';
 
-    // Motor de "Israel explica": reproduce una lección de PERIPLO_ISRAEL.LESSONS.
-    // El contenido vive en es/periplo-israel.js; aquí no hay texto de lecciones.
-    const DATA = window.PERIPLO_ISRAEL;
+    // Motor de "Israel explica": reproduce una lección de HG_ISRAEL.LESSONS.
+    // El contenido vive en es/hg-israel.js; aquí no hay texto de lecciones.
+    const DATA = window.HG_ISRAEL;
     const params = new URLSearchParams(location.search);
     const LESSON = DATA.LESSONS[params.get('id') || 'ar-1'];
     const FACE = DATA.FACE;
@@ -95,11 +95,11 @@
     let voiceTurn = 0;
     const stopIsrael = () => {
         voiceTurn++;
-        const au = window.PERIPLO_AUDIO;
+        const au = window.HG_AUDIO;
         if (au && au.stop) au.stop();
     };
     const speakIsrael = (line, spanish = []) => {
-        const au = window.PERIPLO_AUDIO;
+        const au = window.HG_AUDIO;
         if (!au) return;
         const myTurn = ++voiceTurn;
         vozReady.then(() => {
@@ -111,7 +111,7 @@
     };
     // Lo que suena en los juegos (🔊): español. Con mp3 si existe; si no, voz del navegador.
     window.HG_SAY = (text) => {
-        const au = window.PERIPLO_AUDIO;
+        const au = window.HG_AUDIO;
         if (!au) return;
         vozReady.then(() => au.speak(text, 'es-MX', urlOf('es', text)));
     };
@@ -249,14 +249,14 @@
     // ── Reproductor ────────────────────────────────────────────────────
     const App = () => {
         const [themeKey, setThemeKey] = useState(() => {
-            try { return localStorage.getItem('periplo-portal-theme') === 'dark' ? 'dark' : 'light'; } catch (e) { return 'light'; }
+            try { return localStorage.getItem('hg-theme') === 'dark' ? 'dark' : 'light'; } catch (e) { return 'light'; }
         });
         const t = THEMES[themeKey];
         useEffect(() => { paintChrome(t.bg); }, [themeKey]);
         useEffect(() => {
             const onTheme = e => setThemeKey(e.detail === 'dark' ? 'dark' : 'light');
-            window.addEventListener('periplo:theme', onTheme);
-            return () => window.removeEventListener('periplo:theme', onTheme);
+            window.addEventListener('hg:theme', onTheme);
+            return () => window.removeEventListener('hg:theme', onTheme);
         }, []);
 
         const [name] = useState(store.name);   // lo pide la intro de libro.html
@@ -280,7 +280,7 @@
                     <p style={{ fontSize: 56 }}>🙌🏽</p>
                     <p style={{ fontFamily: FRED, fontWeight: 700, fontSize: 22, color: t.ink }}>¡Listo{name ? `, ${name}` : ''}!</p>
                     <p style={{ fontFamily: NUN, fontWeight: 700, fontSize: 15, color: t.ink2, maxWidth: 320 }}>Done! The next game is open in the portal.</p>
-                    <Btn t={t} glow onClick={() => { location.href = window.PERIPLO_HOME_URL || 'libro.html'; }} style={{ maxWidth: 260 }}>🏠 Back to the portal</Btn>
+                    <Btn t={t} glow onClick={() => { location.href = window.HG_HOME_URL || 'libro.html'; }} style={{ maxWidth: 260 }}>🏠 Back to the portal</Btn>
                     <button onClick={() => location.reload()} style={{ border: 'none', background: 'transparent', cursor: 'pointer', padding: 10, fontFamily: NUN, fontWeight: 800, fontSize: 14, color: t.ink2 }}>Do it again</button>
                 </div>
             );
@@ -305,7 +305,7 @@
                         <p style={{ fontFamily: FRED, fontWeight: 700, fontSize: 17, color: t.ink, lineHeight: 1.1 }}>{LESSON ? LESSON.label : 'Holy Guac'}</p>
                         <p style={{ fontFamily: NUN, fontWeight: 700, fontSize: 12, color: t.ink2, marginTop: 2 }}>{LESSON ? LESSON.sub : ''}</p>
                     </div>
-                    <RoundBtn t={t} label="Pause" onClick={() => window.PeriploGamebar && window.PeriploGamebar.open()}>
+                    <RoundBtn t={t} label="Pause" onClick={() => window.HgGamebar && window.HgGamebar.open()}>
                         <PauseIcon color={t.ink2}/>
                     </RoundBtn>
                 </header>
@@ -316,8 +316,8 @@
 
     createRoot(document.getElementById('root')).render(<App/>);
 </script>
-<script src="../periplo-sound.js"></script>
-<script src="../periplo-audio.js"></script>
-<script src="../periplo-gamebar.js"></script>
+<script src="../hg-sound.js"></script>
+<script src="../hg-audio.js"></script>
+<script src="../hg-gamebar.js"></script>
 </body>
 </html>

@@ -28,19 +28,19 @@
     </script>
     <script src="../vendor/babel.min.js"></script>
     <script src="../vendor/confetti.browser.min.js"></script>
-    <script src="../periplo-sound.js"></script>
-    <script src="../periplo-audio.js"></script>
-    <script src="../periplo-grammar.js"></script>
-    <script src="../periplo-join.js"></script>
-    <script src="../periplo-config.js"></script>
+    <script src="../hg-sound.js"></script>
+    <script src="../hg-audio.js"></script>
+    <script src="../hg-grammar.js"></script>
+    <script src="../hg-join.js"></script>
+    <script src="../hg-config.js"></script>
     <!-- Holy Guac: el banco y la voz de Israel viven en es/. -->
     <script src="hg-voz.js"></script>
     <script src="hg-bancos.js"></script>
     <script>
-      // Holy Guac: todas las salidas van al portal es/libro.html (lo lee también periplo-gamebar.js).
-      window.PERIPLO_HOME_URL = 'libro.html';
+      // Holy Guac: todas las salidas van al portal es/libro.html (lo lee también hg-gamebar.js).
+      window.HG_HOME_URL = 'libro.html';
     </script>
-    <link rel="stylesheet" href="../periplo.css">
+    <link rel="stylesheet" href="../hg.css">
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800;900&family=Fredoka:wght@400;500;600;700&family=Nunito:wght@400;600;700;800&display=swap');
         body { font-family: 'Plus Jakarta Sans', sans-serif; background-color: #09090b; overscroll-behavior-y: none; -webkit-tap-highlight-color: transparent; }
@@ -152,7 +152,7 @@
     <!-- Pinta el <html> antes de que React arranque: sin esto el primer
          cuadro deja la safe area en blanco y en iOS se alcanza a ver. -->
     <script id="paint-chrome-boot">(function(){try{
-        var d = localStorage.getItem('periplo-portal-theme') === 'dark';
+        var d = localStorage.getItem('hg-theme') === 'dark';
         document.documentElement.style.background = d ? '#120F26' : '#F6DEB4';
     }catch(e){}})();</script>
 </head>
@@ -166,8 +166,8 @@
     import { RefreshCw, Volume2, VolumeX, Lightbulb, Timer, CheckCircle2 } from 'lucide-react';
 
 
-    const WelcomeScreen = window.PERIPLO_JOIN.createWelcomeScreen(React);   // instrucciones
-    const G = window.PERIPLO_GRAMMAR;   // normalize — comparar chip vs palabra esperada
+    const WelcomeScreen = window.HG_JOIN.createWelcomeScreen(React);   // instrucciones
+    const G = window.HG_GRAMMAR;   // normalize — comparar chip vs palabra esperada
 
     const urlParams   = new URLSearchParams(window.location.search);
     const QUIZ_ID     = urlParams.get('id')  || null;
@@ -242,17 +242,17 @@
     // El tema se comparte con el portal por localStorage: si el alumno lo puso
     // en modo noche alla, el juego abre en modo noche.
     const useTheme = () => {
-        const [themeKey, setThemeKey] = useState(() => safeGet('periplo-portal-theme', 'light'));
+        const [themeKey, setThemeKey] = useState(() => safeGet('hg-theme', 'light'));
         // El tema ya no se cambia desde el banner: vive en la hoja de Pausa
-        // (periplo-gamebar.js), la única superficie que TODOS los juegos comparten.
+        // (hg-gamebar.js), la única superficie que TODOS los juegos comparten.
         // Aquí solo se escucha lo que se decidió allá.
         useEffect(() => {
             const onTheme = e => setThemeKey(e.detail === 'dark' ? 'dark' : 'light');
-            window.addEventListener('periplo:theme', onTheme);
-            return () => window.removeEventListener('periplo:theme', onTheme);
+            window.addEventListener('hg:theme', onTheme);
+            return () => window.removeEventListener('hg:theme', onTheme);
         }, []);
         const t = THEMES[themeKey] || THEMES.light;
-        useEffect(() => { safeSet('periplo-portal-theme', themeKey); paintChrome(t.bg); }, [themeKey]);
+        useEffect(() => { safeSet('hg-theme', themeKey); paintChrome(t.bg); }, [themeKey]);
         return [t, setThemeKey];
     };
 
@@ -365,7 +365,7 @@
     const cowScale = (c) => 1 - c.depth * .32;
 
     // ── Palabras ─────────────────────────────────────────────────────────
-    // El corte en fichas vive en periplo-grammar.js, no aquí: dashboard-holycow
+    // El corte en fichas vive en hg-grammar.js, no aquí: dashboard-holycow
     // enseña la vista previa del rompecabezas con ESTA misma función. Dos copias
     // = el teacher aprueba un banco viendo algo distinto de lo que se juega.
     const parseWords = G.parseWords;
@@ -935,10 +935,10 @@
         const [perfects, setPerfects]   = useState(0);
         const [results, setResults]     = useState([]);   // true = frase armada
         // El sonido dejó de ser un interruptor de este juego: es la preferencia
-        // global que se prende y apaga desde la hoja de Pausa (periplo-sound.js).
+        // global que se prende y apaga desde la hoja de Pausa (hg-sound.js).
         // Aquí solo se refleja, para que los efectos sigan consultando `muted`.
-        const [muted, setMuted]         = useState(() => !!(window.PERIPLO_SOUND && window.PERIPLO_SOUND.isMuted()));
-        useEffect(() => window.PERIPLO_SOUND && window.PERIPLO_SOUND.subscribe(setMuted), []);
+        const [muted, setMuted]         = useState(() => !!(window.HG_SOUND && window.HG_SOUND.isMuted()));
+        useEffect(() => window.HG_SOUND && window.HG_SOUND.subscribe(setMuted), []);
         const [paused, setPaused]       = useState(false);
         const [viewportH, setViewportH] = useState(null);
         const [t, setThemeKey]          = useTheme();   // tema compartido con el portal
@@ -960,9 +960,9 @@
         // muerta en modo alumno era un botón que se ve tocable y no hace nada.
         // Mismo comportamiento que darts.
         const goBack = () => {
-            if (FROM_BOOK) { window.location.href = window.PERIPLO_HOME_URL || 'student_book.html'; return; }
+            if (FROM_BOOK) { window.location.href = window.HG_HOME_URL || 'student_book.html'; return; }
             if (STUDENT) {
-                const S = window.PeriploSolo;
+                const S = window.HgSolo;
                 // Si venía de una misión del Patio, exit() la cierra SIN contarla como
                 // jugada. Solo se llama cuando de verdad va a navegar.
                 if (S && S.exit && ((S.isActive && S.isActive()) || (S.isStudent && S.isStudent()))) { S.exit(); return; }
@@ -1052,10 +1052,10 @@
 
         const speak = useCallback((text, audioUrl) => {
             // Sin `muted`: ese es el canal de ambiente. La voz tiene el suyo y
-            // periplo-audio.js ya lo respeta — si filtráramos aquí, apagar la
+            // hg-audio.js ya lo respeta — si filtráramos aquí, apagar la
             // música callaría también la pronunciación.
             if (!text && !audioUrl) return;
-            window.PERIPLO_AUDIO?.speak(text, 'es-MX', window.HG_VOZ.url('es', text));
+            window.HG_AUDIO?.speak(text, 'es-MX', window.HG_VOZ.url('es', text));
         }, [muted]);
 
         // ── Ciclo de partida ─────────────────────────────────────────────
@@ -1102,7 +1102,7 @@
 
         // "Reiniciar" de la hoja de Pausa rehace la partida con el mazo ya cargado,
         // en vez de recargar la página entera.
-        useEffect(() => { window.PeriploGamebar && window.PeriploGamebar.onRestart(startGame); }, [startGame]);
+        useEffect(() => { window.HgGamebar && window.HgGamebar.onRestart(startGame); }, [startGame]);
 
         // Elige a quién le toca. Prefiere una vaca DISTINTA: ver a la nave
         // encarnizarse con la misma vaca dos veces seguidas mata el chiste.
@@ -1115,19 +1115,19 @@
         }, []);
 
         // ── Pausa de verdad ──────────────────────────────────────────────
-        // periplo-gamebar.js ya avisa cuando abre y cierra su hoja
-        // (`periplo:pause` / `periplo:resume`), pero nadie la escuchaba: el botón
+        // hg-gamebar.js ya avisa cuando abre y cierra su hoja
+        // (`hg:pause` / `hg:resume`), pero nadie la escuchaba: el botón
         // solo tapaba la pantalla mientras el reloj seguía corriendo y la vaca
         // seguía subiendo detrás del velo. En un juego contrarreloj eso no es una
         // pausa, es un castigo por pausar.
         useEffect(() => {
             const onPause  = () => setPaused(true);
             const onResume = () => setPaused(false);
-            window.addEventListener('periplo:pause', onPause);
-            window.addEventListener('periplo:resume', onResume);
+            window.addEventListener('hg:pause', onPause);
+            window.addEventListener('hg:resume', onResume);
             return () => {
-                window.removeEventListener('periplo:pause', onPause);
-                window.removeEventListener('periplo:resume', onResume);
+                window.removeEventListener('hg:pause', onPause);
+                window.removeEventListener('hg:resume', onResume);
             };
         }, []);
 
@@ -1146,12 +1146,12 @@
             else stopMusic();
         }, [gameState, muted, paused]);
 
-        // …y se aparta sola cuando habla la voz. periplo-audio.js avisa en cada
+        // …y se aparta sola cuando habla la voz. hg-audio.js avisa en cada
         // cambio (mp3 o TTS, da igual), así que no hay que acordarse de duckear
         // en cada sitio donde se llama speak() — incluida la lista del final.
         useEffect(() => {
-            if (!window.PERIPLO_AUDIO?.subscribe) return;
-            return window.PERIPLO_AUDIO.subscribe(s => duckMusic(!!s.playing));
+            if (!window.HG_AUDIO?.subscribe) return;
+            return window.HG_AUDIO.subscribe(s => duckMusic(!!s.playing));
         }, []);
 
         // Y se corta todo al desmontar: un drone sobreviviendo a la pantalla es
@@ -1428,7 +1428,7 @@
                                                     {phrase}
                                                 </p>
                                                 <RoundBtn t={t} label="Listen"
-                                                          onClick={() => window.PERIPLO_AUDIO?.speak(phrase, 'es-MX', window.HG_VOZ.url('es', phrase))}
+                                                          onClick={() => window.HG_AUDIO?.speak(phrase, 'es-MX', window.HG_VOZ.url('es', phrase))}
                                                           style={{ width: 32, height: 32, borderRadius: 10, background: t.cardSub, color: t.yellow.f }}>
                                                     <Volume2 size={14}/>
                                                 </RoundBtn>
@@ -1451,17 +1451,17 @@
                             </Btn3D>
                         )}
                         {/* Solo se reclama recompensa si el rebaño sobrevivió. */}
-                        {win && STUDENT && !FROM_BOOK && window.PeriploSolo && (
-                            <Btn3D t={t} tone="green" big onClick={() => window.PeriploSolo.complete()} style={window.PeriploSolo.isActive() ? { width: '100%' } : portalBtn(t)}>
-                                {window.PeriploSolo.isActive() ? '🎉 Reclamar recompensa' : '🏠 Volver al portal'}
+                        {win && STUDENT && !FROM_BOOK && window.HgSolo && (
+                            <Btn3D t={t} tone="green" big onClick={() => window.HgSolo.complete()} style={window.HgSolo.isActive() ? { width: '100%' } : portalBtn(t)}>
+                                {window.HgSolo.isActive() ? '🎉 Reclamar recompensa' : '🏠 Volver al portal'}
                             </Btn3D>
                         )}
                         {FROM_BOOK ? null : !STUDENT ? (
                             <button onClick={goBack} style={{ width: '100%', border: 'none', background: 'transparent', cursor: 'pointer', padding: 10, fontFamily: NUN, fontWeight: 800, fontSize: 13, color: t.ink2 }}>
                                 Salir al hub
                             </button>
-                        ) : !win && window.PeriploSolo ? (
-                            <button onClick={() => window.PeriploSolo.exit()} style={{ width: '100%', border: 'none', background: 'transparent', cursor: 'pointer', padding: 10, fontFamily: NUN, fontWeight: 800, fontSize: 13, color: t.ink2 }}>
+                        ) : !win && window.HgSolo ? (
+                            <button onClick={() => window.HgSolo.exit()} style={{ width: '100%', border: 'none', background: 'transparent', cursor: 'pointer', padding: 10, fontFamily: NUN, fontWeight: 800, fontSize: 13, color: t.ink2 }}>
                                 Volver al portal
                             </button>
                         ) : (
@@ -1511,7 +1511,7 @@
 
 
 
-                    <RoundBtn t={t} onClick={() => window.PeriploGamebar && window.PeriploGamebar.open()} label="Pause">
+                    <RoundBtn t={t} onClick={() => window.HgGamebar && window.HgGamebar.open()} label="Pause">
                         <Ico d={P_PAUSE} size={20} sw={3} color={t.ink2}/>
                     </RoundBtn>
                 </header>
@@ -1779,7 +1779,7 @@
                                         </p>
                                     )}
                                 </div>
-                                <RoundBtn t={t} onClick={() => window.PERIPLO_AUDIO?.speak(answer, 'es-MX', window.HG_VOZ.url('es', answer))} label="Listen"
+                                <RoundBtn t={t} onClick={() => window.HG_AUDIO?.speak(answer, 'es-MX', window.HG_VOZ.url('es', answer))} label="Listen"
                                           style={{ width: 38, height: 38, borderRadius: 12, background: t.cardSub, color: t.yellow.f }}>
                                     <Volume2 size={16}/>
                                 </RoundBtn>
@@ -1800,6 +1800,6 @@
 
     createRoot(document.getElementById('root')).render(<HolyCowApp />);
 </script>
-<script src="../periplo-gamebar.js"></script>
+<script src="../hg-gamebar.js"></script>
 </body>
 </html>

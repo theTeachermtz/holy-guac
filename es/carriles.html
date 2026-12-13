@@ -121,12 +121,12 @@
   .studentExit { font-size: 13px; font-weight: 700; opacity: .6; margin-top: 12px; }
 </style>
 <script>
-  // Holy Guac: todas las salidas van al portal es/libro.html (lo lee también periplo-gamebar.js).
-  window.PERIPLO_HOME_URL = 'libro.html';
+  // Holy Guac: todas las salidas van al portal es/libro.html (lo lee también hg-gamebar.js).
+  window.HG_HOME_URL = 'libro.html';
 </script>
 <!-- Pinta el <html> antes del primer cuadro: sin esto la safe area sale en blanco en iOS -->
 <script id="paint-chrome-boot">(function(){try{
-  var d = localStorage.getItem('periplo-portal-theme') === 'dark';
+  var d = localStorage.getItem('hg-theme') === 'dark';
   document.documentElement.setAttribute('data-theme', d ? 'dark' : 'light');
   document.documentElement.style.background = d ? '#120F26' : '#F6DEB4';
 }catch(e){}})();</script>
@@ -197,7 +197,7 @@
   </div>
 </div>
 
-<script src="../periplo-audio.js"></script>
+<script src="../hg-audio.js"></script>
 <!-- Holy Guac: el banco y la voz de Israel viven en es/. -->
 <script src="hg-voz.js"></script>
 <script src="hg-bancos.js"></script>
@@ -295,7 +295,7 @@ const store = { get(k, d) { try { const v = localStorage.getItem(k); return v ==
 const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const pick = arr => arr[Math.floor(Math.random() * arr.length)];
 const $ = id => document.getElementById(id);
-const AUD = window.PERIPLO_AUDIO;
+const AUD = window.HG_AUDIO;
 const say = (w) => { try { w && window.HG_VOZ && window.HG_VOZ.say(w); } catch (e) {} };   // Holy Guac: Israel, en español
 const ord = n => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -313,18 +313,18 @@ function applyTheme(k) {
   document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
   document.documentElement.style.background = dark ? '#120F26' : '#F6DEB4';
 }
-applyTheme(store.get('periplo-portal-theme', 'light'));
-addEventListener('periplo:theme', e => applyTheme(e.detail));
-$('pauseBtn').onclick = () => window.PeriploGamebar && window.PeriploGamebar.open();
+applyTheme(store.get('hg-theme', 'light'));
+addEventListener('hg:theme', e => applyTheme(e.detail));
+$('pauseBtn').onclick = () => window.HgGamebar && window.HgGamebar.open();
 let paused = false;
-addEventListener('periplo:pause', () => { paused = true; try { AUD && AUD.stop(); } catch (e) {} });
-addEventListener('periplo:resume', () => { paused = false; clock.getDelta(); });
+addEventListener('hg:pause', () => { paused = true; try { AUD && AUD.stop(); } catch (e) {} });
+addEventListener('hg:resume', () => { paused = false; clock.getDelta(); });
 const homeUrl = () => 'libro.html';
 
 /* ================= Sonido (WebAudio) ================= */
-// Efectos = canal de AMBIENTE de periplo-sound.js (el interruptor de la hoja de Pausa).
+// Efectos = canal de AMBIENTE de hg-sound.js (el interruptor de la hoja de Pausa).
 let AC = null;
-const fxMuted = () => !!(window.PERIPLO_SOUND && window.PERIPLO_SOUND.isMuted());
+const fxMuted = () => !!(window.HG_SOUND && window.HG_SOUND.isMuted());
 const sfx = {
   init() { if (!AC) try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} if (AC && AC.state === 'suspended') AC.resume(); },
   tone(freq, dur, { type = 'sine', vol = 0.18, slide = 0, delay = 0 } = {}) {
@@ -936,8 +936,8 @@ function finishLevel3() {
     if (b) $('record').textContent += ` · Mejor llegada en nivel 2: ${ord(b)}`;
     $('againBtn').textContent = won || ONE() ? 'Play again' : 'Try level 2 again';
     $('againBtn').onclick = () => { sfx.init(); won || ONE() ? newGame() : startLevel3(l3start); };
-    $('exitBtn').hidden = STUDENT && !window.PERIPLO_HOME_URL;
-    $('studentExit').hidden = !STUDENT || !!window.PERIPLO_HOME_URL;
+    $('exitBtn').hidden = STUDENT && !window.HG_HOME_URL;
+    $('studentExit').hidden = !STUDENT || !!window.HG_HOME_URL;
     $('over').classList.remove('hidden');
   }, 1300);
 }
@@ -989,8 +989,8 @@ $('fromStartBtn').onclick = () => { sfx.init(); newGame(); };
 $('lpExit').onclick = $('exitBtn').onclick = () => { location.href = homeUrl(); };
 // Reiniciar (hoja de Pausa): repite el nivel en el que vas
 const restart = () => { sfx.init(); ONE() ? newGame() : level === 1 ? newGame() : level === 2 ? startLevel2() : startLevel3(l3start); };
-if (window.PeriploGamebar) window.PeriploGamebar.onRestart(restart);
-else addEventListener('load', () => window.PeriploGamebar && window.PeriploGamebar.onRestart(restart));
+if (window.HgGamebar) window.HgGamebar.onRestart(restart);
+else addEventListener('load', () => window.HgGamebar && window.HgGamebar.onRestart(restart));
 
 (function boot() {
   const sb = $('startBtn');
@@ -1020,7 +1020,7 @@ turboBtn.addEventListener('contextmenu', e => e.preventDefault());
 addEventListener('keydown', e => { if (state === 'playing' && ['ArrowUp', 'w', 'W', ' '].includes(e.key)) { turboSet(true); e.preventDefault(); } });
 addEventListener('keyup', e => { if (['ArrowUp', 'w', 'W', ' '].includes(e.key)) turboSet(false); });
 addEventListener('blur', () => turboSet(false));
-addEventListener('periplo:pause', () => turboSet(false));
+addEventListener('hg:pause', () => turboSet(false));
 // Deslizar o tocar un lado de la pantalla (solo sobre la carretera, no sobre los paneles)
 let touch = null;
 stageEl.addEventListener('pointerdown', e => { touch = { x: e.clientX, y: e.clientY, moved: false }; });
@@ -1187,7 +1187,7 @@ function tick() {
 }
 tick();
 </script>
-<script src="../periplo-sound.js"></script>
-<script src="../periplo-gamebar.js"></script>
+<script src="../hg-sound.js"></script>
+<script src="../hg-gamebar.js"></script>
 </body>
 </html>

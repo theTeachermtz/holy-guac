@@ -7,9 +7,9 @@
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🥑</text></svg>">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../periplo.css">
+<link rel="stylesheet" href="../hg.css">
 <script>(function(){try{
-  var d = localStorage.getItem('periplo-portal-theme') === 'dark';
+  var d = localStorage.getItem('hg-theme') === 'dark';
   document.documentElement.setAttribute('data-theme', d ? 'dark' : 'light');
   document.documentElement.style.background = d ? '#120F26' : '#F6DEB4';
 }catch(e){}})();</script>
@@ -17,7 +17,7 @@
   /* Holy Guac (es/): portal ligero. Paradas en orden; cada juego se abre al terminar el anterior.
      El avance vive en el navegador (localStorage hg-progress, lo marcan los juegos); el nombre en hg-name.
      Notebook: una tabla desplegable (<details>) por cada Israel explica terminado; la más nueva abierta.
-     La primera vez, Israel (intro de es/periplo-israel.js, con su voz) pide el nombre y explica el libro; hg-intro = ya la vio. */
+     La primera vez, Israel (intro de es/hg-israel.js, con su voz) pide el nombre y explica el libro; hg-intro = ya la vio. */
   :root { --bg: radial-gradient(120% 80% at 50% -10%, #FFF4DD 0%, #FCEAC9 55%, #F6DEB4 100%);
     --ink: #33303B; --ink2: #8A8295; --card: #FFFFFF; --edge: #E9D3AE; --green: #22B26A; --green2: #178A4F;
     --lock: #E8DCC6; --lockInk: #A99D88; }
@@ -25,7 +25,7 @@
     --ink: #FBF7FF; --ink2: #A79FC9; --card: #2A2350; --edge: #15102E; --green: #2ED27E; --green2: #19914F;
     --lock: #241E45; --lockInk: #6E6799; }
   *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
-  /* periplo.css le pone overflow:hidden al body (los juegos no scrollean); el portal sí baja. */
+  /* hg.css le pone overflow:hidden al body (los juegos no scrollean); el portal sí baja. */
   body{font-family:Nunito,sans-serif;min-height:100dvh;background:var(--bg);color:var(--ink);overflow-y:auto;}
   .wrap{max-width:480px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 18px) 18px calc(env(safe-area-inset-bottom) + 28px);}
   header{display:flex;align-items:center;gap:12px;margin-bottom:6px;}
@@ -112,9 +112,9 @@
   </header>
   <div id="app"></div>
 </div>
-<script src="../periplo-sound.js"></script>
-<script src="../periplo-audio.js"></script>
-<script src="periplo-israel.js"></script>
+<script src="../hg-sound.js"></script>
+<script src="../hg-audio.js"></script>
+<script src="hg-israel.js"></script>
 <script src="hg-voz.js"></script>
 <script>
   // Las paradas de hoy, en orden. "done" = la llave que el juego escribe en hg-progress.
@@ -141,23 +141,23 @@
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
   // ── Intro: Israel pide el nombre y explica qué es el libro (solo la primera vez) ──
-  const INTRO = window.PERIPLO_ISRAEL.INTRO;
+  const INTRO = window.HG_ISRAEL.INTRO;
   const rich = (text, name) => esc(String(text).replace(/\{nombre\}/g, name || ''))
     .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/«(.+?)»/g, '<i>$1</i>');
   // La voz: cada línea partida por idioma (inglés / «español»), con los mp3 de es/israel-voz.json.
   let speakTurn = 0;
   const speak = (line) => {
-    const au = window.PERIPLO_AUDIO; if (!au) return;
+    const au = window.HG_AUDIO; if (!au) return;
     const turn = ++speakTurn; quiet();   // un toque corta la burbuja anterior
     HG_VOZ.ready.then(() => {
       if (turn !== speakTurn) return;
-      const items = window.PERIPLO_ISRAEL.lineSegments(line)
+      const items = window.HG_ISRAEL.lineSegments(line)
         .map(g => ({ text: g.text, lang: g.lang === 'es' ? 'es-MX' : 'en-US', audioUrl: HG_VOZ.url(g.lang, g.text) }))
         .filter(i => i.audioUrl);
       if (items.length) au.speakSeq(items, { gap: 120 });
     });
   };
-  const quiet = () => { const au = window.PERIPLO_AUDIO; if (au && au.stop) au.stop(); };
+  const quiet = () => { const au = window.HG_AUDIO; if (au && au.stop) au.stop(); };
   const face = `<div class="face"><span aria-hidden="true">${INTRO.ask[0]}</span><small>Israel</small></div>`;
 
   function askName() {
@@ -216,7 +216,7 @@
     app.closest('.wrap').classList.add('has-nav');
     app.innerHTML = `<div class="hello">¡Hola, ${esc(name)}! 👋</div>${body}${tabs}`;
     app.querySelectorAll('a[data-party]').forEach(a => a.addEventListener('click', () => {
-      try { localStorage.setItem('periplo_student_name', name.slice(0, 14)); } catch (e) {}   // la pantalla de entrada ya trae su nombre
+      try { localStorage.setItem('hg-student-name', name.slice(0, 14)); } catch (e) {}   // la pantalla de entrada ya trae su nombre
     }));
     app.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => { tab = b.dataset.tab; render(); scrollTo(0, 0); }));
     const rp = document.getElementById('replay');
@@ -244,7 +244,7 @@
   // ── Pestaña Notebook: las tablas de cada "Israel explains" ya terminado ──
   let tab = 'path';
   function notebook(progress) {
-    const cards = Object.values(window.PERIPLO_ISRAEL.LESSONS)
+    const cards = Object.values(window.HG_ISRAEL.LESSONS)
       .filter(L => L.table && progress[L.id])
       .map((L, i, all) => `<details class="tcard"${i === all.length - 1 ? ' open' : ''}><summary class="ttitle"><span class="tnum">${i + 1}</span>
         <span class="tname">${esc(L.title)}<span>${esc(L.sub || '')}</span></span><span class="chev">▶</span></summary>

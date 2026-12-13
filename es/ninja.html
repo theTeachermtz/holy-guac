@@ -135,10 +135,10 @@
 </style>
 <script>
   // Holy Guac (es/): copia de ninja.html. Todas las salidas van al portal es/libro.html.
-  window.PERIPLO_HOME_URL = 'libro.html';
+  window.HG_HOME_URL = 'libro.html';
 </script>
 <script id="paint-chrome-boot">(function(){try{
-  var d = localStorage.getItem('periplo-portal-theme') === 'dark';
+  var d = localStorage.getItem('hg-theme') === 'dark';
   document.documentElement.setAttribute('data-theme', d ? 'dark' : 'light');
   document.documentElement.style.background = d ? '#120F26' : '#F6DEB4';
 }catch(e){}})();</script>
@@ -265,7 +265,7 @@
   </div>
 </div>
 
-<script src="../periplo-audio.js"></script>
+<script src="../hg-audio.js"></script>
 <script src="hg-voz.js"></script>
 <script src="hg-bancos.js"></script>
 <script type="module">
@@ -299,7 +299,7 @@ const STUDENT = params.get('student') === 'true';
 const QUIZ_ID = params.get('id');
 const BANK_ID = QUIZ_ID || 'ar-1-ninja';
 const PH = null, SUB = null;   // Holy Guac: sin modo pronunciación
-const AUD = window.PERIPLO_AUDIO;
+const AUD = window.HG_AUDIO;
 const VOZ = window.HG_VOZ;
 const sayEs = t => { try { VOZ.say(t); } catch (e) {} };
 const $ = id => document.getElementById(id);
@@ -328,16 +328,16 @@ const LEVEL_NAME = new Proxy({}, { get: (_, lv) => `Level ${lvNum(+lv)} · ${LEV
   el.className = 'pbadge'; el.textContent = '🥑'; el.style.background = 'linear-gradient(150deg,#22B26A,#178A4F)';
   $('pbadgeSlot').replaceWith(el);
 })();
-addEventListener('periplo:theme', e => {
+addEventListener('hg:theme', e => {
   const dark = e.detail === 'dark';
   document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
   document.documentElement.style.background = dark ? '#120F26' : '#F6DEB4';
 });
-$('pauseBtn').onclick = () => window.PeriploGamebar && window.PeriploGamebar.open();
+$('pauseBtn').onclick = () => window.HgGamebar && window.HgGamebar.open();
 let paused = false;
-addEventListener('periplo:pause', () => { paused = true; try { AUD.stop(); } catch (e) {} });
-addEventListener('periplo:resume', () => { paused = false; });
-const homeUrl = () => window.PERIPLO_HOME_URL;
+addEventListener('hg:pause', () => { paused = true; try { AUD.stop(); } catch (e) {} });
+addEventListener('hg:resume', () => { paused = false; });
+const homeUrl = () => window.HG_HOME_URL;
 
 /* ================= Preguntas ================= */
 const kindOf = it => it.sentence ? 2 : (it.audio && !it.cue) ? 3 : 1;
@@ -527,7 +527,7 @@ function unmask(o) {
 let ac = null;
 function blip(ok) {
   try {
-    if (window.PERIPLO_SOUND && window.PERIPLO_SOUND.isMuted && window.PERIPLO_SOUND.isMuted()) return;
+    if (window.HG_SOUND && window.HG_SOUND.isMuted && window.HG_SOUND.isMuted()) return;
     ac = ac || new (window.AudioContext || window.webkitAudioContext)();
     const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime;
     if (ok) { o.type = 'triangle'; o.frequency.setValueAtTime(660, t); o.frequency.exponentialRampToValueAtTime(1320, t + 0.18); }
@@ -731,7 +731,7 @@ const restart = () => startLevel(SUB ? 3 : level);   // Reiniciar (hoja de Pausa
   $('fromStartBtn').onclick = () => { try { AUD.speak(' '); } catch (e) {} newGame(); };
   $('againBtn').onclick = () => SUB ? startLevel(3) : newGame();
   (function hookGamebar() {
-    if (window.PeriploGamebar) window.PeriploGamebar.onRestart(restart);
+    if (window.HgGamebar) window.HgGamebar.onRestart(restart);
     else setTimeout(hookGamebar, 200);
   })();
   if (params.get('go') === '1') sb.onclick();
@@ -745,7 +745,7 @@ const restart = () => startLevel(SUB ? 3 : level);   // Reiniciar (hoja de Pausa
   }
 })();
 </script>
-<script src="../periplo-sound.js"></script>
-<script src="../periplo-gamebar.js"></script>
+<script src="../hg-sound.js"></script>
+<script src="../hg-gamebar.js"></script>
 </body>
 </html>

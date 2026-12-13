@@ -4,7 +4,7 @@
 
 ## Encabezado estándar de un RENDERER (juego)
 
-> **Ojo: hay DOS encabezados distintos en Periplo y no son intercambiables.**
+> **Ojo: hay DOS encabezados distintos (herencia de Periplo) y no son intercambiables.**
 > El banner oscuro de Tailwind (`bg-zinc-950`, badge indigo) es el de los
 > **dashboards viejos** (`docs/legacy.md`). Los **juegos** usan otro
 > completamente distinto, el que se describe aquí. Por confundirlos, Pirate Race
@@ -37,7 +37,7 @@ Claro (sigue el tema del alumno, no es fijo oscuro), con estilos **en línea**
         <p style={{ fontFamily: NUN, fontWeight: 700, fontSize: 12, color: t.ink2, marginTop: 2 }}>Subtítulo</p>
     </div>
     {/* marcador: pastilla de 44px de alto — monedas, vidas, turno… */}
-    <RoundBtn t={t} onClick={() => window.PeriploGamebar.open()} label="Pausa">
+    <RoundBtn t={t} onClick={() => window.HgGamebar.open()} label="Pausa">
         <Ico d={P_PAUSE} size={20} sw={3} color={t.ink2}/>
     </RoundBtn>
 </header>
@@ -49,34 +49,34 @@ el mínimo que un dedo acierta; clase `g-tile` para el rebote).
 ### Lo que NO va en el encabezado
 
 Tema, sonido, pistas, reiniciar, salir. **Todo eso vive en la hoja de Pausa
-compartida (`periplo-gamebar.js`)**, que se abre con el botón ⏸. Entre botones
+compartida (`hg-gamebar.js`)**, que se abre con el botón ⏸. Entre botones
 de 44px y la isla del iPhone no cabe nada más, y así el alumno no tiene que
 volver a buscar dónde quedó cada control en cada juego.
 
 ```html
-<script src="periplo-sound.js"></script>   <!-- primero, si el juego tiene audio -->
-<script src="periplo-gamebar.js"></script> <!-- ambos al final, antes de </body> -->
+<script src="hg-sound.js"></script>   <!-- primero, si el juego tiene audio -->
+<script src="hg-gamebar.js"></script> <!-- ambos al final, antes de </body> -->
 ```
 
 Banderas útiles (setear en un `<script>` plano ANTES del de la hoja — un
 `type="text/babel"` corre después y llegaría tarde):
-`PERIPLO_GAMEBAR_NO_SOUND` (juegos sin audio), `PERIPLO_HOME_URL`,
-`PERIPLO_GAMEBAR_FLOATING`, `PERIPLO_NO_GAMEBAR`. La hoja ya manda sola al
+`HG_GAMEBAR_NO_SOUND` (juegos sin audio), `HG_HOME_URL`,
+`HG_GAMEBAR_FLOATING`, `HG_NO_GAMEBAR`. La hoja ya manda sola al
 alumno (`?student=true`) a `student_portal.html`.
 
 ### Tema claro / oscuro
 
 El juego **no** trae su propio interruptor: escucha. El tema se comparte con el
-portal en `localStorage['periplo-portal-theme']` y se cambia desde la hoja de
+portal en `localStorage['hg-theme']` y se cambia desde la hoja de
 Pausa.
 
 ```jsx
 const THEMES = { light: {...}, dark: {...} };   // MISMAS llaves en los dos
-if (window.PERIPLO_SKY) window.PERIPLO_SKY.tint(THEMES);   // fondo = cielo de la hora del libro
+if (window.HG_SKY) window.HG_SKY.tint(THEMES);   // fondo = cielo de la hora del libro
 useEffect(() => {
     const onTheme = e => setThemeKey(e.detail === 'dark' ? 'dark' : 'light');
-    window.addEventListener('periplo:theme', onTheme);
-    return () => window.removeEventListener('periplo:theme', onTheme);
+    window.addEventListener('hg:theme', onTheme);
+    return () => window.removeEventListener('hg:theme', onTheme);
 }, []);
 ```
 
@@ -91,12 +91,12 @@ Dos trampas reales:
   muesca en blanco y en iOS se alcanza a ver.
 
 **Fondo = el cielo de la hora (11-dic-2026).** Ya no hay fondo crema: el juego
-carga `<script src="periplo-sky.js">` en el `<head>` (antes del
-`paint-chrome-boot`) y llama `PERIPLO_SKY.tint(THEMES)` después de declararlo.
+carga `<script src="hg-sky.js">` en el `<head>` (antes del
+`paint-chrome-boot`) y llama `HG_SKY.tint(THEMES)` después de declararlo.
 Eso cambia fondo, tarjetas, bordes y tinta (claro y oscuro) por los de la fase
 de la hora (amanecer, día, tarde, noche) en la ciudad que guardó el libro; los
 colores de botones no se tocan. El boot pinta la safe area con
-`(d ? S.dark : S.light)[S.now()]`. Los tintes viven solo en `periplo-sky.js`
+`(d ? S.dark : S.light)[S.now()]`. Los tintes viven solo en `hg-sky.js`
 (el libro los lee de ahí). Chat y Escena traen su fondo propio y no lo usan.
 
 ---
@@ -110,7 +110,7 @@ Aplican a todos los juegos nuevos y se deben ir aplicando a los existentes. Refe
 Todo juego abre en una pantalla de instrucciones antes de jugar — nunca arranca directo.
 
 - Estado inicial `gameState = 'welcome'`; botón "Entendido, ¡A jugar!" → `startGame()` → `'playing'`.
-- **Un solo molde para todos (11-dic-2026), el de `carriles.html`:** velo `rgba(43,45,66,.5)` con blur sobre el juego; tarjeta blanca con borde tinta `#2b2d42` de 4px, radio 28 y sombra `0 8px 0` tinta; emoji de 54px; título **"Instrucciones de la dinámica"** (27px); filas lila `#f1f4ff` con emoji de 24px y texto Fredoka 500 de 16px **dentro de un `<p>`** (si no, una `<b>` se sale de la frase); botón coral `#ff4d6d` con borde tinta, pegado abajo de la tarjeta (`position: sticky`). **Nada de crema ni de colores por juego.** Los de React lo traen hecho: `WelcomeScreen` de `periplo-join.js` (prop `heading` para el título en inglés de A2+).
+- **Un solo molde para todos (11-dic-2026), el de `carriles.html`:** velo `rgba(43,45,66,.5)` con blur sobre el juego; tarjeta blanca con borde tinta `#2b2d42` de 4px, radio 28 y sombra `0 8px 0` tinta; emoji de 54px; título **"Instrucciones de la dinámica"** (27px); filas lila `#f1f4ff` con emoji de 24px y texto Fredoka 500 de 16px **dentro de un `<p>`** (si no, una `<b>` se sale de la frase); botón coral `#ff4d6d` con borde tinta, pegado abajo de la tarjeta (`position: sticky`). **Nada de crema ni de colores por juego.** Los de React lo traen hecho: `WelcomeScreen` de `hg-join.js` (prop `heading` para el título en inglés de A2+).
 - **Bonus crítico en móvil:** el tap del botón "Entendido" es un *gesto de usuario* — aprovecharlo para enfocar el input de captura (iOS solo abre el teclado tras un gesto).
 
 ### 2. Safe area (isla dinámica arriba + barra de gestos abajo)
@@ -120,7 +120,7 @@ Todo juego abre en una pantalla de instrucciones antes de jugar — nunca arranc
 > ha roto tres veces en juegos distintos, siempre por una de las cuatro razones
 > de abajo. Antes de dar por buena una pantalla nueva, revísalas.
 
-**Las utilidades viven en `periplo.css`** (`.pt-safe`, `.pb-safe`, `.screen-center`).
+**Las utilidades viven en `hg.css`** (`.pt-safe`, `.pb-safe`, `.screen-center`).
 Todo renderer debe importarlo. Si un archivo no lo importa, el inset va inline:
 `style={{paddingTop:'max(12px, calc(env(safe-area-inset-top, 0px) + 20px))'}}`.
 
@@ -130,7 +130,7 @@ Todo renderer debe importarlo. Si un archivo no lo importa, el inset va inline:
 | El inset lo lleva el elemento **más arriba de la pantalla**, sea `<header>`, `<div>` o `<nav>` | No es cuestión de la etiqueta. En la familia `dashboard-pc` lo tenía el `<header>` de la segunda fila mientras la barra de compañía —la que sí toca el borde— iba sin nada |
 | **Solo UNO** por pantalla | Ponerlo en dos filas apiladas suma ~120px de hueco muerto |
 | Nunca junto a un alto fijo (`h-16`, `h-[64px]`) | Con alto fijo el padding no baja el contenido: lo aplasta. Usa `min-h-*` |
-| `.pt-safe` va con clase doble en `periplo.css` (`.pt-safe.pt-safe`) | Tailwind CDN inyecta su hoja **después** con `document.head.append()`; con especificidad igual, un `p-4` o `py-3` en el mismo elemento anulaba la clase sin avisar |
+| `.pt-safe` va con clase doble en `hg.css` (`.pt-safe.pt-safe`) | Tailwind CDN inyecta su hoja **después** con `document.head.append()`; con especificidad igual, un `p-4` o `py-3` en el mismo elemento anulaba la clase sin avisar |
 | Forma única: `max(12px, calc(env(safe-area-inset-top, 0px) + 20px))` | El `max()` da el mínimo en escritorio y Android (`env()` = 0). Los **20px de más** bajo la isla: desde iOS 26 el iPhone difumina una franja DEBAJO de la barra de estado; pegado al inset, el encabezado se ve borroso (Israel, 10-dic-2026). |
 | `pb-safe` en CUALQUIER fila de botones pegada abajo | La barra de gestos de iOS los tapa |
 | `apple-mobile-web-app-status-bar-style` = `default` en **todas** las páginas de la app instalada (login, portal, libro) | Si la página de arranque y el libro traen estilos distintos, iOS 26 deja la vista 59px más corta y abajo sale una franja negra (ticket 10-dic-2026). `black-translucent` no: la hora sale blanca y en modo claro no se lee |

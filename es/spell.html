@@ -13,7 +13,7 @@
     <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
 
     <!-- Tipografías del portal del alumno: Fredoka para títulos y botones,
-         Nunito para el cuerpo. Mismas que carga periplo-join.js. -->
+         Nunito para el cuerpo. Mismas que carga hg-join.js. -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
@@ -32,19 +32,19 @@
     }
     </script>
     <script src="../vendor/babel.min.js"></script>
-    <script src="../periplo-sound.js"></script>
-    <script src="../periplo-audio.js"></script>
-    <script src="../periplo-config.js"></script>
+    <script src="../hg-sound.js"></script>
+    <script src="../hg-audio.js"></script>
+    <script src="../hg-config.js"></script>
     <!-- Holy Guac: el banco y la voz de Israel viven en es/. -->
     <script src="hg-voz.js"></script>
     <script src="hg-bancos.js"></script>
     <script>
         // Holy Guac: todas las salidas van al portal es/libro.html. En un <script> plano
-        // porque periplo-gamebar.js lo lee antes que el módulo.
-        window.PERIPLO_HOME_URL = 'libro.html';
+        // porque hg-gamebar.js lo lee antes que el módulo.
+        window.HG_HOME_URL = 'libro.html';
     </script>
-    <script src="../periplo-join.js"></script>
-    <link rel="stylesheet" href="../periplo.css">
+    <script src="../hg-join.js"></script>
+    <link rel="stylesheet" href="../hg.css">
     <style>
         /* ── Skin "mobile-game" — mismo que student_portal ────────────────
            Los colores NO viven aquí: vienen de THEMES por estilo inline, para
@@ -80,7 +80,7 @@
     <!-- Pinta el <html> antes de que React arranque: sin esto el primer
          cuadro deja la safe area en blanco y en iOS se alcanza a ver. -->
     <script id="paint-chrome-boot">(function(){try{
-        var d = localStorage.getItem('periplo-portal-theme') === 'dark';
+        var d = localStorage.getItem('hg-theme') === 'dark';
         document.documentElement.style.background = d ? '#120F26' : '#F6DEB4';
     }catch(e){}})();</script>
 </head>
@@ -95,7 +95,7 @@
     import { createRoot } from 'react-dom/client';
 
 
-    const WelcomeScreen = window.PERIPLO_JOIN.createWelcomeScreen(React);   // instrucciones
+    const WelcomeScreen = window.HG_JOIN.createWelcomeScreen(React);   // instrucciones
 
     const urlParams   = new URLSearchParams(window.location.search);
     const QUIZ_ID     = urlParams.get('id')  || null;
@@ -329,14 +329,14 @@
 
         // Tema y tamaño comparten llave con student_portal: quien puso Night y
         // letra grande allá, los trae puestos aquí sin volver a elegir.
-        const [themeKey, setThemeKey] = useState(() => safeGet('periplo-portal-theme', 'light'));
+        const [themeKey, setThemeKey] = useState(() => safeGet('hg-theme', 'light'));
         // El tema ya no se cambia desde el banner: vive en la hoja de Pausa
-        // (periplo-gamebar.js), la única superficie que TODOS los juegos comparten.
+        // (hg-gamebar.js), la única superficie que TODOS los juegos comparten.
         // Aquí solo se escucha lo que se decidió allá.
         useEffect(() => {
             const onTheme = e => setThemeKey(e.detail === 'dark' ? 'dark' : 'light');
-            window.addEventListener('periplo:theme', onTheme);
-            return () => window.removeEventListener('periplo:theme', onTheme);
+            window.addEventListener('hg:theme', onTheme);
+            return () => window.removeEventListener('hg:theme', onTheme);
         }, []);
         const t = THEMES[themeKey] || THEMES.light;
 
@@ -366,7 +366,7 @@
         const [viewportH, setViewportH] = useState(null); // alto visible real — excluye el teclado
         const focusInput   = () => { try { inputRef.current?.focus({ preventScroll: true }); } catch (e) { inputRef.current?.focus(); } };
 
-        useEffect(() => { safeSet('periplo-portal-theme', themeKey); }, [themeKey]);
+        useEffect(() => { safeSet('hg-theme', themeKey); }, [themeKey]);
 
         useEffect(() => { paintChrome(t.bg); }, [t]);
 
@@ -382,9 +382,9 @@
         useEffect(() => { if (gameState === 'victory') { try { const p = JSON.parse(localStorage.getItem('hg-progress') || '{}'); p[BANK_ID] = { at: Date.now(), clean: cleanCount(), total: exercises.length }; localStorage.setItem('hg-progress', JSON.stringify(p)); } catch (e) {} } }, [gameState]);
 
         const goBack = () => {
-            if (FROM_BOOK) { window.location.href = window.PERIPLO_HOME_URL; return; }
+            if (FROM_BOOK) { window.location.href = window.HG_HOME_URL; return; }
             if (STUDENT) {
-                const S = window.PeriploSolo;
+                const S = window.HgSolo;
                 if (S && S.exit && ((S.isActive && S.isActive()) || (S.isStudent && S.isStudent()))) { S.exit(); return; }
                 window.location.href = 'student_portal.html';
                 return;
@@ -516,7 +516,7 @@
         const total = model.total;
 
         const doAdvance = useCallback(() => {
-            window.PERIPLO_AUDIO.stop();
+            window.HG_AUDIO.stop();
             const next = current + 1;
             if (next >= exercises.length) setGameState('victory');
             else setCurrent(next);
@@ -525,10 +525,10 @@
         // Lee la frase completa en inglés (mp3 de ElevenLabs si el ejercicio ya
         // tiene audioUrl pregenerado por scripts/update-spell-audio.js; si no,
         // cae a la voz del navegador para que nunca quede mudo).
-        // Sin audioUrl, periplo-audio busca la frase en periplo-voice-map.json (voz EST9).
+        // Sin audioUrl, hg-audio busca la frase en hg-voice-map.json (voz EST9).
         const speakPhrase = (exObj, slow) => {
             if (!exObj) return;
-            window.PERIPLO_AUDIO.speak(answerText(exObj), 'es-MX', window.HG_VOZ.url('es', answerText(exObj)), slow ? { rate: 0.75 } : null);
+            window.HG_AUDIO.speak(answerText(exObj), 'es-MX', window.HG_VOZ.url('es', answerText(exObj)), slow ? { rate: 0.75 } : null);
         };
         const mode = ex && ex._mode === 'dictation' && !noAudio ? 'dictation' : 'translate';
 
@@ -540,7 +540,7 @@
             return () => clearTimeout(id);
         }, [gameState, current, exercises, mode]); // eslint-disable-line
 
-        const cantListen = () => { window.PERIPLO_AUDIO.stop(); setNoAudio(true); focusInput(); };
+        const cantListen = () => { window.HG_AUDIO.stop(); setNoAudio(true); focusInput(); };
 
         const completePhrase = useCallback(() => {
             setDone(true);
@@ -643,13 +643,13 @@
             window.addEventListener('keydown', onKey);
             return () => window.removeEventListener('keydown', onKey);
         }, [done, gameState]);
-        const handleBack = () => { if (current <= 0) return; clearTimeout(advanceTimer.current); window.PERIPLO_AUDIO.stop(); setCurrent(c => c - 1); setTimeout(focusInput, 60); };
+        const handleBack = () => { if (current <= 0) return; clearTimeout(advanceTimer.current); window.HG_AUDIO.stop(); setCurrent(c => c - 1); setTimeout(focusInput, 60); };
 
         const startGame = () => { setGameState('playing'); setTimeout(focusInput, 60); };
 
         const restart = () => {
             clearTimeout(advanceTimer.current);
-            window.PERIPLO_AUDIO.stop();
+            window.HG_AUDIO.stop();
             // Partida nueva = otra selección al azar: rejugar se siente distinto.
             const b = bankRef.current;
             if (b.all.length) setExercises(buildRound(b.all, b.play, b.mix));
@@ -661,7 +661,7 @@
         };
         // "Reiniciar" de la hoja de Pausa rehace la partida con el mazo ya cargado,
         // en vez de recargar la página entera.
-        useEffect(() => { window.PeriploGamebar && window.PeriploGamebar.onRestart(restart); }, []);
+        useEffect(() => { window.HgGamebar && window.HgGamebar.onRestart(restart); }, []);
 
         // ── Pantallas ────────────────────────────────────────────────────
         if (loading) return (
@@ -745,9 +745,9 @@
                 <div style={{ flexShrink: 0, paddingTop: 12, paddingRight: 16, paddingLeft: 16, paddingBottom: 'max(20px, env(safe-area-inset-bottom))', maxWidth: 380, width: '100%', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 10 }}>
                     <Btn3D t={t} tone="purple" big onClick={restart} style={{ width: '100%' }}>Play again</Btn3D>
                     {FROM_BOOK && <Btn3D t={t} big onClick={goBack} style={portalBtn(t)}>🏠 Back to my book</Btn3D>}
-                    {STUDENT && !FROM_BOOK && window.PeriploSolo && (
-                        <Btn3D t={t} tone="green" big onClick={() => window.PeriploSolo.complete()} style={window.PeriploSolo.isActive() ? { width: '100%' } : portalBtn(t)}>
-                            {window.PeriploSolo.isActive() ? '🎉 Reclamar premio' : '🏠 Volver al portal'}
+                    {STUDENT && !FROM_BOOK && window.HgSolo && (
+                        <Btn3D t={t} tone="green" big onClick={() => window.HgSolo.complete()} style={window.HgSolo.isActive() ? { width: '100%' } : portalBtn(t)}>
+                            {window.HgSolo.isActive() ? '🎉 Reclamar premio' : '🏠 Volver al portal'}
                         </Btn3D>
                     )}
                     {!FROM_BOOK && <button onClick={goBack} style={{ width: '100%', border: 'none', background: 'transparent', cursor: 'pointer', padding: 10, fontFamily: NUN, fontWeight: 800, fontSize: 13, color: t.ink2 }}>
@@ -803,7 +803,7 @@
 
 
 
-                    <RoundBtn t={t} onClick={(e) => { e.stopPropagation(); window.PeriploGamebar && window.PeriploGamebar.open(); }} label="Pause">
+                    <RoundBtn t={t} onClick={(e) => { e.stopPropagation(); window.HgGamebar && window.HgGamebar.open(); }} label="Pause">
                         <Ico d={P_PAUSE} size={20} sw={3} color={t.ink2}/>
                     </RoundBtn>
                 </header>
@@ -1050,6 +1050,6 @@
     const root = createRoot(document.getElementById('root'));
     root.render(<SpellThePhraseApp />);
 </script>
-    <script src="../periplo-gamebar.js"></script>
+    <script src="../hg-gamebar.js"></script>
 </body>
 </html>

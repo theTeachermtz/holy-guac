@@ -121,12 +121,12 @@
   .studentExit { font-size: 13px; font-weight: 700; opacity: .6; margin-top: 12px; }
 </style>
 <script>
-  // Holy Guac: todas las salidas van al portal es/libro.html (lo lee también periplo-gamebar.js).
-  window.PERIPLO_HOME_URL = 'libro.html';
+  // Holy Guac: todas las salidas van al portal es/libro.html (lo lee también hg-gamebar.js).
+  window.HG_HOME_URL = 'libro.html';
 </script>
 <!-- Pinta el <html> antes del primer cuadro: sin esto la safe area sale en blanco en iOS -->
 <script id="paint-chrome-boot">(function(){try{
-  var d = localStorage.getItem('periplo-portal-theme') === 'dark';
+  var d = localStorage.getItem('hg-theme') === 'dark';
   document.documentElement.setAttribute('data-theme', d ? 'dark' : 'light');
   document.documentElement.style.background = d ? '#120F26' : '#F6DEB4';
 }catch(e){}})();</script>
@@ -170,7 +170,7 @@
   </div>
 </div>
 
-<script src="../periplo-audio.js"></script>
+<script src="../hg-audio.js"></script>
 <script src="hg-voz.js"></script>
 <script src="hg-bancos.js"></script>
 <script type="module">
@@ -188,7 +188,7 @@
 const params = new URLSearchParams(location.search);
 const QUIZ_ID = params.get('id') || 'er-1-lectura';
 const AUTO = params.get('auto') === '1';
-const HOME = () => window.PERIPLO_HOME_URL || 'libro.html';
+const HOME = () => window.HG_HOME_URL || 'libro.html';
 
 const MODES = {
   readListen: { name: 'Read and listen', icon: '📖', rows: [['📖', 'Read the story in Spanish while Israel tells it. Tap a sentence to hear it again.']] },
@@ -206,7 +206,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const wait = ms => new Promise(r => setTimeout(r, AUTO ? Math.min(ms, 80) : ms));
-const AUD = window.PERIPLO_AUDIO;
+const AUD = window.HG_AUDIO;
 
 /* ================= Encabezado y tema ================= */
 (function badge() {
@@ -220,9 +220,9 @@ function applyTheme(k) {
   document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
   document.documentElement.style.background = dark ? '#120F26' : '#F6DEB4';
 }
-applyTheme(store.get('periplo-portal-theme', 'light'));
-addEventListener('periplo:theme', e => applyTheme(e.detail));
-$('pauseBtn').onclick = () => window.PeriploGamebar && window.PeriploGamebar.open();
+applyTheme(store.get('hg-theme', 'light'));
+addEventListener('hg:theme', e => applyTheme(e.detail));
+$('pauseBtn').onclick = () => window.HgGamebar && window.HgGamebar.open();
 let toastT;
 function toast(msg, kind = '') { const t = $('toast'); t.textContent = msg; t.className = 'show ' + kind; clearTimeout(toastT); toastT = setTimeout(() => t.className = kind, 1800); }
 
@@ -391,7 +391,7 @@ function start() {
 })();
 window.__lectura = () => ({ idx, clean, misses, mode: BANK.mode, bank: BANK.title });
 </script>
-<script src="../periplo-sound.js"></script>
-<script src="../periplo-gamebar.js"></script>
+<script src="../hg-sound.js"></script>
+<script src="../hg-gamebar.js"></script>
 </body>
 </html>

@@ -5,8 +5,8 @@
  *   HG_VOZ.ready            → promesa: el mapa ya cargó
  *   HG_VOZ.url(lang, text)  → mp3 de ese texto ('es' | 'en') o undefined
  *   HG_VOZ.say(text)        → dice el texto en español (mp3; si no hay, voz del navegador)
- *   HG_VOZ.item(text)       → { text, lang, audioUrl } para PERIPLO_AUDIO.preload / speakSeq
- * Necesita periplo-audio.js. Misma normalización que el script.
+ *   HG_VOZ.item(text)       → { text, lang, audioUrl } para HG_AUDIO.preload / speakSeq
+ * Necesita hg-audio.js. Misma normalización que el script.
  * ============================================================ */
 (function () {
   const key = t => String(t || '').toLowerCase().replace(/[.,!?¿¡"“”«»]/g, '').replace(/\s+/g, ' ').trim();
@@ -17,7 +17,7 @@
   const url = (lang, text) => (MAP[lang] || {})[key(text)];
   const item = (text) => ({ text, lang: 'es-MX', audioUrl: url('es', text) });
   const say = (text) => {
-    const au = window.PERIPLO_AUDIO;
+    const au = window.HG_AUDIO;
     if (!au || !String(text || '').trim()) return;
     ready.then(() => au.speak(text, 'es-MX', url('es', text)));
   };

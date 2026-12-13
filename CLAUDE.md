@@ -32,7 +32,7 @@ Lo que **sí** se queda igual: la **escalera de cómo reconoces** (lo entiendes 
 ## Juegos
 
 - **La app vive en `es/`** (portal `es/libro.html`, juegos `es/*.html`, bancos en `es/hg-bancos.js`, voz en `es/israel-voz.json`). Piezas y reglas de cada uno: `docs/juegos.md`.
-- **`moldes/`** = copia de **todos** los juegos de Periplo (y sus fichas en `moldes/fichas/`) para hacerles su motor en español. Son plantillas: no se sirven ni se enlazan, y sus rutas a `periplo-*.js` no existen aquí. Para portar uno: se copia a `es/`, se le ponen las rutas `../`, y se le escribe su fila en `docs/juegos.md`. Si le hace falta otro `periplo-*.js` de Periplo, se copia en ese momento.
+- **`moldes/`** = copia de **todos** los juegos de Periplo (y sus fichas en `moldes/fichas/`) para hacerles su motor en español. Son plantillas: no se sirven ni se enlazan, y sus rutas a `periplo-*.js` no existen aquí. Para portar uno: se copia a `es/`, se le ponen las rutas `../`, **se le quita lo de Periplo** (`periplo-X.js` → `hg-X.js`, `PERIPLO_X` → `HG_X`, `PeriploGamebar`/`PeriploSolo` → `HgGamebar`/`HgSolo`, eventos `periplo:*` → `hg:*`, llaves de `localStorage` → `hg-*`), y se le escribe su fila en `docs/juegos.md`. Si le hace falta otro `periplo-*.js` de Periplo, se copia en ese momento, ya como `hg-*.js`.
 - **Modo nuevo antes que motor nuevo.** Si le cambias modos, banco o reglas a un juego, actualiza `docs/juegos.md` en el mismo commit.
 - **Las reglas no son leyes:** si lo que pide Israel choca con una regla, pregunta "¿solo por esta vez, o cambiamos la regla?".
 - Todo juego abre en su pantalla de instrucciones; safe area y encabezado como dice `docs/renderer.md`.
@@ -40,7 +40,7 @@ Lo que **sí** se queda igual: la **escalera de cómo reconoces** (lo entiendes 
 ## Stack
 
 - HTML + JS + React (Babel standalone, `vendor/`) **sin build step** · Tailwind (`vendor/tailwind.js`).
-- Runtime compartido en la raíz (copiado de Periplo el 12-dic): `periplo-gamebar.js` (hoja de Pausa), `periplo-sound.js`, `periplo-audio.js`, `periplo-join.js`, `periplo-grammar.js`, `periplo-sky.js`, `periplo-config.js`, `periplo.css`. Ya son de aquí: se pueden cambiar sin tocar Periplo.
+- Runtime compartido en la raíz (nació como copia de Periplo el 12-dic; ya es de aquí y se llama `hg-*`): `hg-gamebar.js` (hoja de Pausa), `hg-sound.js`, `hg-audio.js`, `hg-join.js`, `hg-grammar.js`, `hg-sky.js`, `hg-config.js`, `hg.css`. Lo único que todavía apunta a Periplo: Firebase (`hg-config.js`, rutas `artifacts/periplo-app-v1`, bucket del audio) y el link del Party en `es/libro.html`; se va con la migración de Firebase (relevo).
 - Avance del alumno en el navegador (`localStorage`: `hg-name`, `hg-progress`). Firebase = el mismo proyecto de Periplo (`proyecto-periplo`), solo para el audio (Storage `tts-cache/`) y el Party.
 - Voz de Israel: `node scripts/holyguac-voz.mjs` (necesita `ELEVENLABS_API_KEY` en el entorno; `cd scripts && npm install` la primera vez).
 - Deploy: Vercel, **https://holy-guac.vercel.app** (cada push a `main` publica); `vercel.json` manda `/` a `/es/libro.html`. Las alumnas todavía entran por la copia de Periplo (ver relevo § Mudanza).

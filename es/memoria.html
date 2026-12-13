@@ -105,12 +105,12 @@
 <script>
   // Abierto desde el libro (?from=book): todas las salidas (P, Pausa → Salir, "Volver")
   // regresan al libro, conservando demo y maqueta. Va aquí, en un <script> plano, porque
-  // periplo-gamebar.js lo lee antes de que corra el módulo del juego.
+  // hg-gamebar.js lo lee antes de que corra el módulo del juego.
   // Holy Guac (es/): copia de demo-memoria.html. Todas las salidas van al portal es/libro.html.
-  window.PERIPLO_HOME_URL = 'libro.html';
+  window.HG_HOME_URL = 'libro.html';
 </script>
 <script id="paint-chrome-boot">(function(){try{
-  var d = localStorage.getItem('periplo-portal-theme') === 'dark';
+  var d = localStorage.getItem('hg-theme') === 'dark';
   document.documentElement.setAttribute('data-theme', d ? 'dark' : 'light');
   document.documentElement.style.background = d ? '#120F26' : '#F6DEB4';
 }catch(e){}})();</script>
@@ -181,7 +181,7 @@
   </div>
 </div>
 
-<script src="../periplo-audio.js"></script>
+<script src="../hg-audio.js"></script>
 <script src="hg-voz.js"></script>
 <script src="hg-bancos.js"></script>
 <script type="importmap">
@@ -217,7 +217,7 @@ let POOL = loadPool();
 // completas (hat y hate): si el amo dice "hate", la otra también está ahí y hay que
 // distinguirla de oído, no de memoria (Israel, 18-nov). Bajo cada palabra, su cara.
 const PH = null;   // Holy Guac: sin modo pronunciación
-const SUB = PH && window.PERIPLO_PHONICS ? window.PERIPLO_PHONICS.getSubtopic(PH) : null;
+const SUB = PH && window.HG_PHONICS ? window.HG_PHONICS.getSubtopic(PH) : null;
 const faceName = f => f.label.replace(/^(La|El)\s+/i, '');
 function phBoard() {
   const F = SUB.faces, n = F.length, faceOf = {};
@@ -239,7 +239,7 @@ async function loadDeck() {
   try {
     const FB = 'https://www.gstatic.com/firebasejs/10.7.1/';
     const [appMod, fs] = await Promise.all([import(FB + 'firebase-app.js'), import(FB + 'firebase-firestore.js')]);
-    const app = appMod.getApps().length ? appMod.getApp() : appMod.initializeApp(window.PERIPLO_FIREBASE_CONFIG);
+    const app = appMod.getApps().length ? appMod.getApp() : appMod.initializeApp(window.HG_FIREBASE_CONFIG);
     const snap = await fs.getDoc(fs.doc(fs.getFirestore(app), `artifacts/periplo-app-v1/users/${QUIZ_UID}/quizzes`, QUIZ_ID));
     if (!snap.exists()) return;
     const cards = ((snap.data().content || {}).cards || []).filter(c => c.wordEn && c.wordEn.trim());
@@ -254,7 +254,7 @@ async function loadDeck() {
 const START = 3;                                  // primera ronda: 3 palabras; cada ronda, +1
 const LIVES = 3;                                  // un error quita una vida y repite la misma ronda
 let lives = LIVES, heartLost = -1;                // heartLost: índice del corazón que se acaba de romper (para animarlo)
-const AUD = window.PERIPLO_AUDIO;
+const AUD = window.HG_AUDIO;
 // Holy Guac: todo lo que dice el amo es ESPAÑOL, con la voz de Israel (es/hg-voz.js).
 const say = (w) => { try { if (!String(w).trim()) { AUD && AUD.speak(' ', 'es-MX'); return; } window.HG_VOZ.say(w); } catch (e) {} };
 // Tres etapas, cada una de 3 a 9 palabras. En cada etapa hay menos ayuda:
@@ -294,7 +294,7 @@ const BEST_KEY = `hg-memoria-best-${QUIZ_ID || 'ar-1-memoria'}`;
 // Punto de guardado (como Ninja y Carriles): al terminar una etapa, la siguiente partida
 // —"Jugar de nuevo", reiniciar o volver otro día— arranca en la etapa que sigue. Al acabarse
 // el juego entero se borra y vuelve a la 1. Desde el libro va a la cuenta del alumno.
-const BPm = window.PERIPLO_BOOK_PROGRESS;
+const BPm = window.HG_BOOK_PROGRESS;
 const FROM_BOOK = !!(BPm && BPm.ACTIVE);
 const CKPT_KEY = `hg-memoria-ckpt-${QUIZ_ID || 'ar-1-memoria'}`;
 let ckptCache = null;
@@ -308,7 +308,7 @@ const setCkpt = n => {
   try { if (v) localStorage.setItem(CKPT_KEY, String(v)); else localStorage.removeItem(CKPT_KEY); } catch (e) {}
 };
 let best = +store.get(BEST_KEY, 0);
-let zoomLevel = +store.get('periplo-memoria-zoom', 0);   // 0 = toda la plaza · 1 = pegado a los botones
+let zoomLevel = +store.get('hg-memoria-zoom', 0);   // 0 = toda la plaza · 1 = pegado a los botones
 
 const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -327,12 +327,12 @@ function applyTheme(k) {
   document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
   document.documentElement.style.background = dark ? '#120F26' : '#F6DEB4';
 }
-applyTheme(store.get('periplo-portal-theme', 'light'));
-addEventListener('periplo:theme', e => applyTheme(e.detail));
-$('pauseBtn').onclick = () => window.PeriploGamebar && window.PeriploGamebar.open();
+applyTheme(store.get('hg-theme', 'light'));
+addEventListener('hg:theme', e => applyTheme(e.detail));
+$('pauseBtn').onclick = () => window.HgGamebar && window.HgGamebar.open();
 let paused = false;
-addEventListener('periplo:pause', () => { paused = true; try { AUD && AUD.stop(); } catch (e) {} });
-addEventListener('periplo:resume', () => { paused = false; });
+addEventListener('hg:pause', () => { paused = true; try { AUD && AUD.stop(); } catch (e) {} });
+addEventListener('hg:resume', () => { paused = false; });
 
 /* ================= Escena ================= */
 const stageEl = $('stage');
@@ -763,9 +763,9 @@ function firework(x = rnd(-9, 9), y = rnd(9, 14), z = rnd(-16, -8)) {
 }
 
 /* ================= Sonido (WebAudio) ================= */
-// Efectos = canal de AMBIENTE de periplo-sound.js (el interruptor de la hoja de Pausa).
+// Efectos = canal de AMBIENTE de hg-sound.js (el interruptor de la hoja de Pausa).
 let AC = null;
-const fxMuted = () => !!(window.PERIPLO_SOUND && window.PERIPLO_SOUND.isMuted());
+const fxMuted = () => !!(window.HG_SOUND && window.HG_SOUND.isMuted());
 const sfx = {
   init() { if (!AC) try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} if (AC && AC.state === 'suspended') AC.resume(); },
   tone(freq, dur, { type = 'sine', vol = 0.18, slide = 0, delay = 0 } = {}) {
@@ -839,7 +839,7 @@ function renderZoom() {
   $('zoomBtn').classList.toggle('on', on);
   $('zoomBtn').setAttribute('aria-label', on ? 'Zoom out' : 'Zoom in');
 }
-$('zoomBtn').addEventListener('click', () => { zoomLevel = zoomLevel > 0.5 ? 0 : 1; store.set('periplo-memoria-zoom', zoomLevel); renderZoom(); });
+$('zoomBtn').addEventListener('click', () => { zoomLevel = zoomLevel > 0.5 ? 0 : 1; store.set('hg-memoria-zoom', zoomLevel); renderZoom(); });
 
 /* ================= Juego ================= */
 let state = 'welcome';    // welcome · busy · reading · input · over
@@ -977,7 +977,7 @@ function showEtapaIntro(n) {
   $('etIcon').textContent = it.icon; $('etTitle').textContent = it.title;
   $('etLead').innerHTML = it.lead; $('etBtn').textContent = it.go;
   // Salir aquí NO es perder: ya pasó el reto. El alumno vuelve a su portal; el teacher, al hub.
-  $('etExit').onclick = () => { location.href = window.PERIPLO_HOME_URL; };
+  $('etExit').onclick = () => { location.href = window.HG_HOME_URL; };
   $('etRows').innerHTML = it.rows.map(([e, t]) => `<div><span>${e}</span><p>${t}</p></div>`).join('');
   $('etapaIntro').classList.remove('hidden');
   const my = runId;
@@ -1057,7 +1057,7 @@ function endGame(finished) {
   if (ok) for (let k = 0; k < (finished ? 8 : 4); k++) setTimeout(() => firework(), k * 350);
 }
 
-$('bookBtn').onclick = () => { location.href = window.PERIPLO_HOME_URL; };
+$('bookBtn').onclick = () => { location.href = window.HG_HOME_URL; };
 $('vocab').addEventListener('click', e => { const b = e.target.closest('button'); if (b) say(b.dataset.v); });
 function renderWelcome() {
   const et = getCkpt();
@@ -1071,7 +1071,7 @@ $('fromStartBtn').addEventListener('click', () => { sfx.init(); say(' '); setCkp
 $('againBtn').addEventListener('click', () => { sfx.init(); $('over').classList.add('hidden'); newGame(); });
 // Reiniciar desde la hoja de Pausa = partida nueva, sin recargar
 (function hookGamebar() {
-  if (window.PeriploGamebar) window.PeriploGamebar.onRestart(() => { sfx.init(); ['welcome', 'over', 'etapaIntro'].forEach(id => $(id).classList.add('hidden')); newGame(); });
+  if (window.HgGamebar) window.HgGamebar.onRestart(() => { sfx.init(); ['welcome', 'over', 'etapaIntro'].forEach(id => $(id).classList.add('hidden')); newGame(); });
   else setTimeout(hookGamebar, 200);
 })();
 
@@ -1105,11 +1105,11 @@ function endPtr(e, cancelled) {
     if (hit) onPress(hit.object.userData.btn);
   }
   if (tap && tap.id === e.pointerId) tap = null;
-  if (ptrs.size < 2 && pinch) { pinch = null; store.set('periplo-memoria-zoom', zoomLevel); }
+  if (ptrs.size < 2 && pinch) { pinch = null; store.set('hg-memoria-zoom', zoomLevel); }
 }
 cvs.addEventListener('pointerup', e => endPtr(e, false));
 cvs.addEventListener('pointercancel', e => endPtr(e, true));
-cvs.addEventListener('wheel', e => { e.preventDefault(); zoomLevel = THREE.MathUtils.clamp(zoomLevel - e.deltaY * 0.0025, 0, 1); renderZoom(); store.set('periplo-memoria-zoom', zoomLevel); }, { passive: false });
+cvs.addEventListener('wheel', e => { e.preventDefault(); zoomLevel = THREE.MathUtils.clamp(zoomLevel - e.deltaY * 0.0025, 0, 1); renderZoom(); store.set('hg-memoria-zoom', zoomLevel); }, { passive: false });
 
 /* ================= Arranque ================= */
 if (SUB) {   // textos del modo pronunciación
@@ -1232,7 +1232,7 @@ function tick() {
 }
 tick();
 </script>
-<script src="../periplo-sound.js"></script>
-<script src="../periplo-gamebar.js"></script>
+<script src="../hg-sound.js"></script>
+<script src="../hg-gamebar.js"></script>
 </body>
 </html>

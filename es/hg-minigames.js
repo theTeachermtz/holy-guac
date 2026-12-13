@@ -8,7 +8,7 @@
  * JS plano (sin JSX): el celular no tiene que compilarlo con Babel.
  *
  * Uso (dentro del script del juego, que ya tiene React):
- *   const MG = window.PERIPLO_MINIGAMES.create(React, {
+ *   const MG = window.HG_MINIGAMES.create(React, {
  *     pools,       // { hit: [[cara, texto]], miss: [...] } — reacciones del personaje
  *     confusions,  // { id: 'tip' } — tips por confusión exacta
  *     face,        // cara por defecto del personaje en el marcador ('😏')
@@ -58,9 +58,9 @@
     .glow{animation:glow 1.3s ease-in-out infinite;}
   `;
   const injectCss = () => {
-    if (document.getElementById('periplo-minigames-css')) return;
+    if (document.getElementById('hg-minigames-css')) return;
     const s = document.createElement('style');
-    s.id = 'periplo-minigames-css';
+    s.id = 'hg-minigames-css';
     s.textContent = CSS;
     document.head.appendChild(s);
   };
@@ -81,7 +81,7 @@
   const say = (text, lang = 'es-MX') => {
     try {
       if (window.HG_SAY) return window.HG_SAY(plain(text).replace(/[«»]/g, ''));
-      window.PERIPLO_AUDIO && window.PERIPLO_AUDIO.speak(plain(text).replace(/[«»]/g, ''), lang);
+      window.HG_AUDIO && window.HG_AUDIO.speak(plain(text).replace(/[«»]/g, ''), lang);
     } catch (e) {}
   };
 

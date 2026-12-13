@@ -6,7 +6,7 @@
     <title>Word Cascade | Holy Guac</title>
     <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🌊</text></svg>">
     <!-- Tipografías del portal del alumno: Fredoka para títulos y botones,
-         Nunito para el cuerpo. Mismas que carga periplo-join.js. -->
+         Nunito para el cuerpo. Mismas que carga hg-join.js. -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
@@ -50,13 +50,13 @@
     }
     </script>
     <script src="../vendor/babel.min.js"></script>
-    <script src="../periplo-audio.js"></script>
+    <script src="../hg-audio.js"></script>
     <!-- Holy Guac: el banco y la voz de Israel viven en es/. -->
     <script src="hg-voz.js"></script>
     <script src="hg-bancos.js"></script>
     <script>
-      // Holy Guac: todas las salidas van al portal es/libro.html (lo lee también periplo-gamebar.js).
-      window.PERIPLO_HOME_URL = 'libro.html';
+      // Holy Guac: todas las salidas van al portal es/libro.html (lo lee también hg-gamebar.js).
+      window.HG_HOME_URL = 'libro.html';
     </script>
     <style>
         body { font-family: 'Nunito', 'Plus Jakarta Sans', sans-serif; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
@@ -89,7 +89,7 @@
     <!-- Pinta el <html> antes de que React arranque: sin esto el primer
          cuadro deja la safe area en blanco y en iOS se alcanza a ver. -->
     <script id="paint-chrome-boot">(function(){try{
-        var d = localStorage.getItem('periplo-portal-theme') === 'dark';
+        var d = localStorage.getItem('hg-theme') === 'dark';
         document.documentElement.style.background = d ? '#120F26' : '#F6DEB4';
     }catch(e){}})();</script>
 </head>
@@ -168,18 +168,18 @@
         // El tema se comparte con el portal por localStorage: si el alumno lo puso en
         // modo noche allá, el juego abre en modo noche.
         const useTheme = () => {
-            const [themeKey, setThemeKey] = useState(() => safeGet('periplo-portal-theme', 'light'));
+            const [themeKey, setThemeKey] = useState(() => safeGet('hg-theme', 'light'));
             // El tema ya no se cambia desde el banner: vive en la hoja de Pausa
-            // (periplo-gamebar.js), la única superficie que TODOS los juegos comparten.
+            // (hg-gamebar.js), la única superficie que TODOS los juegos comparten.
             // Aquí solo se escucha lo que se decidió allá.
             useEffect(() => {
                 const onTheme = e => setThemeKey(e.detail === 'dark' ? 'dark' : 'light');
-                window.addEventListener('periplo:theme', onTheme);
-                return () => window.removeEventListener('periplo:theme', onTheme);
+                window.addEventListener('hg:theme', onTheme);
+                return () => window.removeEventListener('hg:theme', onTheme);
             }, []);
             const t = THEMES[themeKey] || THEMES.light;
             useEffect(() => {
-                safeSet('periplo-portal-theme', themeKey);
+                safeSet('hg-theme', themeKey);
                 paintChrome(t.bg);
             }, [themeKey]);
             return [t, setThemeKey];
@@ -268,10 +268,10 @@
         const STREAM_TONES = ['blue', 'pink', 'yellow', 'green', 'purple', 'flame'];
         const streamTone = (t, i) => t[STREAM_TONES[i % STREAM_TONES.length]];
 
-        const IS_STUDENT = false;   // Holy Guac: sin PeriploSolo; la salida es siempre el portal es/libro.html
+        const IS_STUDENT = false;   // Holy Guac: sin HgSolo; la salida es siempre el portal es/libro.html
 
         // A donde lleva la P. Misma regla que la pantalla de instrucciones
-        // (defaultBack en periplo-join.js): el alumno vuelve a SU portal.
+        // (defaultBack en hg-join.js): el alumno vuelve a SU portal.
         // Desde el libro: el tramo donde se quedó vive en la cuenta (retos[casilla].ckpt) y la
         // postal sale al terminar el río (los tramos obligatorios). Estrellas por intento
         // (book-progress): errores = soltarla en otra corriente o dejarla escapar; el tramo de
@@ -336,7 +336,7 @@
         // ─── VOZ (Holy Guac: Israel, en español, es/israel-voz.json) ─────────
         // Cae la forma → Israel la dice. Se escapa → la dice otra vez. Al acertar: callado
         // (sale el inglés en la tarjeta). Tramo de oído → la dice cada vez que tocan y sostienen la caja.
-        const AUD = window.PERIPLO_AUDIO;
+        const AUD = window.HG_AUDIO;
         const VOZ = window.HG_VOZ;
         const say = (w) => { try { w && VOZ && VOZ.say(w); } catch (e) {} };
         const hear = (w) => { if (w) say(w.text); };
@@ -536,17 +536,17 @@
             // de atrás); ese aviso es lo que vuelve a soltar la corriente.
             useEffect(() => {
                 const onResume = () => setScreen(s => (s === 'paused' ? 'game' : s));
-                window.addEventListener('periplo:resume', onResume);
-                return () => window.removeEventListener('periplo:resume', onResume);
+                window.addEventListener('hg:resume', onResume);
+                return () => window.removeEventListener('hg:resume', onResume);
             }, []);
 
             // "Ver tramos" dejó de ser un botón suelto de la pantalla de pausa: es
             // un control del juego dentro de la hoja, DESPUÉS de Sonido y Tema.
             // Reiniciar rehace el tramo en curso en vez de recargar la página.
             useEffect(() => {
-                if (!window.PeriploGamebar) return;
-                window.PeriploGamebar.onRestart(() => startTanda(currentTanda));
-                window.PeriploGamebar.setItems([
+                if (!window.HgGamebar) return;
+                window.HgGamebar.onRestart(() => startTanda(currentTanda));
+                window.HgGamebar.setItems([
                     { id: 'tramos', icon: '🗺️', label: 'See the river', tone: 'blue', close: true,
                       onClick: () => setScreen('menu') }
                 ]);
@@ -758,9 +758,9 @@
                             </div>
 
                             <div className="flex flex-col gap-3 w-full max-w-sm">
-                                {riverDone && IS_STUDENT && window.PeriploSolo && (
-                                    <Btn3D t={t} tone="green" big style={{ width: '100%' }} onClick={() => window.PeriploSolo.complete()}>
-                                        {window.PeriploSolo.isActive() ? '🎉 Claim prize' : '🏠 Back to my book'}
+                                {riverDone && IS_STUDENT && window.HgSolo && (
+                                    <Btn3D t={t} tone="green" big style={{ width: '100%' }} onClick={() => window.HgSolo.complete()}>
+                                        {window.HgSolo.isActive() ? '🎉 Claim prize' : '🏠 Back to my book'}
                                     </Btn3D>
                                 )}
 
@@ -909,9 +909,9 @@
                                         🏆 Play again
                                     </Btn3D>
                                 )}
-                                {isLast && IS_STUDENT && window.PeriploSolo && (
-                                    <Btn3D t={t} tone="green" big style={window.PeriploSolo.isActive() ? { width: '100%' } : portalBtn(t)} onClick={() => window.PeriploSolo.complete()}>
-                                        {window.PeriploSolo.isActive() ? '🎉 Claim prize' : '🏠 Back to my book'}
+                                {isLast && IS_STUDENT && window.HgSolo && (
+                                    <Btn3D t={t} tone="green" big style={window.HgSolo.isActive() ? { width: '100%' } : portalBtn(t)} onClick={() => window.HgSolo.complete()}>
+                                        {window.HgSolo.isActive() ? '🎉 Claim prize' : '🏠 Back to my book'}
                                     </Btn3D>
                                 )}
                                 {isLast && (
@@ -992,7 +992,7 @@
                                     <span key={i} style={{ opacity: i < lives ? 1 : .22, filter: i < lives ? 'none' : 'grayscale(1)' }}>❤️</span>
                                 ))}
                             </div>
-                            <RoundBtn t={t} onClick={() => { setScreen('paused'); window.PeriploGamebar && window.PeriploGamebar.open(); }} label="Pause">
+                            <RoundBtn t={t} onClick={() => { setScreen('paused'); window.HgGamebar && window.HgGamebar.open(); }} label="Pause">
                                 <Ico d={P_PAUSE} size={20} sw={3} color={t.ink2}/>
                             </RoundBtn>
                         </div>
@@ -1102,7 +1102,7 @@
                         ))}
                     </div>
 
-                    {/* La pausa que se ve es la hoja compartida de periplo-gamebar.js.
+                    {/* La pausa que se ve es la hoja compartida de hg-gamebar.js.
                         Aquí solo queda el congelado: en screen==='paused' la corriente
                         no avanza. "Ver tramos" se registró como control del juego. */}
                 </div>
@@ -1111,7 +1111,7 @@
 
         createRoot(document.getElementById('root')).render(<WordCascade />);
     </script>
-    <script src="../periplo-sound.js"></script>
-    <script src="../periplo-gamebar.js"></script>
+    <script src="../hg-sound.js"></script>
+    <script src="../hg-gamebar.js"></script>
 </body>
 </html>

@@ -24,7 +24,7 @@
     }
     </script>
     <script src="../vendor/babel.min.js"></script>
-    <link rel="stylesheet" href="../periplo.css">
+    <link rel="stylesheet" href="../hg.css">
     <style>
         body { font-family: Nunito, sans-serif; overscroll-behavior-y: none; -webkit-tap-highlight-color: transparent; }
         .px-safe { padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
@@ -48,11 +48,11 @@
         button { font-family: Fredoka, sans-serif; }
     </style>
     <script>
-      // Holy Guac: todas las salidas van al portal es/libro.html (lo lee también periplo-gamebar.js).
-      window.PERIPLO_HOME_URL = 'libro.html';
+      // Holy Guac: todas las salidas van al portal es/libro.html (lo lee también hg-gamebar.js).
+      window.HG_HOME_URL = 'libro.html';
     </script>
     <script id="paint-chrome-boot">(function(){try{
-        var d = localStorage.getItem('periplo-portal-theme') === 'dark';
+        var d = localStorage.getItem('hg-theme') === 'dark';
         document.documentElement.style.background = d ? '#120F26' : '#F6DEB4';
     }catch(e){}})();</script>
 </head>
@@ -60,8 +60,8 @@
 <div id="root"></div>
 
 
-<script src="../periplo-grammar.js"></script>
-<script src="../periplo-audio.js"></script>
+<script src="../hg-grammar.js"></script>
+<script src="../hg-audio.js"></script>
 <script src="hg-voz.js"></script>
 <script src="hg-bancos.js"></script>
 
@@ -115,11 +115,11 @@
         } catch (e) {}
     };
     const useTheme = () => {
-        const [themeKey, setThemeKey] = useState(() => safeGet('periplo-portal-theme', 'light'));
+        const [themeKey, setThemeKey] = useState(() => safeGet('hg-theme', 'light'));
         useEffect(() => {
             const onTheme = e => setThemeKey(e.detail === 'dark' ? 'dark' : 'light');
-            window.addEventListener('periplo:theme', onTheme);
-            return () => window.removeEventListener('periplo:theme', onTheme);
+            window.addEventListener('hg:theme', onTheme);
+            return () => window.removeEventListener('hg:theme', onTheme);
         }, []);
         const t = THEMES[themeKey] || THEMES.light;
         useEffect(() => { paintChrome(t.bg); }, [themeKey]);
@@ -131,8 +131,8 @@
     const STUDENT  = false;   // Holy Guac: la salida es siempre el portal es/libro.html
     const QUIZ_ID  = params.get('id');
     const FROM_BOOK = true;
-    const G  = window.PERIPLO_GRAMMAR;
-    const AUDIO = window.PERIPLO_AUDIO;
+    const G  = window.HG_GRAMMAR;
+    const AUDIO = window.HG_AUDIO;
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     const homeUrl = () => 'libro.html';
 
@@ -294,7 +294,7 @@
                 {sub && <p style={{ fontFamily: NUN, fontWeight: 700, fontSize: 12, color: t.ink2, marginTop: 2, marginBottom: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{sub}</p>}
             </div>
             {marker}
-            <RoundBtn t={t} onClick={() => window.PeriploGamebar && window.PeriploGamebar.open()} label="Pause">
+            <RoundBtn t={t} onClick={() => window.HgGamebar && window.HgGamebar.open()} label="Pause">
                 <Ico d={P_PAUSE} size={20} sw={3} color={t.ink2}/>
             </RoundBtn>
         </header>
@@ -798,7 +798,7 @@
 
     createRoot(document.getElementById('root')).render(<App/>);
 </script>
-<script src="../periplo-sound.js"></script>
-<script src="../periplo-gamebar.js"></script>
+<script src="../hg-sound.js"></script>
+<script src="../hg-gamebar.js"></script>
 </body>
 </html>

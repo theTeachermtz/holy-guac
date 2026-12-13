@@ -160,12 +160,12 @@
   .lvls span { font-size: 20px; width: 34px; height: 34px; display: flex; align-items: center; justify-content: center; border-radius: 10px; background: #f1f4ff; }
 </style>
 <script>
-  // Holy Guac: todas las salidas van al portal es/libro.html (lo lee también periplo-gamebar.js).
-  window.PERIPLO_HOME_URL = 'libro.html';
+  // Holy Guac: todas las salidas van al portal es/libro.html (lo lee también hg-gamebar.js).
+  window.HG_HOME_URL = 'libro.html';
 </script>
 <!-- Pinta el <html> antes del primer cuadro: sin esto la safe area sale en blanco en iOS -->
 <script id="paint-chrome-boot">(function(){try{
-  var d = localStorage.getItem('periplo-portal-theme') === 'dark';
+  var d = localStorage.getItem('hg-theme') === 'dark';
   document.documentElement.setAttribute('data-theme', d ? 'dark' : 'light');
   document.documentElement.style.background = d ? '#120F26' : '#F6DEB4';
 }catch(e){}})();</script>
@@ -213,8 +213,8 @@
   </div>
 </div>
 
-<script>window.PERIPLO_USES_MIC = true;</script>
-<script src="../periplo-audio.js"></script>
+<script>window.HG_USES_MIC = true;</script>
+<script src="../hg-audio.js"></script>
 <script src="hg-voz.js"></script>
 <script src="hg-bancos.js"></script>
 <script type="module">
@@ -239,7 +239,7 @@
 const params = new URLSearchParams(location.search);
 const QUIZ_ID = params.get('id') || 'er-1-chat';
 const AUTO = params.get('auto') === '1';
-const HOME = () => window.PERIPLO_HOME_URL || 'libro.html';
+const HOME = () => window.HG_HOME_URL || 'libro.html';
 
 const B0 = (window.HG_BANCOS || {})[QUIZ_ID];
 const BANK = B0 && B0.game === 'chat' ? B0 : { title: 'Chat', contact: { name: 'Israel', emoji: '👨🏽', status: 'online' }, flow: [], outro: '', outroEn: '' };
@@ -261,7 +261,7 @@ const wait = ms => new Promise(r => setTimeout(r, AUTO ? Math.min(ms, 120) : ms)
 let actx = null;
 const unlockAudio = () => { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume(); } catch (e) {} };
 addEventListener('pointerdown', unlockAudio, { passive: true });
-const sfxReady = () => { if (!actx || (window.PERIPLO_SOUND && window.PERIPLO_SOUND.isMuted())) return false; if (actx.state !== 'running') try { actx.resume(); } catch (e) {} return true; };
+const sfxReady = () => { if (!actx || (window.HG_SOUND && window.HG_SOUND.isMuted())) return false; if (actx.state !== 'running') try { actx.resume(); } catch (e) {} return true; };
 function keyTap(ok) {
   if (!sfxReady()) return;
   const t0 = actx.currentTime;
@@ -310,9 +310,9 @@ function applyTheme(k) {
   document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
   document.documentElement.style.background = dark ? '#120F26' : '#F6DEB4';
 }
-applyTheme(store.get('periplo-portal-theme', 'light'));
-addEventListener('periplo:theme', e => applyTheme(e.detail));
-$('pauseBtn').onclick = () => window.PeriploGamebar && window.PeriploGamebar.open();
+applyTheme(store.get('hg-theme', 'light'));
+addEventListener('hg:theme', e => applyTheme(e.detail));
+$('pauseBtn').onclick = () => window.HgGamebar && window.HgGamebar.open();
 let toastT;
 function toast(msg, kind = '') { const t = $('toast'); t.textContent = msg; t.className = 'show ' + kind; clearTimeout(toastT); toastT = setTimeout(() => t.className = kind, 1800); }
 
@@ -560,13 +560,13 @@ function renderWelcome() {
   try { await window.HG_VOZ.ready; } catch (e) {}
   $('cName').textContent = BANK.contact.name; $('avatar').textContent = BANK.contact.emoji;
   $('scoreT').textContent = '/' + BANK.flow.length;
-  try { const AU = window.PERIPLO_AUDIO; if (AU && AU.preload) AU.preload(BANK.flow.map(f => window.HG_VOZ.item(f.es[0]))); } catch (e) {}
+  try { const AU = window.HG_AUDIO; if (AU && AU.preload) AU.preload(BANK.flow.map(f => window.HG_VOZ.item(f.es[0]))); } catch (e) {}
   renderWelcome(); $('startBtn').disabled = false;
   if (AUTO) setTimeout(() => $('startBtn').click(), 200);
 })();
 window.__chat = () => ({ mode, step, clean, running, quiet, skippedSay, sttMode, bank: BANK.title });
 </script>
-<script src="../periplo-sound.js"></script>
-<script src="../periplo-gamebar.js"></script>
+<script src="../hg-sound.js"></script>
+<script src="../hg-gamebar.js"></script>
 </body>
 </html>
