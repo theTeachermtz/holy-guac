@@ -164,7 +164,8 @@ const StopView = ({ s }) => {
   const head = <Card title="Las brújulas de la semana">
     <div className="text-sm space-y-1">
       <p><b>Gramática:</b> {s.title} {s.peso && <span title="peso">{s.peso}</span>}</p>
-      {s.escenario && <p><b>Escenario:</b> {s.escenario} <span className="text-[#747775]">· cajón de vocab por definir</span></p>}
+      {s.escenario && <p><b>Escenario:</b> {s.escenario}{!s.vocab && <span className="text-[#747775]"> · cajón de vocab por definir</span>}</p>}
+      {s.vocab && <div className="flex flex-wrap gap-1 pt-1">{s.vocab.map(w => <Chip key={w}>{w}</Chip>)}</div>}
       <p><b>Parada del viaje:</b> <span className="text-[#747775]">por definir (agenda/ruta.md)</span></p>
     </div>
   </Card>;

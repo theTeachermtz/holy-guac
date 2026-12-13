@@ -22,9 +22,11 @@
 **Estado:** **A1 + A2 en 24 semanas, aprobado (13-dic)** en `agenda/cinta.md` § Los niveles: un nivel = 12 semanas = 3 bloques de 4, como en Periplo. A1: Cómo suena (son-1…3 + comp-1) · Raíz + terminación (comp-2…4 + -ar) · Mi día (-er+-ir · estar + gerundio con ser/estar · gustar · ir a). A2: Los que cambian (bota ×2 · yo-go + tener que · reflexivos) · Lo que pasó (pretérito -ar · -er/-ir · comparativos · irregulares) · Cómo era (imperfecto · lo/la/le · perfecto como frase · imperativo). Cada semana tiene **tres brújulas**: gramática + **escenario** (borrador aprobado, benchmark: *Nociones específicas* del PCIC) + parada del viaje (después). **Vuelta 2** como en Periplo: misma gramática en otro escenario hasta juntar las horas (~4 semanas con 3 clases, ~7-8 con 2); Sonidos y Componentes no regresan como semanas, van de pista. El tercer tramo se llama ahora **La oración** (antes "la palabra en función"). Holy Guac = prototipo 1 para escalar lo de los sábados: planes de 2-3 clases, VIP y grupos chicos, presencial; la app suma horas. El PCIC es referencia, no lo que se vende.
 Antes (12-dic): Sonidos, Componentes y el orden de las 7 semanas de conjugación (detalle en `cinta.md` § 1-3); Israel no quiere ir "teletubi", un cambio a la vez.
 
-**Falta:** el cajón de vocab de cada escenario (como el de Periplo); cómo se arma la vuelta 2 (qué escenario le toca a cada gramática); detallar yo-go y reflexivos (A2 S15-16); los verbos de cada parada (listas de Israel); qué juego va en cada peldaño; el lore: serpenteo por bloques y guías (`agenda/ruta.md`).
+**Cajón de vocab del A1 aprobado (13-dic)** con la regla "gramática pesada → vocab ligero" (`cinta.md` § Los niveles, listas en `hg-cinta.js`), y la escalera repartida en las clases de la semana (tentativo, sale de Al aire de Periplo).
 
-**Siguiente paso:** con Israel, el lore encima de las 24 semanas (¿una pasada del serpenteo = un bloque, con su guía?) o el cajón de vocab de los escenarios del A1.
+**Falta:** el cajón de vocab del A2; cómo se arma la vuelta 2 (qué escenario le toca a cada gramática); detallar yo-go y reflexivos (A2 S15-16); los verbos de cada parada (listas de Israel); qué juego va en cada peldaño; el lore: serpenteo por bloques y guías (`agenda/ruta.md`).
+
+**Siguiente paso:** con Israel, el cajón del A2 (misma regla) o el lore encima de las 24 semanas (6 bloques contra 5 pasadas del serpenteo: no cuadran 1 a 1).
 
 **Lee primero:** `agenda/cinta.md` (§ Los niveles), `agenda/ruta.md`.
 
