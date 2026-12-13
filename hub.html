@@ -27,7 +27,7 @@ import { createRoot } from 'react-dom/client';
 
 /* ══════════════════════════════════════════════════════════════════
    HOLY GUAC HUB — molde: hub.html de Periplo, organizado por el PLAN.
-   Izquierda: la cinta (bloque → parada) y los grupos. Derecha: lo que
+   Izquierda: la cinta (nivel → bloque → semana) y los grupos. Derecha: lo que
    tiene ese bloque. Todo sale de hg-cinta.js; el libro lee las mismas
    paradas. Por ahora es de solo lectura y sin login (llega cuando se
    habilite Google en Firebase: relevo § 1 y § 3).
@@ -36,7 +36,6 @@ const CINTA = window.HG_CINTA;
 const store = { get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
                 set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
 
-const BLOCK_TONE = ['#f6b26b', '#6fa8dc', '#c27ba0', '#6fcf97'];
 const STATUS = {
   'listo':       ['#c4eed0', '#0f5223', '✓ Listo'],
   'aprobado':    ['#d3e3fd', '#0b3d91', '👍 Aprobado'],
@@ -64,9 +63,11 @@ const Tree = ({ sel, onSel }) => {
   return (
     <nav className="py-2 text-sm">
       <p className="px-4 pt-1 pb-1 text-[11px] font-bold uppercase tracking-wide text-[#747775]">La cinta · en orden</p>
-      {CINTA.BLOCKS.map(b => (
+      {CINTA.BLOCKS.map((b, i) => (
         <div key={b.id}>
-          <button onClick={() => onSel({ block: b.id })} style={{ boxShadow: `inset 3px 0 0 ${BLOCK_TONE[b.n]}` }}
+          {b.level && b.level !== (CINTA.BLOCKS[i - 1] || {}).level && (() => { const L = CINTA.LEVELS.find(l => l.id === b.level);
+            return <p className="px-4 pt-4 pb-1 text-[11px] font-bold uppercase tracking-wide text-[#1e6b2a]">{L.label} · semanas {L.weeks} <span className="normal-case font-medium text-[#747775]">· {L.hours}</span></p>; })()}
+          <button onClick={() => onSel({ block: b.id })} style={{ boxShadow: `inset 3px 0 0 ${b.tone}` }}
             className={item(sel.block === b.id && !sel.stop, 'pl-4 font-semibold')}>
             <span className="w-5 text-[#747775]">{b.n}</span><span>{b.emoji}</span>
             <span className="flex-1 min-w-0 truncate">{b.title}</span>
@@ -80,7 +81,7 @@ const Tree = ({ sel, onSel }) => {
           ))}
           {(b.stops || []).map(s => (
             <button key={s.id} onClick={() => onSel({ block: b.id, stop: s.id })} className={item(sel.stop === s.id, `pl-12 text-[13px] ${s.status === 'listo' ? '' : 'text-[#747775]'}`)}>
-              <span className="flex-1 min-w-0 truncate">{s.title}</span>
+              <span className="w-6 shrink-0 text-right text-[#747775]">{s.n}</span><span className="flex-1 min-w-0 truncate">{s.title}</span>
               {s.status === 'listo' && <span className="text-[10px] font-bold text-[#0f5223]">{CINTA.STOPS.filter(x => x.stop === s.id).length}</span>}
             </button>
           ))}
@@ -138,11 +139,13 @@ const BlockView = ({ b }) => (
       </Card>
     )}
     {(b.stops || []).length > 0 && (
-      <Card title="Paradas">
+      <Card title="Semanas (gramática · escenario · peso)">
         <div className="divide-y divide-[#eceff1]">
           {b.stops.map(s => (
             <div key={s.id} className="flex items-center gap-3 py-2 text-sm">
-              <span className="flex-1 font-semibold">{s.title}</span>
+              <span className="w-14 shrink-0 text-[#747775] font-bold">Sem {s.n}</span>
+              <span className="flex-1 min-w-0"><span className="font-semibold">{s.title}</span>{s.escenario && <span className="block text-[#5f6368]">🧭 {s.escenario}</span>}</span>
+              {s.peso && <span title="peso">{s.peso}</span>}
               {s.status === 'listo' && <span className="text-xs text-[#747775]">{CINTA.STOPS.filter(x => x.stop === s.id).length} casillas</span>}
               <Status s={s.status}/>
             </div>
@@ -158,8 +161,15 @@ const BlockView = ({ b }) => (
 /* ---------- Vista de una parada: sus casillas en orden ---------- */
 const StopView = ({ s }) => {
   const acts = CINTA.STOPS.filter(x => x.stop === s.id);
-  if (!acts.length) return <Card><p className="text-sm text-[#747775]">Esta parada todavía no tiene casillas.</p></Card>;
-  return (
+  const head = <Card title="Las brújulas de la semana">
+    <div className="text-sm space-y-1">
+      <p><b>Gramática:</b> {s.title} {s.peso && <span title="peso">{s.peso}</span>}</p>
+      {s.escenario && <p><b>Escenario:</b> {s.escenario} <span className="text-[#747775]">· cajón de vocab por definir</span></p>}
+      <p><b>Parada del viaje:</b> <span className="text-[#747775]">por definir (agenda/ruta.md)</span></p>
+    </div>
+  </Card>;
+  if (!acts.length) return <>{head}<Card><p className="text-sm text-[#747775]">Esta semana todavía no tiene casillas.</p></Card></>;
+  return (<>{head}
     <div className="bg-white border border-[#e3e3e3] rounded-2xl divide-y divide-[#eceff1]">
       {acts.map((a, i) => (
         <div key={a.done} className="flex items-center gap-3 px-4 py-3">
@@ -172,7 +182,7 @@ const StopView = ({ s }) => {
           <a href={`es/${a.href}`} target="_blank" rel="noopener" className="shrink-0 px-4 py-2 rounded-full bg-[#d7efd8] text-[#0b3d14] text-sm font-bold hover:bg-[#c3e6c5]">▶ Probar</a>
         </div>
       ))}
-    </div>
+    </div></>
   );
 };
 
@@ -183,7 +193,7 @@ const GroupsView = () => (
       <div className="flex items-center gap-3 text-sm">
         <span className="text-2xl">🇨🇦</span>
         <div className="flex-1"><p className="font-semibold">Sábados · nivel básico</p>
-          <p className="text-[#5f6368]">Alumnas canadienses · van en <b>La palabra en función</b> (-ar y -er)</p></div>
+          <p className="text-[#5f6368]">Alumnas canadienses · van en el <b>A1</b>: -ar (sem 8) y -er (sem 9)</p></div>
       </div>
     </Card>
     <div className="bg-white border border-dashed border-[#c4c7c5] rounded-2xl p-6 text-center text-[#444746]">
@@ -200,10 +210,10 @@ const App = () => {
   const [sel, setSel] = useState(() => store.get('hg-hub-sel', { block: 'combustible' }));
   const [drawer, setDrawer] = useState(false);
   const pick = s => { setSel(s); store.set('hg-hub-sel', s); setDrawer(false); };
-  const b = CINTA.BLOCKS.find(x => x.id === sel.block);
+  const b = CINTA.BLOCKS.find(x => x.id === sel.block) || (sel.groups ? null : CINTA.BLOCKS[0]);
   const stop = b && (b.stops || []).find(x => x.id === sel.stop);
-  const title = sel.groups ? '👥 Grupos y alumnas' : stop ? stop.title : b ? `${b.emoji} ${b.title}` : '';
-  const sub = sel.groups ? 'Clase grupal: el grupo avanza junto' : stop ? `${b.title} · parada` : b ? `Bloque ${b.n} · ${b.where}` : '';
+  const title = sel.groups ? '👥 Grupos y alumnas' : stop ? `Sem ${stop.n} · ${stop.title}` : b ? `${b.emoji} ${b.title}` : '';
+  const sub = sel.groups ? 'Clase grupal: el grupo avanza junto' : stop ? `${b.level} · ${b.title}` : b ? (b.level ? `${b.level} · bloque ${b.n} · ${b.where}` : b.where) : '';
   return (
     <div className="h-full flex flex-col">
       <header className="shrink-0 flex items-center gap-2 px-3 sm:px-4" style={{ minHeight: 64, paddingTop: 'env(safe-area-inset-top)' }}>

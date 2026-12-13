@@ -76,39 +76,81 @@
     { n: 3, name: 'El reto', does: 'Con maldad del personaje: lluvia de objetos o normal, 4 vidas.' }
   ];
 
-  const BLOCKS = [
-    { id: 'combustible', n: 0, emoji: '⛽', title: 'Combustible', where: 'Solo en la app, antes de la primera clase', status: 'aprobado',
-      pending: ['Personaje: Brayan, en Tijuana, con más inglés que español (Israel, 12-dic). Falta: sus víctimas'] },
-    { id: 'sonidos', n: 1, emoji: '🔊', title: 'Sonidos', where: 'Clase + app', status: 'aprobado',
-      topics: ['3 semanas, una parada por semana; vocab del Combustible', 'Detalle, vocab y trampas de cada semana: agenda/cinta.md § 1', 'La tilde diacrítica (el/él…) abre Componentes'],
-      stops: [
-        { id: 'son-1', title: 'Sem 1 · Vocales, sílabas y deletrear (tu correo)', status: 'aprobado' },
-        { id: 'son-2', title: 'Sem 2 · La tónica y su nombre (agudas · graves · esdrújulas)', status: 'aprobado' },
-        { id: 'son-3', title: 'Sem 3 · La tilde (reglas, diptongo e hiato)', status: 'aprobado' }
-      ],
-      pending: ['Qué juego va en cada peldaño de cada semana'] },
-    { id: 'componentes', n: 2, emoji: '🧩', title: 'Componentes de la palabra', where: 'Clase + app', status: 'aprobado',
-      topics: ['4 semanas, una parada por semana; género, número y artículo van dentro', 'La palabra = raíz + terminación (puente a la conjugación)', 'Lo que importa son las excepciones: tienen su semana y regresan en cada parada después', 'Detalle, vocab y trampas de cada semana: agenda/cinta.md § 2'],
-      stops: [
-        { id: 'comp-1', title: 'Sem 1 · La diacrítica y el artículo (el/él, tu/tú, mi/tu/su, al/del)', status: 'aprobado' },
-        { id: 'comp-2', title: 'Sem 2 · La regla rápida del género + adjetivos (nacionalidades)', status: 'aprobado' },
-        { id: 'comp-3', title: 'Sem 3 · Las excepciones (el problema, la mano, el agua, actor/actriz…)', status: 'aprobado' },
-        { id: 'comp-4', title: 'Sem 4 · El número y la concordancia (país/países, joven/jóvenes)', status: 'aprobado' }
-      ],
-      pending: ['Qué juego va en cada peldaño de cada semana'] },
-    { id: 'funcion', n: 3, emoji: '⚙️', title: 'La palabra en función', where: 'Clase + app · aquí arrancó el curso de los sábados', status: 'listo',
-      stops: [
-        { id: 'ar-1', title: 'Sem 1 · Regulares -ar', status: 'listo' },
-        { id: 'er-1', title: 'Sem 2 · Regulares -er + -ir (falta pegarle -ir)', status: 'listo' },
-        { id: 'est-1', title: 'Sem 3 · Estar + gerundio (-ando / -iendo con los mismos verbos)', status: 'aprobado' },
-        { id: 'bota-1', title: 'Sem 4 · Los de bota 1: e → ie (cambia donde cae la tónica)', status: 'aprobado' },
-        { id: 'bota-2', title: 'Sem 5 · Los de bota 2: o → ue + e → i (durmiendo, pidiendo)', status: 'aprobado' },
-        { id: 'yo-1', title: 'Sem 6 · Yo-go / yo-zco (tener de jefe final)', status: 'por definir' },
-        { id: 'refl-1', title: 'Sem 7 · Pronominales y reflexivos', status: 'por definir' }
-      ],
-      topics: ['Orden aprobado el 12-dic; detalle y trampas: agenda/cinta.md § 3', 'Un cambio a la vez; los verbos salen de las listas de Israel'],
-      pending: ['Detalle de las semanas 6 y 7', 'Dónde caen gustar, ir a + inf y tener que + inf (A1-A2)', 'Los verbos de cada parada y qué juego va en cada peldaño'] }
+  // LEVELS: A1 + A2 = 24 semanas, 12 por nivel en 3 bloques de 4, como periplo-cinta.js
+  // (aprobado por Israel el 13-dic; texto en agenda/cinta.md § Los niveles).
+  const LEVELS = [
+    { id: 'A1', label: 'A1', weeks: '1–12', hours: '~95 h (clase + app)' },
+    { id: 'A2', label: 'A2', weeks: '13–24', hours: '~190 h acumuladas' }
   ];
 
-  window.HG_CINTA = { BLOCKS, STOPS, COMBUSTIBLE, COMBUSTIBLE_RONDAS };
+  // BLOCKS: el Combustible (sin nivel) y los 6 bloques de 4 semanas.
+  // Cada semana (stops) = una parada: n = número de semana en la cinta,
+  // escenario = en qué parte de la vida se usa (de ahí sale su cajón de vocab),
+  // peso = 🟢 ligera · 🟡 media · 🔴 pesada. Las paradas 'listo' ya tienen casillas en STOPS.
+  const BLOCKS = [
+    { id: 'combustible', level: null, n: 0, emoji: '⛽', tone: '#f6b26b', title: 'Combustible', where: 'Solo en la app, antes de la primera clase', status: 'aprobado',
+      pending: ['Personaje: Brayan, en Tijuana, con más inglés que español (Israel, 12-dic). Falta: sus víctimas'] },
+
+    { id: 'a1-suena', level: 'A1', n: 1, emoji: '🔊', tone: '#6fa8dc', title: 'Cómo suena', where: 'Clase + app · semanas 1–4', status: 'aprobado',
+      topics: ['Sonidos (3 semanas) + la diacrítica, que cierra el arco de la tilde', 'Vocab del Combustible: semana de concepto = vocab conocido', 'Detalle, vocab y trampas: agenda/cinta.md § 1 y § 2'],
+      stops: [
+        { id: 'son-1', n: 1, title: 'Vocales, sílabas y deletrear', escenario: 'Mis datos (nombre, correo)', peso: '🟡', status: 'aprobado' },
+        { id: 'son-2', n: 2, title: 'La tónica: agudas, graves, esdrújulas', escenario: 'Profesiones (cognados)', peso: '🟡', status: 'aprobado' },
+        { id: 'son-3', n: 3, title: 'La tilde, diptongo e hiato', escenario: 'Fechas y números', peso: '🔴', status: 'aprobado' },
+        { id: 'comp-1', n: 4, title: 'La diacrítica y el artículo (el/él, mi/tu/su, al/del)', escenario: 'Mi familia', peso: '🟢', status: 'aprobado' }
+      ],
+      pending: ['El cajón de vocab de cada escenario', 'Qué juego va en cada peldaño de cada semana'] },
+
+    { id: 'a1-raiz', level: 'A1', n: 2, emoji: '🧩', tone: '#c27ba0', title: 'Raíz + terminación', where: 'Clase + app · semanas 5–8 · aquí arrancó el curso de los sábados (-ar)', status: 'aprobado',
+      topics: ['La palabra = raíz + terminación: herman-os → habl-amos, la misma idea', 'Las excepciones tienen su semana y regresan en cada parada después', 'Detalle: agenda/cinta.md § 2 y § 3'],
+      stops: [
+        { id: 'comp-2', n: 5, title: 'Regla rápida del género + adjetivos', escenario: 'Describir personas, nacionalidades', peso: '🟢', status: 'aprobado' },
+        { id: 'comp-3', n: 6, title: 'Las excepciones (el problema, la mano, el agua…)', escenario: 'Cosas de todos los días', peso: '🔴', status: 'aprobado' },
+        { id: 'comp-4', n: 7, title: 'Número y concordancia (país/países, lápiz/lápices)', escenario: 'La familia y la gente', peso: '🟡', status: 'aprobado' },
+        { id: 'ar-1', n: 8, title: 'Regulares -ar + negación y pregunta', escenario: 'El trabajo y la escuela', peso: '🔴', status: 'listo' }
+      ],
+      pending: ['El cajón de vocab de cada escenario', 'Qué juego va en cada peldaño de cada semana'] },
+
+    { id: 'a1-dia', level: 'A1', n: 3, emoji: '☀️', tone: '#6fcf97', title: 'Mi día', where: 'Clase + app · semanas 9–12', status: 'aprobado',
+      topics: ['-er + -ir, estar + gerundio (con ser / estar); gustar e ir a cierran el A1', 'Detalle y trampas: agenda/cinta.md § 3'],
+      stops: [
+        { id: 'er-1', n: 9, title: 'Regulares -er + -ir + y / pero / porque (falta pegarle -ir)', escenario: 'Comida y bebida', peso: '🟡', status: 'listo' },
+        { id: 'est-1', n: 10, title: 'Estar + gerundio y el contraste ser / estar', escenario: '¿Dónde estás y qué haces? El clima', peso: '🔴', status: 'aprobado' },
+        { id: 'gus-1', n: 11, title: 'Gustar: me gusta / me gustan', escenario: 'Tiempo libre', peso: '🟡', status: 'aprobado' },
+        { id: 'ira-1', n: 12, title: 'Ir a + infinitivo (voy, vas, va)', escenario: 'Planes y vacaciones', peso: '🟡', status: 'aprobado' }
+      ],
+      pending: ['El cajón de vocab de cada escenario', 'Los verbos de cada parada (listas de Israel)', 'Qué juego va en cada peldaño'] },
+
+    { id: 'a2-cambian', level: 'A2', n: 4, emoji: '🥾', tone: '#e06666', title: 'Los que cambian', where: 'Clase + app · semanas 13–16', status: 'aprobado',
+      topics: ['La bota: la raíz cambia solo cuando la tónica cae en ella', 'Un cambio a la vez; detalle: agenda/cinta.md § 3'],
+      stops: [
+        { id: 'bota-1', n: 13, title: 'Bota e → ie (el mecanismo)', escenario: 'Tiendas y compras', peso: '🔴', status: 'aprobado' },
+        { id: 'bota-2', n: 14, title: 'Bota o → ue + e → i (durmiendo, pidiendo)', escenario: 'Salud y cuerpo', peso: '🔴', status: 'aprobado' },
+        { id: 'yo-1', n: 15, title: 'Yo-go / yo-zco + tener (tener que)', escenario: 'La casa y sus tareas', peso: '🟡', status: 'aprobado' },
+        { id: 'refl-1', n: 16, title: 'Reflexivos (me levanto, me voy a bañar)', escenario: 'Mi rutina', peso: '🟡', status: 'aprobado' }
+      ],
+      pending: ['Detallar yo-go y reflexivos (semanas 15 y 16)', 'El cajón de vocab de cada escenario', 'Los verbos de cada parada y qué juego va en cada peldaño'] },
+
+    { id: 'a2-paso', level: 'A2', n: 5, emoji: '📸', tone: '#f1c232', title: 'Lo que pasó', where: 'Clase + app · semanas 17–20', status: 'aprobado',
+      topics: ['El indefinido antes que el perfecto (en México: ¿ya comiste?)', 'hablo / habló: se cobra la tilde de la semana 3'],
+      stops: [
+        { id: 'pret-1', n: 17, title: 'Pretérito -ar: hablo / habló', escenario: 'El fin de semana pasado', peso: '🔴', status: 'aprobado' },
+        { id: 'pret-2', n: 18, title: 'Pretérito -er / -ir (una sola terminación)', escenario: 'En el restaurante', peso: '🟡', status: 'aprobado' },
+        { id: 'compa-1', n: 19, title: 'Comparativos: más… que, tan… como, mejor / peor', escenario: 'Ciudades y regiones', peso: '🟢', status: 'aprobado' },
+        { id: 'pret-3', n: 20, title: 'Pretérito irregular: fui, tuve, estuve, hice', escenario: 'Un viaje que hice', peso: '🔴', status: 'aprobado' }
+      ],
+      pending: ['El cajón de vocab de cada escenario', 'Qué juego va en cada peldaño'] },
+
+    { id: 'a2-era', level: 'A2', n: 6, emoji: '🕰️', tone: '#8e7cc3', title: 'Cómo era', where: 'Clase + app · semanas 21–24', status: 'aprobado',
+      topics: ['Fuera, para el B1: futuro, condicional, subjuntivo e imperativo negativo'],
+      stops: [
+        { id: 'imp-1', n: 21, title: 'Imperfecto: era, iba, veía (-aba / -ía)', escenario: 'Cuando era niña', peso: '🟡', status: 'aprobado' },
+        { id: 'pron-1', n: 22, title: 'Pronombres lo / la / le', escenario: 'Regalos y fiestas', peso: '🔴', status: 'aprobado' },
+        { id: 'perf-1', n: 23, title: 'Perfecto como frase: ¿alguna vez has…?, ya / todavía no', escenario: 'Experiencias', peso: '🟡', status: 'aprobado' },
+        { id: 'imper-1', n: 24, title: 'Imperativo + pronombres pegados (di, haz, cómpralo)', escenario: 'Recetas y direcciones', peso: '🔴', status: 'aprobado' }
+      ],
+      pending: ['El cajón de vocab de cada escenario', 'Qué juego va en cada peldaño'] }
+  ];
+
+  window.HG_CINTA = { LEVELS, BLOCKS, STOPS, COMBUSTIBLE, COMBUSTIBLE_RONDAS };
 })();
