@@ -34,7 +34,7 @@ Cinco pasadas de costa a costa; cada pasada podría ser una región con su guía
 
 > **Orden acordado (12-dic):** primero el currículo (la cinta y cuánto mide); el lore se le pega encima después. Lo que falta aquí espera a que la cinta tenga paradas.
 
-- **Cuánto mide la cinta:** cuántas paradas tienen Sonidos, Componentes y La palabra en función; de ahí sale si va un estado por parada, por semana o por bloque.
+- **Cuánto mide la cinta:** ~~por definir~~ ya está: A1 + A2 = 24 semanas en 6 bloques de 4 (`cinta.md` § Los niveles); de ahí sale si va un estado por parada, por semana o por bloque.
 - ¿Un guía **por región** (5) o **por estado**?
 - Quiénes son los guías: nombre, de dónde, qué hacen, cómo hablan, su voz.
 - Las víctimas de Brayan en Holy Guac (¿las mismas vecinas: Doña Cuca, Doña Lencha, Don Goyo, Doña Toña?).

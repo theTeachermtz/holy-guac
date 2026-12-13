@@ -28,7 +28,7 @@ Holy Guac es otro producto: **nada se comparte** con Periplo (repo, deploy, Fire
 
 - **PCIC del Instituto Cervantes** (*Plan curricular*, gratis en cvc.cervantes.es) = la base para graduar, como Cambridge en Periplo. Sus inventarios, de A1 a C2, que usamos:
   - *Pronunciación y prosodia* y *Ortografía* → 🔊 Sonidos
-  - *Gramática*: género, número, artículo, morfología → 🧩 Componentes; presente regular, los que cambian… → ⚙️ La palabra en función
+  - *Gramática*: género, número, artículo, morfología → 🧩 Componentes; presente regular, los que cambian… → ⚙️ La oración
   - *Funciones* y *Nociones* (saludar, presentarse, la hora, la familia) → para revisar el ⛽ Combustible
 - **El twist:** el PCIC dice **qué** tiene que saber una alumna A1/A2; **en qué orden y cómo** lo decidimos nosotros. Ej.: el Cervantes deja casi toda la tilde (agudas, graves, esdrújulas) para después y nosotros la ponemos al arranque. La meta: al cerrar un bloque poder decir "esto cubre lo de A1 en tal y tal inventario".
 - **ACTFL Can-Do** (NCSSFL-ACTFL, la escala de Norteamérica; las alumnas son canadienses) = las frases **"I can…"** que ve la alumna en la interfaz (en inglés) para saber cómo va.

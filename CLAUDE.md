@@ -29,7 +29,7 @@ Lo que **sí** se queda igual: la **escalera de cómo reconoces** (lo entiendes 
 ## Cómo va el curso
 
 1. **Combustible** (solo en la app, no en clase): temas introductorios para jugar en el cel, al estilo del Combustible de Periplo con Brayan. Molde: `moldes/combustible.html` + `moldes/periplo-combustible*.js` + `moldes/fichas/combustible-guion.md`.
-2. **La cinta** (clase grupal + app), en este orden: **sonidos** (la sílaba) → **componentes de la palabra** → **la palabra en función** (conjugaciones: regulares -ar/-er/-ir, los que cambian…, que es donde arrancó el curso de los sábados). Detalle y lo que falta definir en `agenda/cinta.md`. El plan de la palabra en función Israel lo trae de su chat con Gemini.
+2. **La cinta** (clase grupal + app), en este orden: **sonidos** (la sílaba) → **componentes de la palabra** → **la oración** (empieza por la conjugación: regulares -ar/-er/-ir, los que cambian…, que es donde arrancó el curso de los sábados). **A1 + A2 = 24 semanas** (12 por nivel, 3 bloques de 4, como Periplo) + vuelta 2 hasta juntar horas; detalle en `agenda/cinta.md` § Los niveles.
 
 ## Juegos
 

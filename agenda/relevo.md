@@ -19,18 +19,14 @@
 
 ## 2 · Planeación (temario y cinta)
 
-**Estado:** esqueleto aprobado (`agenda/decisiones.md`); bloques en `agenda/cinta.md`. Lore y serpenteo aprobados (`agenda/ruta.md`); referencias aprobadas (PCIC para graduar, ACTFL Can-Do, DELE opcional). Orden de trabajo: primero el currículo, el lore se pega después. Israel no quiere ir "teletubi": apretar para que la conjugación entre **un cambio a la vez** (Fanshawe lo echa todo junto).
-- **Sonidos aprobado (12-dic):** 3 semanas (vocales + sílabas + deletrear · tónica y agudas/graves/esdrújulas · tilde con diptongo/hiato). `cinta.md` § 1, paradas son-1…3.
-- **Componentes aprobado (12-dic):** 4 semanas, género/número/artículo **dentro** (diacrítica y artículo · regla rápida del género + adjetivos · **las excepciones**, que es lo que más le importa a Israel · número y concordancia). Checado contra el PCIC A1-A2 *Gramática*. Las excepciones regresan en cada parada de la palabra en función (2-3 por parada). `cinta.md` § 2, paradas comp-1…4.
+**Estado:** **A1 + A2 en 24 semanas, aprobado (13-dic)** en `agenda/cinta.md` § Los niveles: un nivel = 12 semanas = 3 bloques de 4, como en Periplo. A1: Cómo suena (son-1…3 + comp-1) · Raíz + terminación (comp-2…4 + -ar) · Mi día (-er+-ir · estar + gerundio con ser/estar · gustar · ir a). A2: Los que cambian (bota ×2 · yo-go + tener que · reflexivos) · Lo que pasó (pretérito -ar · -er/-ir · comparativos · irregulares) · Cómo era (imperfecto · lo/la/le · perfecto como frase · imperativo). Cada semana tiene **tres brújulas**: gramática + **escenario** (borrador aprobado, benchmark: *Nociones específicas* del PCIC) + parada del viaje (después). **Vuelta 2** como en Periplo: misma gramática en otro escenario hasta juntar las horas (~4 semanas con 3 clases, ~7-8 con 2); Sonidos y Componentes no regresan como semanas, van de pista. El tercer tramo se llama ahora **La oración** (antes "la palabra en función"). Holy Guac = prototipo 1 para escalar lo de los sábados: planes de 2-3 clases, VIP y grupos chicos, presencial; la app suma horas. El PCIC es referencia, no lo que se vende.
+Antes (12-dic): Sonidos, Componentes y el orden de las 7 semanas de conjugación (detalle en `cinta.md` § 1-3); Israel no quiere ir "teletubi", un cambio a la vez.
 
-- **Comp-4 (12-dic):** se le sumaron *-z → -ces* y *la gente* en singular, de trampas.
-- **La palabra en función, orden aprobado (12-dic):** 7 semanas (-ar · -er + -ir · estar + gerundio · bota e→ie · bota o→ue + e→i · yo-go/yo-zco · reflexivos). `cinta.md` § 3. Ser no va aparte (ya viene del Combustible).
+**Falta:** el cajón de vocab de cada escenario (como el de Periplo); cómo se arma la vuelta 2 (qué escenario le toca a cada gramática); detallar yo-go y reflexivos (A2 S15-16); los verbos de cada parada (listas de Israel); qué juego va en cada peldaño; el lore: serpenteo por bloques y guías (`agenda/ruta.md`); `hg-cinta.js` y `hub.html` todavía dicen "La palabra en función" y numeran las 7 semanas viejas (le toca al proyecto 3: reacomodar en nivel → bloque → semana, como `periplo-cinta.js`).
 
-**Falta:** detallar las semanas 6 y 7; dónde caen *gustar*, *ir a* + inf y *tener que* + inf; los verbos de cada parada (listas de Israel); releer literal el PCIC del gerundio en adelante (se leyó resumido); qué juego va en cada peldaño de Sonidos y Componentes (sección 6 / 7); que Israel diga sí o no a "una pasada del serpenteo = un bloque, con su guía"; guías y víctimas de Brayan (después del currículo).
+**Siguiente paso:** con Israel, el lore encima de las 24 semanas (¿una pasada del serpenteo = un bloque, con su guía?) o el cajón de vocab de los escenarios del A1.
 
-**Siguiente paso:** con Israel, decidir dónde caen *gustar*, *ir a* y *tener que*, y detallar las semanas 6-7. Luego, el lore: el serpenteo por bloques y sus guías.
-
-**Lee primero:** `agenda/cinta.md`, `agenda/decisiones.md`.
+**Lee primero:** `agenda/cinta.md` (§ Los niveles), `agenda/ruta.md`.
 
 ---
 

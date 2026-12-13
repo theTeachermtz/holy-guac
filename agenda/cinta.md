@@ -9,6 +9,52 @@
 - **El español gira en la sílaba**, no en la letra: las vocales tienen **un solo sonido** (en inglés tienen muchos). Lo difícil es el **acento**, la **sílaba tónica** y la tilde.
 - **Todo lo de la palabra va antes de conjugar:** acento, sílaba tónica, género y número de la palabra junto con su artículo. Y todo eso va **antes** de lo que ya existe en el Holy Guac provisional (las conjugaciones).
 
+## Los niveles: A1 + A2 en 24 semanas (aprobado, Israel, 13-dic)
+
+Holy Guac es el **prototipo 1** para escalar lo de los sábados: planes de 2 o 3 clases por semana, VIP y grupos chicos, presencial; la app suma las horas. Se emula a Periplo: **un nivel = una cinta de 12 semanas = 3 bloques de 4**. En pantalla, tres capas: **nivel** (A1) → **bloque** ("Raíz + terminación") → **semana** ("-ar").
+
+- **Sonidos (3) y Componentes (4) caben dentro del A1**, no se le suman. Lo que el inglés gasta en *do*, *he/she/it* o *there is*, el español no lo necesita (la negación es *no* + verbo, la pregunta es entonación: van dentro de la semana de -ar).
+- **Los de bota bajan al A2.** El PCIC pone en el primer bloque del presente el paradigma regular y *ser, estar, haber, ir*, y deja para el segundo las "irregularidades vocálicas y consonánticas más frecuentes". (La página no marca A1/A2 por punto; se leyó así por sus apartados repetidos. Israel: el PCIC es referencia, no lo que se vende.)
+- **Tres brújulas por semana, como en Periplo:** gramática (qué aprendes) · **escenario** (en qué parte de la vida lo usas → de ahí sale el cajón de vocab) · parada del viaje (`agenda/ruta.md`, se pega después del currículo). El benchmark de los escenarios: el inventario de *Nociones específicas* del PCIC (por temas, como las listas de Cambridge).
+- **Vuelta 2 (como en Periplo):** el nivel pide horas (guía: ~95 h el A1, ~190 h acumuladas el A2, clase + app). Al cerrar las 12 semanas no se juntan: con 3 clases faltan **~4 semanas**, con 2 clases **~7-8**. Esas semanas son la vuelta 2: **la misma gramática en otro escenario**, sin ayudas y mezclada con lo anterior. Ahí el tema pasa de "visto" a "aprendido". No se estiran las semanas: la cinta sigue en 12 + 12 y lo que varía por plan es cuándo sube el grupo de nivel. **Twist de Holy Guac:** como es progresivo, en la vuelta 2 Sonidos y Componentes no regresan como semanas; viajan como pista dentro de cada semana (la tónica y las excepciones, que ya lo hacen). La vuelta 2 se arma sobre las semanas de la oración.
+
+### A1
+
+| Sem | Bloque | Gramática | Escenario | Peso |
+|---|---|---|---|---|
+| 1 | **Cómo suena** | Vocales, sílabas y deletrear (son-1) | Mis datos (nombre, correo) | 🟡 |
+| 2 | | La tónica: agudas, graves, esdrújulas (son-2) | Profesiones (cognados) | 🟡 |
+| 3 | | La tilde, diptongo e hiato (son-3) | Fechas y números | 🔴 |
+| 4 | | La diacrítica y el artículo (comp-1): cierra el arco de la tilde | Mi familia | 🟢 |
+| 5 | **Raíz + terminación** | Regla rápida del género + adjetivos (comp-2) | Describir personas, nacionalidades | 🟢 |
+| 6 | | Las excepciones (comp-3) | Cosas de todos los días | 🔴 |
+| 7 | | Número y concordancia (comp-4) | La familia y la gente | 🟡 |
+| 8 | | **Regulares -ar** + negación y pregunta (*herman-os → habl-amos*, la misma idea) | El trabajo y la escuela | 🔴 |
+| 9 | **Mi día** | **-er + -ir** + *y / pero / porque* (trampa **porque / por qué**) | Comida y bebida | 🟡 |
+| 10 | | **Estar + gerundio**, estar para dónde y cómo estás, **y el contraste ser / estar** (Israel: juntos) | ¿Dónde estás y qué haces? El clima | 🔴 |
+| 11 | | **Gustar**: *me gusta / me gustan* (paga la concordancia: *me gustan **los** perros*) | Tiempo libre | 🟡 |
+| 12 | | **Ir a + infinitivo**: un solo irregular nuevo (*voy, vas, va*) | Planes y vacaciones | 🟡 |
+
+### A2
+
+| Sem | Bloque | Gramática | Escenario | Peso |
+|---|---|---|---|---|
+| 13 | **Los que cambian** | Bota e → ie (el mecanismo) | Tiendas y compras (*quiero, prefiero, cierra*) | 🔴 |
+| 14 | | Bota o → ue + e → i | Salud y cuerpo (*me duele, duermo, puedo*) | 🔴 |
+| 15 | | Yo-go / yo-zco + **tener** de jefe final, con **tener que** | La casa y sus tareas (*hago, pongo, salgo*) | 🟡 |
+| 16 | | Reflexivos (*me levanto, me voy a bañar*) | Mi rutina | 🟡 |
+| 17 | **Lo que pasó** | Pretérito -ar: **hablo / habló** (se cobra la tilde de la semana 3) | El fin de semana pasado | 🔴 |
+| 18 | | Pretérito -er / -ir (una sola terminación para las dos) | En el restaurante | 🟡 |
+| 19 | | Comparativos (*más… que, tan… como, mejor / peor*): semana para respirar | Ciudades y regiones (amarra con el viaje) | 🟢 |
+| 20 | | Pretérito irregular: *fui* (ser e ir), *tuve, estuve, hice* | Un viaje que hice | 🔴 |
+| 21 | **Cómo era** | Imperfecto: *era, iba, veía*, -aba / -ía | Cuando era niña | 🟡 |
+| 22 | | Pronombres *lo / la / le* (*lo compré, le di*) | Regalos y fiestas | 🔴 |
+| 23 | | Pretérito perfecto como frase: *¿alguna vez has…?*, *ya / todavía no* | Experiencias | 🟡 |
+| 24 | | Imperativo + pronombres pegados (*di, haz, pon, sal, ven, cómpralo*): repasa los yo-go | Recetas y direcciones | 🔴 |
+
+**Twists contra el PCIC:** el **indefinido va antes que el perfecto** (el PCIC está hecho desde España; en México se dice *¿ya comiste?*). **Sin vosotros.** **Fuera, para el B1:** futuro simple, condicional, subjuntivo (y con él el imperativo negativo), el contraste a fondo indefinido / imperfecto al narrar.
+**Por definir:** el cajón de vocab de cada escenario; cómo se arma cada semana de la vuelta 2 (qué escenario le toca a cada gramática); los verbos de cada parada (listas de Israel).
+
 ## 0 · Combustible (solo en la app)
 
 Temas introductorios para jugar en el cel antes de la primera clase, parecido al Combustible de Periplo (Brayan). No pasa en clase.
@@ -45,14 +91,16 @@ El vocab **no es nuevo**: sale del Combustible (semana de concepto = vocab conoc
 | 3 | **Las excepciones (los grupitos)** | **-ma** masculinas (*el problema, el tema*) + *el día* · **-o** femeninas cortadas (*la foto, la moto, la radio*) + *la mano* · **pares que cambian toda la palabra** (*el padre / la madre, el hombre / la mujer*) · **-esa, -triz, -ina** (*príncipe/princesa, actor/actriz, rey/reina*) · colores en -a son masculinos (*el naranja, el rosa*) · **el + a tónica** (*el agua, el aula*) · **-ción / -dad** siempre femeninas (*la información, la ciudad*) | **vocab nuevo** a propósito: lista cerrada y corta, de uso diario. **Úsalo:** *el problema es…*, *mi ciudad es…* | *El agua fría*: *el* y adjetivo femenino a la vez, y sale de la tónica de Sonidos. *La foto* es *fotografía* cortada. *-ción* = *-tion* (cognado), siempre femenina. *Emperatriz* solo de guiño (Israel: primero las útiles) |
 | 4 | **El número y la concordancia** | -s / -es · *país → países* · invariables (*el lunes / los lunes*) · el masculino plural incluye a las mujeres · artículo + sustantivo + adjetivo concuerdan, **también con las excepciones** (*los problemas difíciles, las manos*) | familia en plural, días, lo de la semana 3. **Úsalo:** describir a su familia en plural | **joven → jóvenes** gana tilde, **inglés → ingleses** la pierde: la tónica no se mueve, la tilde sí. **-z → -ces** (*lápiz → lápices, vez → veces, luz → luces*): cambia la letra, no solo se agrega. **La gente** va en singular (*la gente es simpática*; en inglés *people are*), igual que *la familia es grande*. *Hijos* = children. *Los lunes* no cambia |
 
-**Las excepciones en el resto de la cinta:** como la tónica, cada parada de la palabra en función trae 2 o 3 excepciones en sus frases (*hablo con el doctor del problema*), para que entren por repetición en los juegos.
+**Las excepciones en el resto de la cinta:** como la tónica, cada parada de la oración trae 2 o 3 excepciones en sus frases (*hablo con el doctor del problema*), para que entren por repetición en los juegos.
 
 **I can… (ACTFL, en la interfaz):** sem 1 *I can introduce my family* · sem 2 *I can describe a person* · sem 3 *I can name everyday things with the right el / la* · sem 4 *I can talk about my family in plural*.
 
 **Contra el PCIC A1-A2** (*Gramática*: sustantivo, artículo, adjetivo, posesivos): sí están -o/-a, -ma (*problema, tema*), *el día*, *la mano*, *la moto / la foto / la radio*, los heterónimos (*padre/madre, hombre/mujer*), -esa / -triz / -ina, -ista, -dor/-tor/-sor, *el naranja / el rosa*, *el aula* (el + a tónica), -s / -es, *país/países*, *el lunes / los lunes*, al/del, mi/tu/su, gentilicios (*español/a, francés/francesa*) y el adjetivo después del sustantivo. *La gente* sale en "concordancia de colectivos de uso frecuente". **El twist:** *-ción / -dad* como regla, *joven → jóvenes* y el plural *-z → -ces* no vienen ahí como tal; entran porque son útiles (cognados con *-tion / -ty*) y porque amarran con Sonidos. (La página del PCIC, leída como texto, no deja ver qué es A1 y qué A2; todo lo de arriba está en A1-A2.)
 **Por definir:** qué juego va en cada peldaño de cada semana.
 
-## 3 · La palabra en función
+## 3 · La oración (empieza por la conjugación)
+
+> **Antes "la palabra en función"** (Israel, 13-dic: es prácticamente la oración). Las 7 semanas de abajo se quedan en su orden pero ya no van seguidas: **-ar, -er + -ir y estar + gerundio** son A1 S8-S10 (con *gustar* e *ir a* en S11-S12) y **bota, yo-go y reflexivos** abren el A2 (S13-S16). La numeración que manda es la de § Los niveles; la tabla de abajo guarda el detalle de cada cambio.
 
 **Aquí arrancó el curso de los sábados:** las paradas -ar y -er que ya existen en `es/` (ver `docs/juegos.md`) caen en este bloque.
 **Orden aprobado (Israel, 12-dic):** sale de lo que Israel le pidió a Gemini (solo el orden, no las listas de verbos), con dos cambios suyos: **-ir se pega a -er**, y **estar + gerundio entra antes de los de bota**. Así se siente un avance seguido, y además es necesario: el continuo se arma con *estar*, y los de bota lo usan de trampa. **Un cambio a la vez.** Los verbos de cada parada salen de las listas de Israel, como en ar-1 y er-1 (12 -ar + complementos, 10 -er); no se inventan.
@@ -69,5 +117,5 @@ El vocab **no es nuevo**: sale del Combustible (semana de concepto = vocab conoc
 
 **Los de bota en dos semanas (recomendación, Israel lo dejó a criterio pedagógico):** en la primera se aprende **el mecanismo** con un solo cambio (e → ie, el más común). En la segunda, o → ue es el mismo mecanismo con otra vocal, y e → i son pocos verbos. Una tercera semana se sentiría como repetir la misma regla; el repaso que buscaba Israel ya entra solo, porque cada parada trae de vuelta lo anterior (tónica, excepciones, los verbos ya vistos).
 
-**Contra el PCIC A1-A2** (*Gramática*, el verbo): sí están el paradigma regular, *ser / estar / ir* como irregulares propios, las "irregularidades vocálicas y consonánticas más frecuentes" (no nombra e → ie ni o → ue, pero son eso), el pronombre reflexivo (*levantarse*), el gerundio en las tres conjugaciones y *estar + gerundio*. Fuera de la lista, pero también en el A1-A2: *gustar* (*me gusta / me gustan*), *ir a* + infinitivo, *tener que* + infinitivo. **Por definir:** dónde caen esos tres. (La parte del gerundio en adelante se leyó resumida, no literal: revisarla antes de cerrar las paradas 3-7.)
-**Por definir:** el detalle de las paradas 6 y 7, los verbos de cada parada (listas de Israel) y qué juego va en cada peldaño.
+**Contra el PCIC A1-A2** (*Gramática*, el verbo): sí están el paradigma regular, *ser / estar / ir* como irregulares propios, las "irregularidades vocálicas y consonánticas más frecuentes" (no nombra e → ie ni o → ue, pero son eso), el pronombre reflexivo (*levantarse*), el gerundio en las tres conjugaciones y *estar + gerundio*. Fuera de la lista, pero también en el A1-A2: *gustar* (A1 S11), *ir a* + infinitivo (A1 S12), *tener que* + infinitivo (con *tener*, A2 S15). Releído el 13-dic: el PCIC también trae imperfecto, indefinido, perfecto, imperativo afirmativo y *lo / la / le*, que van en el A2 (S17-S24).
+**Por definir:** el detalle de yo-go y reflexivos (A2 S15-S16), los verbos de cada parada (listas de Israel) y qué juego va en cada peldaño.
