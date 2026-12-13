@@ -19,11 +19,13 @@
 
 ## 2 · Planeación (temario y cinta)
 
-**Estado:** esqueleto aprobado (`agenda/decisiones.md`); bloques en `agenda/cinta.md`. Lore y serpenteo aprobados (`agenda/ruta.md`); referencias aprobadas (PCIC para graduar, ACTFL Can-Do, DELE opcional). Orden de trabajo: primero el currículo, el lore se pega después. **Sonidos aprobado (12-dic):** 3 semanas, una parada por semana (vocales + sílabas + deletrear su correo · la tónica y agudas/graves/esdrújulas · la tilde con diptongo/hiato), con vocab del Combustible y sus trampas; ya checado contra el PCIC A1-A2. Está en `agenda/cinta.md` § 1 y en `hg-cinta.js` (paradas son-1…3). La **tilde diacrítica abre Componentes** (el/él → el artículo). Israel no quiere ir "teletubi" (demasiado fácil y lento): apretar para que la conjugación tenga tiempo de entrar **un cambio a la vez** (la competencia, Fanshawe, lo echa todo junto).
+**Estado:** esqueleto aprobado (`agenda/decisiones.md`); bloques en `agenda/cinta.md`. Lore y serpenteo aprobados (`agenda/ruta.md`); referencias aprobadas (PCIC para graduar, ACTFL Can-Do, DELE opcional). Orden de trabajo: primero el currículo, el lore se pega después. Israel no quiere ir "teletubi": apretar para que la conjugación entre **un cambio a la vez** (Fanshawe lo echa todo junto).
+- **Sonidos aprobado (12-dic):** 3 semanas (vocales + sílabas + deletrear · tónica y agudas/graves/esdrújulas · tilde con diptongo/hiato). `cinta.md` § 1, paradas son-1…3.
+- **Componentes aprobado (12-dic):** 4 semanas, género/número/artículo **dentro** (diacrítica y artículo · regla rápida del género + adjetivos · **las excepciones**, que es lo que más le importa a Israel · número y concordancia). Checado contra el PCIC A1-A2 *Gramática*. Las excepciones regresan en cada parada de la palabra en función (2-3 por parada). `cinta.md` § 2, paradas comp-1…4.
 
-**Falta:** Componentes (qué entra después de la diacrítica; la duda de género/número/artículo, ¿bloque aparte?); el plan de la palabra en función (Israel, de Gemini); qué juego va en cada peldaño de Sonidos (eso lo ve la sección 6 / 7); que Israel diga sí o no a "una pasada del serpenteo = un bloque, con su guía"; guías y víctimas de Brayan (después del currículo).
+**Falta:** el plan de la palabra en función (Israel lo trae de Gemini; al llegar, meterle la pista de tónica y la de excepciones); qué juego va en cada peldaño de Sonidos y Componentes (sección 6 / 7); que Israel diga sí o no a "una pasada del serpenteo = un bloque, con su guía"; guías y víctimas de Brayan (después del currículo).
 
-**Siguiente paso:** Componentes con Israel, con el mismo formato semana por semana (tema principal, vocab corto ya visto, hacia dónde se abre, la trampa) y checado contra el PCIC A1 *Gramática* (género, número, artículo, morfología).
+**Siguiente paso:** cuando Israel traiga lo de Gemini, armar la palabra en función con el mismo formato semana por semana, checado contra el PCIC A1-A2 *Gramática* (el verbo). Si todavía no lo trae, seguir con el lore: el serpenteo por bloques y sus guías.
 
 **Lee primero:** `agenda/cinta.md`, `agenda/decisiones.md`.
 

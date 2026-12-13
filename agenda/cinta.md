@@ -36,9 +36,21 @@ El vocab **no es nuevo**: sale del Combustible (semana de concepto = vocab conoc
 
 ## 2 · Componentes de la palabra
 
-**Arranca con la tilde diacrítica** (tú/tu, el/él…, aprobado el 12-dic): el/él es la puerta al artículo. Después, cómo se arma la palabra (raíz, terminación…), otra vez subido por la escalera. Aquí (o junto) va el **género y número** de la palabra con su **artículo** (Israel, 12-dic).
-**Por definir:** qué entra.
-**Duda abierta (se decide cuando lleguemos aquí):** ¿género, número y artículo van **dentro** de este bloque o son un **bloque aparte** entre este y la palabra en función?
+**Aprobado (Israel, 12-dic): 4 semanas, una parada por semana.** Género, número y artículo van **dentro** de este bloque. La idea que lo amarra: la palabra = **raíz + terminación** (*herman-o, herman-a, herman-os*); si aquí se acostumbran a que la terminación cambia el sentido, *habl-o / habl-as* llega digerido. El *-o / -a* es fácil y va rápido; **lo que importa son las excepciones** (Israel): tienen su semana entera y luego regresan por repetición.
+
+| Sem | Tema principal | Lo que junta | Vocab / úsalo | Trampas |
+|---|---|---|---|---|
+| 1 | **La diacrítica y el artículo** | tú/tu, él/el, sí/si, mí/mi, té/te → el/la/los/las, un/una/unos/unas + mi/tu/su (mis/tus/sus) + al/del | pronombres, familia, días. **Úsalo:** presentar a su familia (*Él es mi hermano*) | **el/él**, **tu/tú**. *El sábado* = on Saturday (sin "en"). *Soy maestra*, sin "una". *a + el = al*, *de + el = del*. Nada de *la mi amiga* |
+| 2 | **La regla rápida del género + adjetivos** | -o/-a · -ista no cambia (*el/la artista*) · -or/-ora (*profesor/profesora*) · el adjetivo **copia** al sustantivo y va después (*hermano alto / hermana alta*) | profesiones, nacionalidades (*canadiense, mexicano/a, español/a, inglés/inglesa*) y pocos adjetivos (*alto, bajo, simpático, interesante, fácil, difícil*). **Úsalo:** describir a alguien de su familia | Las **cosas** también tienen género (en inglés no). Los de **-e** y consonante no cambian (*interesante, fácil, canadiense*). **inglés → inglesa pierde la tilde** (repaso de Sonidos) |
+| 3 | **Las excepciones (los grupitos)** | **-ma** masculinas (*el problema, el tema*) + *el día* · **-o** femeninas cortadas (*la foto, la moto, la radio*) + *la mano* · **pares que cambian toda la palabra** (*el padre / la madre, el hombre / la mujer*) · **-esa, -triz, -ina** (*príncipe/princesa, actor/actriz, rey/reina*) · colores en -a son masculinos (*el naranja, el rosa*) · **el + a tónica** (*el agua, el aula*) · **-ción / -dad** siempre femeninas (*la información, la ciudad*) | **vocab nuevo** a propósito: lista cerrada y corta, de uso diario. **Úsalo:** *el problema es…*, *mi ciudad es…* | *El agua fría*: *el* y adjetivo femenino a la vez, y sale de la tónica de Sonidos. *La foto* es *fotografía* cortada. *-ción* = *-tion* (cognado), siempre femenina. *Emperatriz* solo de guiño (Israel: primero las útiles) |
+| 4 | **El número y la concordancia** | -s / -es · *país → países* · invariables (*el lunes / los lunes*) · el masculino plural incluye a las mujeres · artículo + sustantivo + adjetivo concuerdan, **también con las excepciones** (*los problemas difíciles, las manos*) | familia en plural, días, lo de la semana 3. **Úsalo:** describir a su familia en plural | **joven → jóvenes** gana tilde, **inglés → ingleses** la pierde: la tónica no se mueve, la tilde sí. *Hijos* = children. *Los lunes* no cambia |
+
+**Las excepciones en el resto de la cinta:** como la tónica, cada parada de la palabra en función trae 2 o 3 excepciones en sus frases (*hablo con el doctor del problema*), para que entren por repetición en los juegos.
+
+**I can… (ACTFL, en la interfaz):** sem 1 *I can introduce my family* · sem 2 *I can describe a person* · sem 3 *I can name everyday things with the right el / la* · sem 4 *I can talk about my family in plural*.
+
+**Contra el PCIC A1-A2** (*Gramática*: sustantivo, artículo, adjetivo, posesivos): sí están -o/-a, -ma (*problema, tema*), *el día*, *la mano*, *la moto / la foto / la radio*, los heterónimos (*padre/madre, hombre/mujer*), -esa / -triz / -ina, -ista, -dor/-tor/-sor, *el naranja / el rosa*, *el aula* (el + a tónica), -s / -es, *país/países*, *el lunes / los lunes*, al/del, mi/tu/su, gentilicios (*español/a, francés/francesa*) y el adjetivo después del sustantivo. **El twist:** *-ción / -dad* como regla y *joven → jóvenes* no vienen ahí como tal; entran porque son útiles (cognados con *-tion / -ty*) y porque amarran con Sonidos. (La página del PCIC, leída como texto, no deja ver qué es A1 y qué A2; todo lo de arriba está en A1-A2.)
+**Por definir:** qué juego va en cada peldaño de cada semana.
 
 ## 3 · La palabra en función
 

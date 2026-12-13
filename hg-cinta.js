@@ -87,9 +87,15 @@
         { id: 'son-3', title: 'Sem 3 · La tilde (reglas, diptongo e hiato)', status: 'aprobado' }
       ],
       pending: ['Qué juego va en cada peldaño de cada semana'] },
-    { id: 'componentes', n: 2, emoji: '🧩', title: 'Componentes de la palabra', where: 'Clase + app', status: 'por definir',
-      topics: ['Arranca con la tilde diacrítica: tú/tu, el/él… (el/él lleva al artículo)', 'Cómo se arma la palabra (raíz, terminación…)', 'Género y número con su artículo'],
-      pending: ['Qué entra', '¿Género, número y artículo van dentro de este bloque o son bloque aparte?'] },
+    { id: 'componentes', n: 2, emoji: '🧩', title: 'Componentes de la palabra', where: 'Clase + app', status: 'aprobado',
+      topics: ['4 semanas, una parada por semana; género, número y artículo van dentro', 'La palabra = raíz + terminación (puente a la conjugación)', 'Lo que importa son las excepciones: tienen su semana y regresan en cada parada después', 'Detalle, vocab y trampas de cada semana: agenda/cinta.md § 2'],
+      stops: [
+        { id: 'comp-1', title: 'Sem 1 · La diacrítica y el artículo (el/él, tu/tú, mi/tu/su, al/del)', status: 'aprobado' },
+        { id: 'comp-2', title: 'Sem 2 · La regla rápida del género + adjetivos (nacionalidades)', status: 'aprobado' },
+        { id: 'comp-3', title: 'Sem 3 · Las excepciones (el problema, la mano, el agua, actor/actriz…)', status: 'aprobado' },
+        { id: 'comp-4', title: 'Sem 4 · El número y la concordancia (país/países, joven/jóvenes)', status: 'aprobado' }
+      ],
+      pending: ['Qué juego va en cada peldaño de cada semana'] },
     { id: 'funcion', n: 3, emoji: '⚙️', title: 'La palabra en función', where: 'Clase + app · aquí arrancó el curso de los sábados', status: 'listo',
       stops: [
         { id: 'ar-1', title: 'Regulares -ar', status: 'listo' },
