@@ -24,9 +24,11 @@ Antes (12-dic): Sonidos, Componentes y el orden de las 7 semanas de conjugación
 
 **Cajón de vocab del A1 aprobado (13-dic)** con la regla "gramática pesada → vocab ligero" (`cinta.md` § Los niveles, listas en `hg-cinta.js`). **Escrito como lo quiere Israel:** una casilla = una palabra = un audio, lo nuevo aparte del repaso (escrito completo y con su origen), cada palabra nueva una sola vez en la cinta. **La escalera repartida en las clases de la semana ya es decisión** (clase 1 reconoce · 2 arma · 3 dice; sale de Al aire de Periplo).
 
-**Falta:** el cajón de vocab del A2; cómo se arma la vuelta 2 (qué escenario le toca a cada gramática); detallar yo-go y reflexivos (A2 S15-16); los verbos de cada parada (listas de Israel); qué juego va en cada peldaño; el lore: serpenteo por bloques y guías (`agenda/ruta.md`).
+**Falta:** el cajón de vocab del A2; cómo se arma la vuelta 2 (qué escenario le toca a cada gramática); detallar yo-go y reflexivos (A2 S15-16); los verbos de cada parada (listas de Israel); qué juego va en cada peldaño; los 6 guías y qué escenario de la vuelta 2 le toca a cada estado (`agenda/ruta.md`).
 
-**Siguiente paso:** **antes del cajón del A2, el lore** (Israel, 13-dic): cómo concuerda el viaje con la cinta (6 bloques contra 5 pasadas del serpenteo; 24 semanas + vuelta 2 contra 30 estados). Claude le propuso en el chat: 1 semana = 1 estado, 1 bloque = 1 región con su guía, la vuelta 2 = los estados que sobran. Falta su respuesta. Luego, el cajón del A2 con la misma regla y el mismo formato.
+**El viaje ya concuerda con la cinta (13-dic, `agenda/ruta.md` § Serpenteo):** 1 semana = 1 estado, 1 bloque = 1 región con su guía (6 + Brayan), la vuelta 2 = los estados que siguen (Bajío en el A1, Península en el A2) y, si dura más, otra ciudad del mismo estado. Cada semana del hub ya trae su estado.
+
+**Siguiente paso:** con Israel, el cajón de vocab del A2 (misma regla, mismo formato: una casilla = un audio, nuevo aparte del repaso). Si conviene el lore primero: los 6 guías (nombre, de dónde, cómo hablan, ficha de voz).
 
 **Lee primero:** `agenda/cinta.md` (§ Los niveles), `agenda/ruta.md`.
 

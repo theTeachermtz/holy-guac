@@ -138,13 +138,22 @@ const BlockView = ({ b }) => (
         <ul className="text-sm space-y-1 list-disc pl-5">{b.topics.map(t => <li key={t}>{t}</li>)}</ul>
       </Card>
     )}
+    {b.region && (
+      <Card title="El viaje (agenda/ruta.md)">
+        <div className="text-sm space-y-1">
+          <p><b>Región:</b> {b.region} · <b>Guía:</b> <span className="text-[#747775]">{b.guia}</span></p>
+          <p><b>Estados:</b> {(b.stops || []).map(s => s.viaje).join(' → ')}</p>
+          {b.vuelta2 && <p><b>Vuelta 2 del {b.level}:</b> {b.vuelta2.join(' → ')} <span className="text-[#747775]">· si dura más, otra ciudad del mismo estado</span></p>}
+        </div>
+      </Card>
+    )}
     {(b.stops || []).length > 0 && (
-      <Card title="Semanas (gramática · escenario · peso)">
+      <Card title="Semanas (gramática · escenario · estado · peso)">
         <div className="divide-y divide-[#eceff1]">
           {b.stops.map(s => (
             <div key={s.id} className="flex items-center gap-3 py-2 text-sm">
               <span className="w-14 shrink-0 text-[#747775] font-bold">Sem {s.n}</span>
-              <span className="flex-1 min-w-0"><span className="font-semibold">{s.title}</span>{s.escenario && <span className="block text-[#5f6368]">🧭 {s.escenario}</span>}</span>
+              <span className="flex-1 min-w-0"><span className="font-semibold">{s.title}</span>{s.escenario && <span className="block text-[#5f6368]">🧭 {s.escenario}</span>}{s.viaje && <span className="block text-[#5f6368]">📮 {s.viaje}</span>}</span>
               {s.peso && <span title="peso">{s.peso}</span>}
               {s.status === 'listo' && <span className="text-xs text-[#747775]">{CINTA.STOPS.filter(x => x.stop === s.id).length} casillas</span>}
               <Status s={s.status}/>
@@ -160,6 +169,7 @@ const BlockView = ({ b }) => (
 
 /* ---------- El cajón de vocab: una casilla = una palabra = un audio ---------- */
 const ALL_STOPS = CINTA.BLOCKS.flatMap(b => b.stops || []);
+const blockOf = s => CINTA.BLOCKS.find(b => (b.stops || []).includes(s));
 const repasoDe = r => {
   const c = CINTA.COMBUSTIBLE.find(x => x.id === r.de);
   if (c) return { label: `Combustible · ${c.en}`, words: r.w || c.words || [] };
@@ -193,7 +203,7 @@ const StopView = ({ s }) => {
       <p><b>Gramática:</b> {s.title} {s.peso && <span title="peso">{s.peso}</span>}</p>
       {s.escenario && <p><b>Escenario:</b> {s.escenario}{!s.vocab && <span className="text-[#747775]"> · cajón de vocab por definir</span>}</p>}
       {s.vocab && <VocabBox s={s}/>}
-      <p><b>Parada del viaje:</b> <span className="text-[#747775]">por definir (agenda/ruta.md)</span></p>
+      <p><b>Parada del viaje:</b> {s.viaje ? <>📮 {s.viaje}{blockOf(s) && <span className="text-[#747775]"> · región {blockOf(s).region} · guía {blockOf(s).guia}</span>}</> : <span className="text-[#747775]">por definir (agenda/ruta.md)</span>}</p>
     </div>
   </Card>;
   if (!acts.length) return <>{head}<Card><p className="text-sm text-[#747775]">Esta semana todavía no tiene casillas.</p></Card></>;

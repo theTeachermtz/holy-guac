@@ -1,6 +1,6 @@
 # La ruta de Holy Guac — el viaje al revés
 
-> Israel, 12-dic-2026. Lo **aprobado** es lo que Israel dijo. El serpenteo de estados lo propuso Claude y **Israel lo aprobó el 12-dic**.
+> Israel, 12-dic-2026. Lo **aprobado** es lo que Israel dijo. El serpenteo lo propuso Claude; Israel lo aprobó el 12-dic y lo reacomodó a la forma de la cinta el 13-dic.
 
 ## Aprobado (Israel, 12-dic)
 
@@ -15,26 +15,34 @@
 - **La ciudad va pegada a la parada de la cinta**, no a la alumna. Como Holy Guac es 100 % progresivo y en grupo, el camión avanza con el grupo (no es circular).
 - **La ciudad entra sin romper el vocabulario cerrado:** escenario, nombres y lo visual; el vocabulario propio solo en la ficha y la lectura, opcionales.
 
-## Serpenteo (aprobado por Israel, 12-dic)
+## Serpenteo: cómo concuerda con la cinta (aprobado por Israel, 13-dic)
 
-Cinco pasadas de costa a costa; cada pasada podría ser una región con su guía.
+> Reemplaza las 5 pasadas del 12-dic: ahora el viaje sigue la forma de la cinta (`agenda/cinta.md` § Los niveles). Las cuentas cuadran: 24 semanas + la vuelta 2 (~4 por nivel con 3 clases) ≈ 32 casillas, y México tiene 32 estados.
 
-| Pasada | Sentido | Estados | Guía (por definir) |
-|---|---|---|---|
-| 0 · Combustible | — | **Baja California** (Tijuana) | **Brayan** |
-| 1 · Frontera norte | → este | Sonora → Chihuahua → Coahuila → Nuevo León → Tamaulipas | ¿norteño? |
-| 2 · Norte centro | ← oeste | San Luis Potosí → Zacatecas → Durango → Sinaloa | ¿sinaloense? |
-| 3 · Occidente y Bajío | → este | Nayarit → Jalisco → Aguascalientes → Guanajuato → Querétaro → Hidalgo → Veracruz | ¿tapatío? |
-| 4 · Centro | ← oeste | Puebla → Tlaxcala → Estado de México → CDMX → Morelos → Michoacán → Colima | ¿chilango? |
-| 5 · Sur y sureste | → este | Guerrero → Oaxaca → Chiapas → Tabasco → Campeche → Yucatán → Quintana Roo | ¿yucateco? |
+- **1 semana = 1 estado** (la postal de la semana; es la tercera brújula de cada semana).
+- **1 bloque = 1 región = 1 guía**: 6 guías + Brayan. Los del A1 meten más inglés; los del A2, casi todo español (el idioma sigue a la geografía).
+- **La vuelta 2 = los estados que siguen**: el camión nunca regresa, otro escenario es otro estado. **Si la vuelta 2 dura más que los estados que quedan** (con 2 clases son 7-8 semanas por nivel), es **otra ciudad del mismo estado, con el mismo guía**.
 
-31 estados en la cinta + Baja California = 32. **Baja California Sur** queda fuera de la línea; idea: un desvío o un premio (la postal de Los Cabos al terminar un bloque).
+| | Bloque | Región | Estados (una semana cada uno) | Guía |
+|---|---|---|---|---|
+| ⛽ | Combustible | Baja California | Tijuana | **Brayan** |
+| A1 | Cómo suena (S1-4) | Frontera norte → este | Sonora → Chihuahua → Coahuila → Nuevo León | por definir |
+| | Raíz + terminación (S5-8) | Golfo norte y altiplano ← oeste | Tamaulipas → San Luis Potosí → Zacatecas → Durango | por definir |
+| | Mi día (S9-12) | Pacífico y occidente → este | Sinaloa → Nayarit → Jalisco → Aguascalientes | por definir |
+| | *vuelta 2 del A1* | Bajío y Golfo | Guanajuato → Querétaro → Hidalgo → Veracruz | (el guía de Mi día, por definir) |
+| A2 | Los que cambian (S13-16) | Centro ← oeste | Puebla → Tlaxcala → Ciudad de México → Estado de México | por definir |
+| | Lo que pasó (S17-20) | Centro-sur y Pacífico | Morelos → Michoacán → Colima → Guerrero | por definir |
+| | Cómo era (S21-24) | Sur y sureste → este | Oaxaca → Chiapas → Tabasco → Campeche | por definir |
+| | *vuelta 2 del A2* | Península | Yucatán → Quintana Roo (el viaje termina en Cancún) | (el guía de Cómo era, por definir) |
+
+**Baja California Sur** queda fuera de la línea: la postal de premio (Los Cabos).
+En datos: `viaje` de cada semana y `region` / `guia` / `vuelta2` de cada bloque en `hg-cinta.js` (se ven en el hub).
 
 ## Por definir (con Israel)
 
-> **Orden acordado (12-dic):** primero el currículo (la cinta y cuánto mide); el lore se le pega encima después. Lo que falta aquí espera a que la cinta tenga paradas.
+> **Orden acordado (12-dic):** primero el currículo (la cinta y cuánto mide); el lore se le pega encima después. Ya tiene paradas: el serpenteo de arriba se pegó el 13-dic.
 
-- **Cuánto mide la cinta:** ~~por definir~~ ya está: A1 + A2 = 24 semanas en 6 bloques de 4 (`cinta.md` § Los niveles); de ahí sale si va un estado por parada, por semana o por bloque.
-- ¿Un guía **por región** (5) o **por estado**?
+- ~~Cuánto mide la cinta~~ y ~~¿guía por región o por estado?~~: resuelto arriba (13-dic), un guía por bloque.
+- Qué escenario de la vuelta 2 le toca a cada estado.
 - Quiénes son los guías: nombre, de dónde, qué hacen, cómo hablan, su voz.
 - Las víctimas de Brayan en Holy Guac (¿las mismas vecinas: Doña Cuca, Doña Lencha, Don Goyo, Doña Toña?).

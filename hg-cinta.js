@@ -86,68 +86,69 @@
   // BLOCKS: el Combustible (sin nivel) y los 6 bloques de 4 semanas.
   // Cada semana (stops) = una parada: n = número de semana en la cinta,
   // escenario = en qué parte de la vida se usa (de ahí sale su cajón de vocab),
+  // viaje = el estado de la semana (1 semana = 1 estado; 1 bloque = 1 región con su guía; vuelta2 del bloque = los estados que siguen al cerrar el nivel; si la vuelta 2 dura más que los estados, otra ciudad del mismo estado: Israel, 13-dic, agenda/ruta.md),
   // peso = 🟢 ligera · 🟡 media · 🔴 pesada. vocab = el cajón cerrado de la semana, UNA palabra o frase por casilla (= un audio de ElevenLabs; nada de "+ esto" ni pares juntos). repaso = lo que la semana reutiliza, escrito completo: [{ de: id del Combustible o de otra semana, w?: solo esas }]. falta = lo que todavía no está (A1 aprobado el 13-dic: si la gramática pesa, el vocab se aligera; el vocab personal de cada alumna va a su Libreta y no cuenta aquí). Las paradas 'listo' ya tienen casillas en STOPS.
   const BLOCKS = [
     { id: 'combustible', level: null, n: 0, emoji: '⛽', tone: '#f6b26b', title: 'Combustible', where: 'Solo en la app, antes de la primera clase', status: 'aprobado',
       pending: ['Personaje: Brayan, en Tijuana, con más inglés que español (Israel, 12-dic). Falta: sus víctimas'] },
 
-    { id: 'a1-suena', level: 'A1', n: 1, emoji: '🔊', tone: '#6fa8dc', title: 'Cómo suena', where: 'Clase + app · semanas 1–4', status: 'aprobado',
+    { id: 'a1-suena', region: 'Frontera norte', guia: 'por definir', level: 'A1', n: 1, emoji: '🔊', tone: '#6fa8dc', title: 'Cómo suena', where: 'Clase + app · semanas 1–4', status: 'aprobado',
       topics: ['Sonidos (3 semanas) + la diacrítica, que cierra el arco de la tilde', 'Vocab del Combustible: semana de concepto = vocab conocido', 'Detalle, vocab y trampas: agenda/cinta.md § 1 y § 2'],
       stops: [
-        { id: 'son-1', n: 1, title: 'Vocales, sílabas y deletrear', escenario: 'Mis datos (nombre, correo)', peso: '🟡', vocab: ['nombre','apellido','correo','arroba','punto','guion bajo','teléfono','¿Cómo se escribe?','¿Me lo deletreas?'], repaso: [{ de: 'numbers' }], status: 'aprobado' },
-        { id: 'son-2', n: 2, title: 'La tónica: agudas, graves, esdrújulas', escenario: 'Profesiones (cognados)', peso: '🟡', vocab: ['profesor','profesora','hotel','hospital','animal','chocolate','música','café'], repaso: [{ de: 'jobs' }], status: 'aprobado' },
-        { id: 'son-3', n: 3, title: 'La tilde, diptongo e hiato', escenario: 'Fechas y números', peso: '🔴', vocab: ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre','¿Cuándo es tu cumpleaños?','el 16 de mayo'], repaso: [{ de: 'numbers' }, { de: 'days' }], status: 'aprobado' },
-        { id: 'comp-1', n: 4, title: 'La diacrítica y el artículo (el/él, mi/tu/su, al/del)', escenario: 'Mi familia', peso: '🟢', vocab: ['abuelo','abuela','tío','tía','primo','prima','novio','novia','amigo','amiga'], repaso: [{ de: 'family' }, { de: 'pronouns' }], status: 'aprobado' }
+        { id: 'son-1', n: 1, viaje: 'Sonora', title: 'Vocales, sílabas y deletrear', escenario: 'Mis datos (nombre, correo)', peso: '🟡', vocab: ['nombre','apellido','correo','arroba','punto','guion bajo','teléfono','¿Cómo se escribe?','¿Me lo deletreas?'], repaso: [{ de: 'numbers' }], status: 'aprobado' },
+        { id: 'son-2', n: 2, viaje: 'Chihuahua', title: 'La tónica: agudas, graves, esdrújulas', escenario: 'Profesiones (cognados)', peso: '🟡', vocab: ['profesor','profesora','hotel','hospital','animal','chocolate','música','café'], repaso: [{ de: 'jobs' }], status: 'aprobado' },
+        { id: 'son-3', n: 3, viaje: 'Coahuila', title: 'La tilde, diptongo e hiato', escenario: 'Fechas y números', peso: '🔴', vocab: ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre','¿Cuándo es tu cumpleaños?','el 16 de mayo'], repaso: [{ de: 'numbers' }, { de: 'days' }], status: 'aprobado' },
+        { id: 'comp-1', n: 4, viaje: 'Nuevo León', title: 'La diacrítica y el artículo (el/él, mi/tu/su, al/del)', escenario: 'Mi familia', peso: '🟢', vocab: ['abuelo','abuela','tío','tía','primo','prima','novio','novia','amigo','amiga'], repaso: [{ de: 'family' }, { de: 'pronouns' }], status: 'aprobado' }
       ],
       pending: ['Qué juego va en cada peldaño de cada semana'] },
 
-    { id: 'a1-raiz', level: 'A1', n: 2, emoji: '🧩', tone: '#c27ba0', title: 'Raíz + terminación', where: 'Clase + app · semanas 5–8 · aquí arrancó el curso de los sábados (-ar)', status: 'aprobado',
+    { id: 'a1-raiz', region: 'Golfo norte y altiplano', guia: 'por definir', level: 'A1', n: 2, emoji: '🧩', tone: '#c27ba0', title: 'Raíz + terminación', where: 'Clase + app · semanas 5–8 · aquí arrancó el curso de los sábados (-ar)', status: 'aprobado',
       topics: ['La palabra = raíz + terminación: herman-os → habl-amos, la misma idea', 'Las excepciones tienen su semana y regresan en cada parada después', 'Detalle: agenda/cinta.md § 2 y § 3'],
       stops: [
-        { id: 'comp-2', n: 5, title: 'Regla rápida del género + adjetivos', escenario: 'Describir personas, nacionalidades', peso: '🟢', vocab: ['canadiense','mexicano','mexicana','español','española','inglés','inglesa','alto','bajo','simpático','interesante','fácil','difícil','joven','mayor','inteligente','trabajador','trabajadora'], repaso: [{ de: 'jobs' }, { de: 'son-2', w: ['profesor','profesora'] }], status: 'aprobado' },
-        { id: 'comp-3', n: 6, title: 'Las excepciones (el problema, la mano, el agua…)', escenario: 'Cosas de todos los días', peso: '🔴', vocab: ['el problema','el tema','el día','el mapa','la foto','la moto','la radio','la mano','el hombre','la mujer','el padre','la madre','el príncipe','la princesa','el actor','la actriz','el rey','la reina','el naranja','el rosa','el agua','el aula','la información','la ciudad','la casa','el carro','el libro','la mesa','la llave','la computadora'], status: 'aprobado' },
-        { id: 'comp-4', n: 7, title: 'Número y concordancia (país/países, lápiz/lápices)', escenario: 'La familia y la gente', peso: '🟡', vocab: ['la gente','la persona','el niño','la niña','el vecino','la vecina','muchos','pocos','todos','el país','el lápiz','la luz','la vez'], repaso: [{ de: 'family' }, { de: 'comp-1' }, { de: 'days' }, { de: 'comp-3', w: ['el problema','la mano','la ciudad','la foto'] }], status: 'aprobado' },
-        { id: 'ar-1', n: 8, title: 'Regulares -ar + negación y pregunta', escenario: 'El trabajo y la escuela', peso: '🔴', vocab: ['hablar','trabajar','estudiar','comprar','necesitar','escuchar','mirar','cocinar','caminar','tomar','viajar','pagar','pan','en casa','con tarjeta','a las 7','la cena','la tele','mucho','a México','mi mamá','mis amigos','la oficina','la escuela','la tarea','el jefe','la jefa'], repaso: [{ de: 'son-2', w: ['café','música'] }, { de: 'comp-3', w: ['el agua'] }, { de: 'comp-2', w: ['inglés','español'] }], status: 'listo' }
+        { id: 'comp-2', n: 5, viaje: 'Tamaulipas', title: 'Regla rápida del género + adjetivos', escenario: 'Describir personas, nacionalidades', peso: '🟢', vocab: ['canadiense','mexicano','mexicana','español','española','inglés','inglesa','alto','bajo','simpático','interesante','fácil','difícil','joven','mayor','inteligente','trabajador','trabajadora'], repaso: [{ de: 'jobs' }, { de: 'son-2', w: ['profesor','profesora'] }], status: 'aprobado' },
+        { id: 'comp-3', n: 6, viaje: 'San Luis Potosí', title: 'Las excepciones (el problema, la mano, el agua…)', escenario: 'Cosas de todos los días', peso: '🔴', vocab: ['el problema','el tema','el día','el mapa','la foto','la moto','la radio','la mano','el hombre','la mujer','el padre','la madre','el príncipe','la princesa','el actor','la actriz','el rey','la reina','el naranja','el rosa','el agua','el aula','la información','la ciudad','la casa','el carro','el libro','la mesa','la llave','la computadora'], status: 'aprobado' },
+        { id: 'comp-4', n: 7, viaje: 'Zacatecas', title: 'Número y concordancia (país/países, lápiz/lápices)', escenario: 'La familia y la gente', peso: '🟡', vocab: ['la gente','la persona','el niño','la niña','el vecino','la vecina','muchos','pocos','todos','el país','el lápiz','la luz','la vez'], repaso: [{ de: 'family' }, { de: 'comp-1' }, { de: 'days' }, { de: 'comp-3', w: ['el problema','la mano','la ciudad','la foto'] }], status: 'aprobado' },
+        { id: 'ar-1', n: 8, viaje: 'Durango', title: 'Regulares -ar + negación y pregunta', escenario: 'El trabajo y la escuela', peso: '🔴', vocab: ['hablar','trabajar','estudiar','comprar','necesitar','escuchar','mirar','cocinar','caminar','tomar','viajar','pagar','pan','en casa','con tarjeta','a las 7','la cena','la tele','mucho','a México','mi mamá','mis amigos','la oficina','la escuela','la tarea','el jefe','la jefa'], repaso: [{ de: 'son-2', w: ['café','música'] }, { de: 'comp-3', w: ['el agua'] }, { de: 'comp-2', w: ['inglés','español'] }], status: 'listo' }
       ],
       pending: ['Qué juego va en cada peldaño de cada semana'] },
 
-    { id: 'a1-dia', level: 'A1', n: 3, emoji: '☀️', tone: '#6fcf97', title: 'Mi día', where: 'Clase + app · semanas 9–12', status: 'aprobado',
+    { id: 'a1-dia', region: 'Pacífico y occidente', guia: 'por definir', vuelta2: ['Guanajuato','Querétaro','Hidalgo','Veracruz'], level: 'A1', n: 3, emoji: '☀️', tone: '#6fcf97', title: 'Mi día', where: 'Clase + app · semanas 9–12', status: 'aprobado',
       topics: ['-er + -ir, estar + gerundio (con ser / estar); gustar e ir a cierran el A1', 'Detalle y trampas: agenda/cinta.md § 3'],
       stops: [
-        { id: 'er-1', n: 9, title: 'Regulares -er + -ir + y / pero / porque (falta pegarle -ir)', escenario: 'Comida y bebida', peso: '🟡', vocab: ['comer','beber','leer','aprender','comprender','correr','vender','creer','romper','responder','el desayuno','la comida','la leche','el huevo','la fruta','el pollo','la tortilla','los frijoles'], falta: 'Los verbos -ir: lista de Israel', repaso: [{ de: 'son-2', w: ['café'] }, { de: 'comp-3', w: ['el agua'] }, { de: 'ar-1', w: ['pan','la cena','cocinar','tomar'] }], status: 'listo' },
-        { id: 'est-1', n: 10, title: 'Estar + gerundio y el contraste ser / estar', escenario: '¿Dónde estás y qué haces? El clima', peso: '🔴', repaso: [{ de: 'ar-1', w: ['en casa'] }], vocab: ['en el trabajo','en el súper','en el parque','cansado','cansada','enfermo','enferma','ocupado','ocupada','contento','contenta','hace calor','hace frío','llueve','nieva'], status: 'aprobado' },
-        { id: 'gus-1', n: 11, title: 'Gustar: me gusta / me gustan', escenario: 'Tiempo libre', peso: '🟡', repaso: [{ de: 'ar-1', w: ['cocinar','viajar'] }, { de: 'son-2', w: ['música'] }], vocab: ['bailar','cantar','nadar','el cine','las películas','el fútbol','el hockey','los perros','los gatos'], status: 'aprobado' },
-        { id: 'ira-1', n: 12, title: 'Ir a + infinitivo (voy, vas, va)', escenario: 'Planes y vacaciones', peso: '🟡', vocab: ['la playa','la montaña','el avión','la maleta','el boleto','las vacaciones','el próximo fin de semana','este verano'], repaso: [{ de: 'days', w: ['mañana','el fin de semana'] }, { de: 'ar-1', w: ['viajar'] }], status: 'aprobado' }
+        { id: 'er-1', n: 9, viaje: 'Sinaloa', title: 'Regulares -er + -ir + y / pero / porque (falta pegarle -ir)', escenario: 'Comida y bebida', peso: '🟡', vocab: ['comer','beber','leer','aprender','comprender','correr','vender','creer','romper','responder','el desayuno','la comida','la leche','el huevo','la fruta','el pollo','la tortilla','los frijoles'], falta: 'Los verbos -ir: lista de Israel', repaso: [{ de: 'son-2', w: ['café'] }, { de: 'comp-3', w: ['el agua'] }, { de: 'ar-1', w: ['pan','la cena','cocinar','tomar'] }], status: 'listo' },
+        { id: 'est-1', n: 10, viaje: 'Nayarit', title: 'Estar + gerundio y el contraste ser / estar', escenario: '¿Dónde estás y qué haces? El clima', peso: '🔴', repaso: [{ de: 'ar-1', w: ['en casa'] }], vocab: ['en el trabajo','en el súper','en el parque','cansado','cansada','enfermo','enferma','ocupado','ocupada','contento','contenta','hace calor','hace frío','llueve','nieva'], status: 'aprobado' },
+        { id: 'gus-1', n: 11, viaje: 'Jalisco', title: 'Gustar: me gusta / me gustan', escenario: 'Tiempo libre', peso: '🟡', repaso: [{ de: 'ar-1', w: ['cocinar','viajar'] }, { de: 'son-2', w: ['música'] }], vocab: ['bailar','cantar','nadar','el cine','las películas','el fútbol','el hockey','los perros','los gatos'], status: 'aprobado' },
+        { id: 'ira-1', n: 12, viaje: 'Aguascalientes', title: 'Ir a + infinitivo (voy, vas, va)', escenario: 'Planes y vacaciones', peso: '🟡', vocab: ['la playa','la montaña','el avión','la maleta','el boleto','las vacaciones','el próximo fin de semana','este verano'], repaso: [{ de: 'days', w: ['mañana','el fin de semana'] }, { de: 'ar-1', w: ['viajar'] }], status: 'aprobado' }
       ],
       pending: ['Los verbos -ir de er-1 y los de cada parada (listas de Israel)', 'Qué juego va en cada peldaño'] },
 
-    { id: 'a2-cambian', level: 'A2', n: 4, emoji: '🥾', tone: '#e06666', title: 'Los que cambian', where: 'Clase + app · semanas 13–16', status: 'aprobado',
+    { id: 'a2-cambian', region: 'Centro', guia: 'por definir', level: 'A2', n: 4, emoji: '🥾', tone: '#e06666', title: 'Los que cambian', where: 'Clase + app · semanas 13–16', status: 'aprobado',
       topics: ['La bota: la raíz cambia solo cuando la tónica cae en ella', 'Un cambio a la vez; detalle: agenda/cinta.md § 3'],
       stops: [
-        { id: 'bota-1', n: 13, title: 'Bota e → ie (el mecanismo)', escenario: 'Tiendas y compras', peso: '🔴', status: 'aprobado' },
-        { id: 'bota-2', n: 14, title: 'Bota o → ue + e → i (durmiendo, pidiendo)', escenario: 'Salud y cuerpo', peso: '🔴', status: 'aprobado' },
-        { id: 'yo-1', n: 15, title: 'Yo-go / yo-zco + tener (tener que)', escenario: 'La casa y sus tareas', peso: '🟡', status: 'aprobado' },
-        { id: 'refl-1', n: 16, title: 'Reflexivos (me levanto, me voy a bañar)', escenario: 'Mi rutina', peso: '🟡', status: 'aprobado' }
+        { id: 'bota-1', n: 13, viaje: 'Puebla', title: 'Bota e → ie (el mecanismo)', escenario: 'Tiendas y compras', peso: '🔴', status: 'aprobado' },
+        { id: 'bota-2', n: 14, viaje: 'Tlaxcala', title: 'Bota o → ue + e → i (durmiendo, pidiendo)', escenario: 'Salud y cuerpo', peso: '🔴', status: 'aprobado' },
+        { id: 'yo-1', n: 15, viaje: 'Ciudad de México', title: 'Yo-go / yo-zco + tener (tener que)', escenario: 'La casa y sus tareas', peso: '🟡', status: 'aprobado' },
+        { id: 'refl-1', n: 16, viaje: 'Estado de México', title: 'Reflexivos (me levanto, me voy a bañar)', escenario: 'Mi rutina', peso: '🟡', status: 'aprobado' }
       ],
       pending: ['Detallar yo-go y reflexivos (semanas 15 y 16)', 'El cajón de vocab de cada escenario', 'Los verbos de cada parada y qué juego va en cada peldaño'] },
 
-    { id: 'a2-paso', level: 'A2', n: 5, emoji: '📸', tone: '#f1c232', title: 'Lo que pasó', where: 'Clase + app · semanas 17–20', status: 'aprobado',
+    { id: 'a2-paso', region: 'Centro-sur y Pacífico', guia: 'por definir', level: 'A2', n: 5, emoji: '📸', tone: '#f1c232', title: 'Lo que pasó', where: 'Clase + app · semanas 17–20', status: 'aprobado',
       topics: ['El indefinido antes que el perfecto (en México: ¿ya comiste?)', 'hablo / habló: se cobra la tilde de la semana 3'],
       stops: [
-        { id: 'pret-1', n: 17, title: 'Pretérito -ar: hablo / habló', escenario: 'El fin de semana pasado', peso: '🔴', status: 'aprobado' },
-        { id: 'pret-2', n: 18, title: 'Pretérito -er / -ir (una sola terminación)', escenario: 'En el restaurante', peso: '🟡', status: 'aprobado' },
-        { id: 'compa-1', n: 19, title: 'Comparativos: más… que, tan… como, mejor / peor', escenario: 'Ciudades y regiones', peso: '🟢', status: 'aprobado' },
-        { id: 'pret-3', n: 20, title: 'Pretérito irregular: fui, tuve, estuve, hice', escenario: 'Un viaje que hice', peso: '🔴', status: 'aprobado' }
+        { id: 'pret-1', n: 17, viaje: 'Morelos', title: 'Pretérito -ar: hablo / habló', escenario: 'El fin de semana pasado', peso: '🔴', status: 'aprobado' },
+        { id: 'pret-2', n: 18, viaje: 'Michoacán', title: 'Pretérito -er / -ir (una sola terminación)', escenario: 'En el restaurante', peso: '🟡', status: 'aprobado' },
+        { id: 'compa-1', n: 19, viaje: 'Colima', title: 'Comparativos: más… que, tan… como, mejor / peor', escenario: 'Ciudades y regiones', peso: '🟢', status: 'aprobado' },
+        { id: 'pret-3', n: 20, viaje: 'Guerrero', title: 'Pretérito irregular: fui, tuve, estuve, hice', escenario: 'Un viaje que hice', peso: '🔴', status: 'aprobado' }
       ],
       pending: ['El cajón de vocab de cada escenario', 'Qué juego va en cada peldaño'] },
 
-    { id: 'a2-era', level: 'A2', n: 6, emoji: '🕰️', tone: '#8e7cc3', title: 'Cómo era', where: 'Clase + app · semanas 21–24', status: 'aprobado',
+    { id: 'a2-era', region: 'Sur y sureste', guia: 'por definir', vuelta2: ['Yucatán','Quintana Roo'], level: 'A2', n: 6, emoji: '🕰️', tone: '#8e7cc3', title: 'Cómo era', where: 'Clase + app · semanas 21–24', status: 'aprobado',
       topics: ['Fuera, para el B1: futuro, condicional, subjuntivo e imperativo negativo'],
       stops: [
-        { id: 'imp-1', n: 21, title: 'Imperfecto: era, iba, veía (-aba / -ía)', escenario: 'Cuando era niña', peso: '🟡', status: 'aprobado' },
-        { id: 'pron-1', n: 22, title: 'Pronombres lo / la / le', escenario: 'Regalos y fiestas', peso: '🔴', status: 'aprobado' },
-        { id: 'perf-1', n: 23, title: 'Perfecto como frase: ¿alguna vez has…?, ya / todavía no', escenario: 'Experiencias', peso: '🟡', status: 'aprobado' },
-        { id: 'imper-1', n: 24, title: 'Imperativo + pronombres pegados (di, haz, cómpralo)', escenario: 'Recetas y direcciones', peso: '🔴', status: 'aprobado' }
+        { id: 'imp-1', n: 21, viaje: 'Oaxaca', title: 'Imperfecto: era, iba, veía (-aba / -ía)', escenario: 'Cuando era niña', peso: '🟡', status: 'aprobado' },
+        { id: 'pron-1', n: 22, viaje: 'Chiapas', title: 'Pronombres lo / la / le', escenario: 'Regalos y fiestas', peso: '🔴', status: 'aprobado' },
+        { id: 'perf-1', n: 23, viaje: 'Tabasco', title: 'Perfecto como frase: ¿alguna vez has…?, ya / todavía no', escenario: 'Experiencias', peso: '🟡', status: 'aprobado' },
+        { id: 'imper-1', n: 24, viaje: 'Campeche', title: 'Imperativo + pronombres pegados (di, haz, cómpralo)', escenario: 'Recetas y direcciones', peso: '🔴', status: 'aprobado' }
       ],
       pending: ['El cajón de vocab de cada escenario', 'Qué juego va en cada peldaño'] }
   ];
