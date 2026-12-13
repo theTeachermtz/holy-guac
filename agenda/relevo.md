@@ -23,9 +23,12 @@
 - **Sonidos aprobado (12-dic):** 3 semanas (vocales + sílabas + deletrear · tónica y agudas/graves/esdrújulas · tilde con diptongo/hiato). `cinta.md` § 1, paradas son-1…3.
 - **Componentes aprobado (12-dic):** 4 semanas, género/número/artículo **dentro** (diacrítica y artículo · regla rápida del género + adjetivos · **las excepciones**, que es lo que más le importa a Israel · número y concordancia). Checado contra el PCIC A1-A2 *Gramática*. Las excepciones regresan en cada parada de la palabra en función (2-3 por parada). `cinta.md` § 2, paradas comp-1…4.
 
-**Falta:** el plan de la palabra en función (Israel lo trae de Gemini; al llegar, meterle la pista de tónica y la de excepciones); qué juego va en cada peldaño de Sonidos y Componentes (sección 6 / 7); que Israel diga sí o no a "una pasada del serpenteo = un bloque, con su guía"; guías y víctimas de Brayan (después del currículo).
+- **Comp-4 (12-dic):** se le sumaron *-z → -ces* y *la gente* en singular, de trampas.
+- **La palabra en función, orden aprobado (12-dic):** 7 semanas (-ar · -er + -ir · estar + gerundio · bota e→ie · bota o→ue + e→i · yo-go/yo-zco · reflexivos). `cinta.md` § 3. Ser no va aparte (ya viene del Combustible).
 
-**Siguiente paso:** cuando Israel traiga lo de Gemini, armar la palabra en función con el mismo formato semana por semana, checado contra el PCIC A1-A2 *Gramática* (el verbo). Si todavía no lo trae, seguir con el lore: el serpenteo por bloques y sus guías.
+**Falta:** detallar las semanas 6 y 7; dónde caen *gustar*, *ir a* + inf y *tener que* + inf; los verbos de cada parada (listas de Israel); releer literal el PCIC del gerundio en adelante (se leyó resumido); qué juego va en cada peldaño de Sonidos y Componentes (sección 6 / 7); que Israel diga sí o no a "una pasada del serpenteo = un bloque, con su guía"; guías y víctimas de Brayan (después del currículo).
+
+**Siguiente paso:** con Israel, decidir dónde caen *gustar*, *ir a* y *tener que*, y detallar las semanas 6-7. Luego, el lore: el serpenteo por bloques y sus guías.
 
 **Lee primero:** `agenda/cinta.md`, `agenda/decisiones.md`.
 

@@ -98,12 +98,16 @@
       pending: ['Qué juego va en cada peldaño de cada semana'] },
     { id: 'funcion', n: 3, emoji: '⚙️', title: 'La palabra en función', where: 'Clase + app · aquí arrancó el curso de los sábados', status: 'listo',
       stops: [
-        { id: 'ar-1', title: 'Regulares -ar', status: 'listo' },
-        { id: 'er-1', title: 'Regulares -er', status: 'listo' },
-        { id: 'ir-1', title: 'Regulares -ir', status: 'por definir' },
-        { id: 'cambian', title: 'Los que cambian', status: 'por definir' }
+        { id: 'ar-1', title: 'Sem 1 · Regulares -ar', status: 'listo' },
+        { id: 'er-1', title: 'Sem 2 · Regulares -er + -ir (falta pegarle -ir)', status: 'listo' },
+        { id: 'est-1', title: 'Sem 3 · Estar + gerundio (-ando / -iendo con los mismos verbos)', status: 'aprobado' },
+        { id: 'bota-1', title: 'Sem 4 · Los de bota 1: e → ie (cambia donde cae la tónica)', status: 'aprobado' },
+        { id: 'bota-2', title: 'Sem 5 · Los de bota 2: o → ue + e → i (durmiendo, pidiendo)', status: 'aprobado' },
+        { id: 'yo-1', title: 'Sem 6 · Yo-go / yo-zco (tener de jefe final)', status: 'por definir' },
+        { id: 'refl-1', title: 'Sem 7 · Pronominales y reflexivos', status: 'por definir' }
       ],
-      pending: ['El plan completo (Israel lo trae de su chat con Gemini)'] }
+      topics: ['Orden aprobado el 12-dic; detalle y trampas: agenda/cinta.md § 3', 'Un cambio a la vez; los verbos salen de las listas de Israel'],
+      pending: ['Detalle de las semanas 6 y 7', 'Dónde caen gustar, ir a + inf y tener que + inf (A1-A2)', 'Los verbos de cada parada y qué juego va en cada peldaño'] }
   ];
 
   window.HG_CINTA = { BLOCKS, STOPS, COMBUSTIBLE, COMBUSTIBLE_RONDAS };
