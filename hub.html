@@ -39,6 +39,7 @@ const store = { get(k, d) { try { const v = localStorage.getItem(k); return v ? 
 const BLOCK_TONE = ['#f6b26b', '#6fa8dc', '#c27ba0', '#6fcf97'];
 const STATUS = {
   'listo':       ['#c4eed0', '#0f5223', '✓ Listo'],
+  'aprobado':    ['#d3e3fd', '#0b3d91', '👍 Aprobado'],
   'propuesta':   ['#ffe7a8', '#5b4300', '✍️ Propuesta'],
   'por definir': ['#f1f3f4', '#444746', '⏳ Por definir']
 };
@@ -69,7 +70,7 @@ const Tree = ({ sel, onSel }) => {
             className={item(sel.block === b.id && !sel.stop, 'pl-4 font-semibold')}>
             <span className="w-5 text-[#747775]">{b.n}</span><span>{b.emoji}</span>
             <span className="flex-1 min-w-0 truncate">{b.title}</span>
-            {b.status !== 'listo' && <span className="text-[10px] font-bold text-[#747775]">{b.status === 'propuesta' ? '✍️' : '⏳'}</span>}
+            {b.status !== 'listo' && <span className="text-[10px] font-bold text-[#747775]">{b.status === 'aprobado' ? '👍' : b.status === 'propuesta' ? '✍️' : '⏳'}</span>}
           </button>
           {b.id === 'combustible' && sel.block === b.id && CINTA.COMBUSTIBLE.map((c, i) => (
             <button key={c.id} onClick={() => { onSel({ block: b.id, t: Date.now() }); requestAnimationFrame(() => document.getElementById(`cap-${c.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })); }}
@@ -93,12 +94,12 @@ const Tree = ({ sel, onSel }) => {
   );
 };
 
-/* ---------- Vista Combustible (la propuesta) ---------- */
+/* ---------- Vista Combustible ---------- */
 const CombustibleView = ({ b }) => (
   <>
     <div className="bg-[#fef7e0] border border-[#f9e2a7] rounded-2xl px-4 py-3 mb-4 text-sm text-[#5f4b00]">
-      <b>Propuesta de Claude, sin aprobar.</b> Calcada del Combustible de Periplo (8 temas × 3 rondas) y volteada para angloparlantes:
-      la interfaz en inglés, lo que aprenden en español. Nada de esto se programa hasta que Israel lo apruebe.
+      <b>Aprobado por Israel (12-dic).</b> Calcado del Combustible de Periplo (8 temas × 3 rondas) y volteado para angloparlantes:
+      la interfaz en inglés, lo que aprenden en español. Falta el personaje (¿quién hace de Brayan?) para empezar a programarlo.
     </div>
     <Card title={`Cada tema = ${CINTA.COMBUSTIBLE_RONDAS.length} rondas (las mismas de Periplo)`}>
       <div className="space-y-1.5 text-sm">

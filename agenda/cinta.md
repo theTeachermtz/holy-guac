@@ -12,7 +12,8 @@
 ## 0 · Combustible (solo en la app)
 
 Temas introductorios para jugar en el cel antes de la primera clase, parecido al Combustible de Periplo (Brayan). No pasa en clase.
-**Por definir:** los temas, el personaje (¿quién hace de Brayan?), cuántos capítulos y rondas.
+**Aprobado (12-dic):** 8 temas × 3 rondas (las mismas del Combustible de Periplo): frases para sobrevivir en clase · saludos y presentarse · pronombres · números · la hora · días · familia · profesiones. Listas y ⚠️ de cada tema en `hg-cinta.js` (se ven en el hub).
+**Por definir:** el personaje (¿quién hace de Brayan?, y sus víctimas).
 
 ## 1 · Sonidos (arranque de la cinta)
 

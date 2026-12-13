@@ -2,8 +2,8 @@
 // HOLY GUAC — La cinta (el plan del curso, en datos)
 // La leen hub.html (Israel arma y revisa) y es/libro.html (las paradas
 // que juega la alumna). Fuente de texto: agenda/cinta.md.
-// status: 'listo' (ya se juega) · 'propuesta' (borrador de Claude, falta
-// que Israel lo apruebe) · 'por definir' (se define hablando con Israel).
+// status: 'listo' (ya se juega) · 'aprobado' (Israel lo aprobó, falta
+// programarlo) · 'propuesta' (borrador de Claude, falta que Israel lo apruebe) · 'por definir' (se define hablando con Israel).
 // ============================================================
 (function () {
   // Paradas que ya juega la alumna (antes vivían dentro de es/libro.html).
@@ -25,7 +25,7 @@
     { stop: 'er-1', href: 'lectura.html?id=er-1-lectura', done: 'er-1-lectura', name: 'Reading', what: "Read Israel's story about Saturday dinner", icon: '📖' }
   ];
 
-  // Combustible: PROPUESTA de Claude (12-dic-2026), calcada del STARTER de
+  // Combustible: propuesta de Claude APROBADA por Israel el 12-dic-2026, calcada del STARTER de
   // Periplo y pensada al revés: angloparlantes que empiezan español.
   // La alumna lo juega en el cel antes de su primera clase; no usa clase.
   // Frases como bloque, sin explicar la gramática que traen dentro.
@@ -77,8 +77,8 @@
   ];
 
   const BLOCKS = [
-    { id: 'combustible', n: 0, emoji: '⛽', title: 'Combustible', where: 'Solo en la app, antes de la primera clase', status: 'propuesta',
-      pending: ['El personaje: ¿quién hace de Brayan? (y sus víctimas)', 'Si van los 8 temas o menos', 'Que Israel apruebe la lista de cada tema'] },
+    { id: 'combustible', n: 0, emoji: '⛽', title: 'Combustible', where: 'Solo en la app, antes de la primera clase', status: 'aprobado',
+      pending: ['El personaje: ¿quién hace de Brayan? (y sus víctimas)'] },
     { id: 'sonidos', n: 1, emoji: '🔊', title: 'Sonidos', where: 'Clase + app', status: 'por definir',
       topics: ['Separar en sílabas', 'La sílaba tónica', 'La tilde', 'Agudas · graves · esdrújulas (y sobresdrújulas)'],
       pending: ['El orden fino', 'Cuántas paradas', 'Qué juego va en cada peldaño'] },

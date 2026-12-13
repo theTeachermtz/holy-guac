@@ -29,15 +29,15 @@
 
 ## 3 · Hub, agenda y alumnos
 
-**Estado:** primera versión de **`hub.html`** (12-dic), con el de Periplo de molde: a la izquierda la cinta en orden (⛽ Combustible → 🔊 Sonidos → 🧩 Componentes → ⚙️ La palabra en función, con sus paradas -ar / -er y ▶ Probar) y 👥 Grupos y alumnas (por construir); a la derecha lo que tiene cada bloque y lo que falta definir. Todo sale de **`hg-cinta.js`** (la cinta en datos; `es/libro.html` ya lee de ahí sus `STOPS`). Combustible trae la **propuesta de Claude, sin aprobar**: 8 temas × 3 rondas calcados del STARTER de Periplo y volteados para angloparlantes, cada uno con su ⚠️ "donde se atora quien habla inglés". Solo lectura y **sin login** por ahora.
+**Estado:** primera versión de **`hub.html`** (12-dic), con el de Periplo de molde: a la izquierda la cinta en orden (⛽ Combustible → 🔊 Sonidos → 🧩 Componentes → ⚙️ La palabra en función, con sus paradas -ar / -er y ▶ Probar) y 👥 Grupos y alumnas (por construir); a la derecha lo que tiene cada bloque y lo que falta definir. Todo sale de **`hg-cinta.js`** (la cinta en datos; `es/libro.html` ya lee de ahí sus `STOPS`). Combustible **aprobado por Israel el 12-dic** (👍 en el hub): 8 temas × 3 rondas calcados del STARTER de Periplo y volteados para angloparlantes, cada uno con su ⚠️ "donde se atora quien habla inglés"; solo falta el personaje. Solo lectura y **sin login** por ahora.
 
 **Falta:**
-1. Israel: abrir https://holy-guac.vercel.app/hub.html y revisar la propuesta de Combustible (temas, listas, personaje).
+1. ~~Revisar Combustible~~ (aprobado). Pendiente de Israel: ¿tomamos el **PCIC del Instituto Cervantes** (niveles A1–C2) como referencia para graduar, como Cambridge en Periplo? Si dice que sí, va a `agenda/decisiones.md` (proyecto 2).
 2. Login de Israel: cuando esté Google en Firebase (§ 1), portar `periplo-auth.js` como `hg-auth.js` (modo teacher + lista de correos).
 3. Grupos: platicar qué ve Israel por grupo (quién está, en qué parada va el grupo, cómo va cada alumna) y guardarlo en Firestore `artifacts/hg-app-v1/`.
 4. Armar el lesson plan desde el hub (en Periplo: casillas juego + banco por semana). Hoy el hub solo muestra.
 
-**Siguiente paso:** que Israel revise el Combustible en el hub; lo aprobado pasa a la cinta (proyecto 2) y a programarse (proyecto 6).
+**Siguiente paso:** login de Israel (cuando haya Google en Firebase) o platicar Grupos. El Combustible ya aprobado pasa a programarse (proyecto 6) en cuanto haya personaje.
 
 **Lee primero:** `hub.html`, `hg-cinta.js`, `agenda/decisiones.md`.
 
@@ -66,7 +66,7 @@
 ## 6 · La cinta en la app (single player)
 
 **Estado:**
-- **Combustible:** propuesta de temas en `hg-cinta.js` (se ve en el hub), sin aprobar. Va antes de la cinta y vive solo en la app. Molde: `moldes/combustible.html`, `moldes/fichas/combustible-guion.md`.
+- **Combustible:** temas aprobados el 12-dic (`hg-cinta.js`, se ven en el hub). Para programarlo falta el personaje (¿quién hace de Brayan?). Va antes de la cinta y vive solo en la app. Molde: `moldes/combustible.html`, `moldes/fichas/combustible-guion.md`.
 - **Sonidos:** sin empezar. Sílaba, tónica, tilde, agudas/graves/esdrújulas.
 - **Conjugaciones (lo que ya existía):** paradas -ar y -er completas en `es/libro.html`. Pendiente de antes de la mudanza: que Israel pruebe la parada 2 (Lectura, Chat, ¿Te la sabes?) y cuente cómo salió la clase del 12-dic; decidir la parada 3 (-ir); Ninja de -er (`er-1-ninja`).
 
