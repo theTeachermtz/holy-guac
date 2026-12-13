@@ -211,7 +211,7 @@ const AUD = window.HG_AUDIO;
 /* ================= Encabezado y tema ================= */
 (function badge() {
   const el = document.createElement('button');
-  el.className = 'pbadge g-tile'; el.textContent = 'P';
+  el.className = 'pbadge g-tile'; el.textContent = '🥑'; el.style.background = 'linear-gradient(150deg,#22B26A,#178A4F)';
   el.setAttribute('aria-label', 'Back to the portal'); el.onclick = () => { location.href = HOME(); };
   $('pbadgeSlot').replaceWith(el);
 })();

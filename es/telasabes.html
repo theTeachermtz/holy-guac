@@ -267,14 +267,14 @@
     );
     const PBadge = ({ t }) => {
         const style = {
-            '--c2': t.purple.e, width: 44, height: 44, flexShrink: 0, borderRadius: 14, border: 'none',
-            background: `linear-gradient(150deg, ${t.purple.f}, ${t.purple.e})`,
+            '--c2': t.green.e, width: 44, height: 44, flexShrink: 0, borderRadius: 14, border: 'none',
+            background: `linear-gradient(150deg, ${t.green.f}, ${t.green.e})`,
             display: 'flex', alignItems: 'center', justifyContent: 'center',
-            color: '#fff', fontFamily: FRED, fontWeight: 700, fontSize: 19
+            fontSize: 22
         };
         const url = homeUrl();
-        if (STUDENT && !FROM_BOOK || !url) return <div style={style}>P</div>;
-        return <button onClick={() => { window.location.href = url; }} aria-label="Back to my book" className="g-tile" style={{ ...style, cursor: 'pointer' }}>P</button>;
+        if (STUDENT && !FROM_BOOK || !url) return <div style={style}>🥑</div>;
+        return <button onClick={() => { window.location.href = url; }} aria-label="Back to my book" className="g-tile" style={{ ...style, cursor: 'pointer' }}>🥑</button>;
     };
     const Ico = ({ d, size = 22, sw = 2.6, color = 'currentColor' }) => (
         <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color}

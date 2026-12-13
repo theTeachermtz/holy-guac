@@ -6,7 +6,8 @@
 
 - **Progresiva, no circular.** A diferencia de Periplo, cada parada se apoya en las anteriores. Por eso el curso es **grupal**: el grupo avanza junto.
 - **La escalera de reconocer** es la misma que en inglés: lo entiendes escrito → lo entiendes al oído → lo armas → lo dices.
-- **El español gira en la sílaba**, no en la letra (el inglés le da peso a la letra porque sus vocales tienen muchos sonidos).
+- **El español gira en la sílaba**, no en la letra: las vocales tienen **un solo sonido** (en inglés tienen muchos). Lo difícil es el **acento**, la **sílaba tónica** y la tilde.
+- **Todo lo de la palabra va antes de conjugar:** acento, sílaba tónica, género y número de la palabra junto con su artículo. Y todo eso va **antes** de lo que ya existe en el Holy Guac provisional (las conjugaciones).
 
 ## 0 · Combustible (solo en la app)
 
@@ -20,8 +21,9 @@ La sílaba: separar en sílabas, la **sílaba tónica**, la **tilde**, **agudas 
 
 ## 2 · Componentes de la palabra
 
-Después de los sonidos, cómo se arma la palabra (raíz, terminación…), otra vez subido por la escalera.
+Después de los sonidos, cómo se arma la palabra (raíz, terminación…), otra vez subido por la escalera. Aquí (o junto) va el **género y número** de la palabra con su **artículo** (Israel, 12-dic).
 **Por definir:** qué entra.
+**Duda abierta (se decide cuando lleguemos aquí):** ¿género, número y artículo van **dentro** de este bloque o son un **bloque aparte** entre este y la palabra en función?
 
 ## 3 · La palabra en función
 
