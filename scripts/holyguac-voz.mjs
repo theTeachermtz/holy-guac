@@ -109,12 +109,12 @@ if (DRY) {
 if (!ELEVENLABS_API_KEY) { console.error('Falta ELEVENLABS_API_KEY'); process.exit(1); }
 
 const FIREBASE_CONFIG = {
-    apiKey: 'AIzaSyD4d-Kx1jQbgrKIdeOftv7BM729m7MIGPo',
-    authDomain: 'proyecto-periplo.firebaseapp.com',
-    projectId: 'proyecto-periplo',
-    storageBucket: 'proyecto-periplo.firebasestorage.app',
-    messagingSenderId: '236795998392',
-    appId: '1:236795998392:web:0da24b4f018611b55c844d'
+    apiKey: 'AIzaSyCpSfcwMwdRXh5NIJOH9TmFbNgSpp6gP9M',
+    authDomain: 'holy-guac.firebaseapp.com',
+    projectId: 'holy-guac',
+    storageBucket: 'holy-guac.firebasestorage.app',
+    messagingSenderId: '457019490185',
+    appId: '1:457019490185:web:96418fced400ad0ba5ab58'
 };
 const app = initializeApp(FIREBASE_CONFIG);
 await signInAnonymously(getAuth(app));

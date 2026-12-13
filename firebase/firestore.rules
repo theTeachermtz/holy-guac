@@ -1,0 +1,20 @@
+rules_version = '2';
+// Firestore de Holy Guac (proyecto holy-guac). Se pega en la consola: Firestore → Reglas.
+// Todo vive bajo artifacts/hg-app-v1/ (como en Periplo, con su propio nombre).
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Salas de los juegos en vivo (darts, Party cuando se porte): con login (anónimo vale).
+    match /artifacts/hg-app-v1/rooms/{room=**} {
+      allow read, write: if request.auth != null;
+    }
+    // Lo de cada usuario (los quizzes que lee memoria.html): lo lee cualquiera con el link, lo escribe su dueño.
+    match /artifacts/hg-app-v1/users/{uid}/{doc=**} {
+      allow read: if true;
+      allow write: if request.auth != null && request.auth.uid == uid;
+    }
+    // Lo demás, cerrado.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

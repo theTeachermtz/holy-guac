@@ -40,7 +40,7 @@ window.HG_AUDIO = (function () {
     let voiceMap = null;
     // El mapa guarda solo el sha1 del mp3 (tts-cache/<sha1>.mp3, lectura pública: no
     // lleva token). Un valor que ya sea URL completa se respeta tal cual.
-    const TTS_BASE = 'https://firebasestorage.googleapis.com/v0/b/proyecto-periplo.firebasestorage.app/o/tts-cache%2F';
+    const TTS_BASE = 'https://firebasestorage.googleapis.com/v0/b/holy-guac.firebasestorage.app/o/tts-cache%2F';
     const hashUrl = v => (v && /^[0-9a-f]{40}$/.test(v)) ? TTS_BASE + v + '.mp3?alt=media' : (v || null);
     const voiceKey = t => String(t || '').toLowerCase().replace(/[.,!?¿¡"“”]/g, '').replace(/\s+/g, ' ').trim();
     let mapReady = Promise.resolve(null);

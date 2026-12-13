@@ -6,15 +6,12 @@
 
 ## 1 · Mudanza y Firebase propio
 
-**Estado:** 12-dic-2026: repo propio (`github.com/theTeachermtz/holy-guac`) y deploy propio en **https://holy-guac.vercel.app** (Vercel; cada push a `main` publica). Revisado por URL: `/` redirige a `/es/libro.html`, todo responde y el audio sale por `/fbs/`. Los nombres ya se separaron de Periplo: runtime `hg-*.js` / `hg.css`, globals `HG_*`, `HgGamebar`, eventos `hg:*`, llaves `hg-*` en `localStorage`, logo 🥑 en todos los encabezados. **Sin probar en navegador:** pausa, sonido, tema claro/oscuro. Las alumnas siguen entrando por `proyecto-periplo.vercel.app/es/libro.html`; todavía no se les pasa la URL nueva.
-
-**Decidido (Israel, 12-dic):** separar **todo**. Nada se comparte con Periplo: Firebase propio (Firestore + Storage), las voces que ya usan los juegos se **duplican al 100 %**, el Party también.
+**Estado:** repo propio (`github.com/theTeachermtz/holy-guac`) y deploy propio en **https://holy-guac.vercel.app**. Nombres separados de Periplo (`hg-*`, 🥑). **Firebase propio listo (12-dic):** proyecto `holy-guac`, config en `hg-config.js` y `scripts/holyguac-voz.mjs`; los 311 mp3 de `es/israel-voz.json` copiados al bucket nuevo (`scripts/mudar-audio.mjs`, una sola vez) y revisados por URL y por `/fbs/`; Firestore bajo `artifacts/hg-app-v1/`; reglas en `firebase/*.rules`, ya publicadas por Israel. Auth: anónimo habilitado; **Google pendiente** (no urge: habilitarlo con correo de soporte y agregar `holy-guac.vercel.app` en Dominios autorizados). Lo único que sigue apuntando a Periplo: el link del Party en `es/libro.html` (proyecto 5).
 
 **Falta:**
-1. Israel: abrir https://holy-guac.vercel.app en el cel y jugar una parada completa (voz, pausa, sonido, tema).
-2. **Firebase propio:** Israel crea el proyecto en la consola de Firebase (Firestore + Storage). Luego Claude: nueva config en `hg-config.js` y `scripts/holyguac-voz.mjs`, copiar los mp3 de `tts-cache/` que usa `es/israel-voz.json` al bucket nuevo y reescribir sus URLs, cambiar las rutas `artifacts/periplo-app-v1` (`es/memoria.html`, `es/darts.html`, holycow, spell), el proxy `/fbs/` de `vercel.json` y el link del Party en `es/libro.html` (hoy apunta a `proyecto-periplo.vercel.app`; el Party se porta o se rehace aquí).
-3. **El avance no se muda solo:** `hg-name` y `hg-progress` viven en el navegador por dominio; con URL nueva las alumnas arrancan en ceros. Decidir: ¿se mudan cuando arranque la cinta nueva (que empieza por sonidos) o se les pasa su avance?
-4. Ya probado todo: en Periplo, congelar o borrar `es/`, `scripts/holyguac-voz.mjs`, el `mod: 'HG'` de `periplo-al-aire.js` y la línea `hg=1` de `periplo-join.js`, y dejar `docs/espanol.md` apuntando aquí.
+1. Israel: abrir https://holy-guac.vercel.app en el cel y jugar una parada completa (voz, pausa, sonido, tema). Las alumnas siguen entrando por `proyecto-periplo.vercel.app/es/libro.html`.
+2. **El avance no se muda solo:** `hg-name` y `hg-progress` viven en el navegador por dominio; con URL nueva las alumnas arrancan en ceros. Decidir: ¿se mudan cuando arranque la cinta nueva (por sonidos) o se les pasa su avance?
+3. Ya mudadas las alumnas: en Periplo, congelar o borrar `es/`, `scripts/holyguac-voz.mjs`, el `mod: 'HG'` de `periplo-al-aire.js` y la línea `hg=1` de `periplo-join.js`, y dejar `docs/espanol.md` apuntando aquí. Los mp3 viejos de `tts-cache/` en Periplo se pueden quedar (no estorban).
 
 **Lee primero:** `CLAUDE.md`, `hg-config.js`.
 
@@ -34,7 +31,7 @@
 
 **Estado:** sin empezar. Va a ser como en Periplo: login de Israel, un hub donde él arma el lesson plan, los grupos y las alumnas. Hoy no hay nada de eso aquí (lo de Periplo es `hub.html`, `login.html`, `students.html`; se toma de molde, no se comparte).
 
-**Siguiente paso:** depende del Firebase propio (proyecto 1). Luego platicar con Israel qué necesita el hub para un curso **por grupos y progresivo** (en Periplo cada alumno va suelto).
+**Siguiente paso:** el Firebase propio ya está (proyecto 1). Platicar con Israel qué necesita el hub para un curso **por grupos y progresivo** (en Periplo cada alumno va suelto).
 
 **Lee primero:** `agenda/decisiones.md`.
 

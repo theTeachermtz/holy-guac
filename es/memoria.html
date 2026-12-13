@@ -240,7 +240,7 @@ async function loadDeck() {
     const FB = 'https://www.gstatic.com/firebasejs/10.7.1/';
     const [appMod, fs] = await Promise.all([import(FB + 'firebase-app.js'), import(FB + 'firebase-firestore.js')]);
     const app = appMod.getApps().length ? appMod.getApp() : appMod.initializeApp(window.HG_FIREBASE_CONFIG);
-    const snap = await fs.getDoc(fs.doc(fs.getFirestore(app), `artifacts/periplo-app-v1/users/${QUIZ_UID}/quizzes`, QUIZ_ID));
+    const snap = await fs.getDoc(fs.doc(fs.getFirestore(app), `artifacts/hg-app-v1/users/${QUIZ_UID}/quizzes`, QUIZ_ID));
     if (!snap.exists()) return;
     const cards = ((snap.data().content || {}).cards || []).filter(c => c.wordEn && c.wordEn.trim());
     const seen = new Set(), words = [];
