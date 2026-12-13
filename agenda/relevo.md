@@ -19,13 +19,13 @@
 
 ## 2 · Planeación (temario y cinta)
 
-**Estado:** esqueleto aprobado (`agenda/decisiones.md`); bloques en `agenda/cinta.md`. Lore y **serpenteo aprobados el 12-dic** (`agenda/ruta.md`). **Referencias aprobadas el 12-dic** (`agenda/decisiones.md` § Referencias): PCIC para graduar (qué entra en A1/A2), ACTFL Can-Do para los "I can…" de la alumna, DELE opcional; el orden y el cómo son nuestros. **Orden de trabajo acordado:** primero el currículo, el lore se pega después. Propuesta de Claude sin aprobar: **una pasada del serpenteo = un bloque de la cinta, con su guía** (Sonidos en la frontera norte, etc.); de ahí saldría "guía por región".
+**Estado:** esqueleto aprobado (`agenda/decisiones.md`); bloques en `agenda/cinta.md`. Lore y serpenteo aprobados (`agenda/ruta.md`); referencias aprobadas (PCIC para graduar, ACTFL Can-Do, DELE opcional). Orden de trabajo: primero el currículo, el lore se pega después. **Sonidos aprobado (12-dic):** 3 semanas, una parada por semana (vocales + sílabas + deletrear su correo · la tónica y agudas/graves/esdrújulas · la tilde con diptongo/hiato), con vocab del Combustible y sus trampas; ya checado contra el PCIC A1-A2. Está en `agenda/cinta.md` § 1 y en `hg-cinta.js` (paradas son-1…3). La **tilde diacrítica abre Componentes** (el/él → el artículo). Israel no quiere ir "teletubi" (demasiado fácil y lento): apretar para que la conjugación tenga tiempo de entrar **un cambio a la vez** (la competencia, Fanshawe, lo echa todo junto).
 
-**Falta:** que Israel diga sí/no a pasada = bloque; Sonidos (orden fino, paradas, juego por peldaño, qué cubre del PCIC A1); duda de género/número/artículo (¿bloque aparte?); el plan de la palabra en función (Israel, de Gemini); guías y víctimas de Brayan (después del currículo).
+**Falta:** Componentes (qué entra después de la diacrítica; la duda de género/número/artículo, ¿bloque aparte?); el plan de la palabra en función (Israel, de Gemini); qué juego va en cada peldaño de Sonidos (eso lo ve la sección 6 / 7); que Israel diga sí o no a "una pasada del serpenteo = un bloque, con su guía"; guías y víctimas de Brayan (después del currículo).
 
-**Siguiente paso:** Sonidos con Israel, a partir del borrador de paradas que Claude le propuso en el chat del 12-dic (vocales puras → sílabas → tónica al oído → agudas/graves/esdrújulas → reglas de la tilde → diptongo/hiato y tilde diacrítica), y checarlo contra el PCIC A1 (*Pronunciación* y *Ortografía*) antes de escribirlo en `agenda/cinta.md`.
+**Siguiente paso:** Componentes con Israel, con el mismo formato semana por semana (tema principal, vocab corto ya visto, hacia dónde se abre, la trampa) y checado contra el PCIC A1 *Gramática* (género, número, artículo, morfología).
 
-**Lee primero:** `agenda/decisiones.md`, `agenda/cinta.md`, `agenda/ruta.md`.
+**Lee primero:** `agenda/cinta.md`, `agenda/decisiones.md`.
 
 ---
 

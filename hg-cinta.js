@@ -79,11 +79,16 @@
   const BLOCKS = [
     { id: 'combustible', n: 0, emoji: '⛽', title: 'Combustible', where: 'Solo en la app, antes de la primera clase', status: 'aprobado',
       pending: ['Personaje: Brayan, en Tijuana, con más inglés que español (Israel, 12-dic). Falta: sus víctimas'] },
-    { id: 'sonidos', n: 1, emoji: '🔊', title: 'Sonidos', where: 'Clase + app', status: 'por definir',
-      topics: ['Separar en sílabas', 'La sílaba tónica', 'La tilde', 'Agudas · graves · esdrújulas (y sobresdrújulas)'],
-      pending: ['El orden fino', 'Cuántas paradas', 'Qué juego va en cada peldaño'] },
+    { id: 'sonidos', n: 1, emoji: '🔊', title: 'Sonidos', where: 'Clase + app', status: 'aprobado',
+      topics: ['3 semanas, una parada por semana; vocab del Combustible', 'Detalle, vocab y trampas de cada semana: agenda/cinta.md § 1', 'La tilde diacrítica (el/él…) abre Componentes'],
+      stops: [
+        { id: 'son-1', title: 'Sem 1 · Vocales, sílabas y deletrear (tu correo)', status: 'aprobado' },
+        { id: 'son-2', title: 'Sem 2 · La tónica y su nombre (agudas · graves · esdrújulas)', status: 'aprobado' },
+        { id: 'son-3', title: 'Sem 3 · La tilde (reglas, diptongo e hiato)', status: 'aprobado' }
+      ],
+      pending: ['Qué juego va en cada peldaño de cada semana'] },
     { id: 'componentes', n: 2, emoji: '🧩', title: 'Componentes de la palabra', where: 'Clase + app', status: 'por definir',
-      topics: ['Cómo se arma la palabra (raíz, terminación…)', 'Género y número con su artículo'],
+      topics: ['Arranca con la tilde diacrítica: tú/tu, el/él… (el/él lleva al artículo)', 'Cómo se arma la palabra (raíz, terminación…)', 'Género y número con su artículo'],
       pending: ['Qué entra', '¿Género, número y artículo van dentro de este bloque o son bloque aparte?'] },
     { id: 'funcion', n: 3, emoji: '⚙️', title: 'La palabra en función', where: 'Clase + app · aquí arrancó el curso de los sábados', status: 'listo',
       stops: [
