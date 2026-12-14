@@ -143,7 +143,10 @@ const BlockView = ({ b }) => (
         <div className="text-sm space-y-1">
           <p><b>Región:</b> {b.region} · <b>Guía:</b> <span className="text-[#747775]">{b.guia}</span></p>
           <p><b>Estados:</b> {(b.stops || []).map(s => s.viaje).join(' → ')}</p>
-          {b.vuelta2 && <p><b>Vuelta 2 del {b.level}:</b> {b.vuelta2.join(' → ')} <span className="text-[#747775]">· si dura más, otra ciudad del mismo estado</span></p>}
+          {b.vuelta2 && <div><p><b>Vuelta 2 del {b.level}</b> <span className="text-[#747775]">· 4 semanas, misma gramática en otro escenario, sin ayudas</span></p>
+            <ul className="mt-1 space-y-1">{b.vuelta2.map(v => (
+              <li key={v.n}><b>V{v.n} · {v.viaje}:</b> {v.escenario} <span className="text-[#747775]">· repasa {v.repasa}</span></li>
+            ))}</ul></div>}
         </div>
       </Card>
     )}

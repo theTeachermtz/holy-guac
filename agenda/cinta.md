@@ -11,12 +11,12 @@
 
 ## Los niveles: A1 + A2 en 24 semanas (aprobado, Israel, 13-dic)
 
-Holy Guac es el **prototipo 1** para escalar lo de los sábados: planes de 2 o 3 clases por semana, VIP y grupos chicos, presencial; la app suma las horas. Se emula a Periplo: **un nivel = una cinta de 12 semanas = 3 bloques de 4**. En pantalla, tres capas: **nivel** (A1) → **bloque** ("Raíz + terminación") → **semana** ("-ar").
+Holy Guac es el **prototipo 1** para escalar lo de los sábados: **3 clases por semana** (Israel, 13-dic: no se ofrece el plan de 2), VIP y grupos chicos, presencial; la app suma las horas. Se emula a Periplo: **un nivel = una cinta de 12 semanas = 3 bloques de 4**. En pantalla, tres capas: **nivel** (A1) → **bloque** ("Raíz + terminación") → **semana** ("-ar").
 
 - **Sonidos (3) y Componentes (4) caben dentro del A1**, no se le suman. Lo que el inglés gasta en *do*, *he/she/it* o *there is*, el español no lo necesita (la negación es *no* + verbo, la pregunta es entonación: van dentro de la semana de -ar).
 - **Los de bota bajan al A2.** El PCIC pone en el primer bloque del presente el paradigma regular y *ser, estar, haber, ir*, y deja para el segundo las "irregularidades vocálicas y consonánticas más frecuentes". (La página no marca A1/A2 por punto; se leyó así por sus apartados repetidos. Israel: el PCIC es referencia, no lo que se vende.)
 - **Tres brújulas por semana, como en Periplo:** gramática (qué aprendes) · **escenario** (en qué parte de la vida lo usas → de ahí sale el cajón de vocab) · parada del viaje (`agenda/ruta.md`, se pega después del currículo). El benchmark de los escenarios: el inventario de *Nociones específicas* del PCIC (por temas, como las listas de Cambridge).
-- **Vuelta 2 (como en Periplo):** el nivel pide horas (guía: ~95 h el A1, ~190 h acumuladas el A2, clase + app). Al cerrar las 12 semanas no se juntan: con 3 clases faltan **~4 semanas**, con 2 clases **~7-8**. Esas semanas son la vuelta 2: **la misma gramática en otro escenario**, sin ayudas y mezclada con lo anterior. Ahí el tema pasa de "visto" a "aprendido". No se estiran las semanas: la cinta sigue en 12 + 12 y lo que varía por plan es cuándo sube el grupo de nivel. **Twist de Holy Guac:** como es progresivo, en la vuelta 2 Sonidos y Componentes no regresan como semanas; viajan como pista dentro de cada semana (la tónica y las excepciones, que ya lo hacen). La vuelta 2 se arma sobre las semanas de la oración.
+- **Vuelta 2 (como en Periplo):** el nivel pide horas (guía: ~95 h el A1, ~190 h acumuladas el A2, clase + app). Al cerrar las 12 semanas no se juntan: con 3 clases faltan **~4 semanas**. Esas semanas son la vuelta 2: **la misma gramática en otro escenario**, sin ayudas y mezclada con lo anterior. Ahí el tema pasa de "visto" a "aprendido". No se estiran las semanas: la cinta sigue en 12 + 12 + 4 de vuelta 2 por nivel. **Twist de Holy Guac:** como es progresivo, en la vuelta 2 Sonidos y Componentes no regresan como semanas; viajan como pista dentro de cada semana (la tónica y las excepciones, que ya lo hacen). La vuelta 2 se arma sobre las semanas de la oración (ver § La vuelta 2).
 
 ### A1
 
@@ -56,7 +56,7 @@ Holy Guac es el **prototipo 1** para escalar lo de los sábados: planes de 2 o 3
 
 **La regla: si la gramática pesa, el vocab se aligera, y al revés.** Es el "un cambio a la vez" aplicado al vocabulario. La lista de cada semana está en `hg-cinta.js` (`vocab`, se ve en el hub).
 - **Cómo se escribe el cajón (Israel, 13-dic):** el hub es para Israel, que lo usa en clase para sacar retos y para checar los audios de ElevenLabs. Así que **una casilla = una palabra o frase = un audio**: nada de "+ las del Combustible", "los complementos de ar-1" ni pares juntos (*abuelo / abuela* son dos casillas). Lo nuevo va aparte de lo que se **repasa**, y el repaso también va escrito completo con de dónde sale (`repaso` en `hg-cinta.js`). Una palabra es nueva **una sola vez** en toda la cinta (*café* es nueva en la S2; en la S8 y la S9 es repaso).
-- **Conteo de casillas nuevas** (cada forma cuenta, *cansado* y *cansada* son dos): S1 9 · S2 8 · S3 14 (meses, casi cognados) · S4 10 · S5 18 · S6 30 (las excepciones son el tema; con artículo, porque el género es lo que se aprende) · S7 13 · S8 27 (12 verbos + 15 complementos de ar-1-comp, ya existen) · S9 24 (con 6 -ir: *vivir, escribir, abrir, recibir, compartir, subir*) · S10 15 · S11 9 · S12 8. En total ~180 + ~100 del Combustible; con la vuelta 2 (otro escenario, otro cajón) se acerca al doble.
+- **Conteo de casillas nuevas** (cada forma cuenta, *cansado* y *cansada* son dos): S1 9 · S2 8 · S3 14 (meses, casi cognados) · S4 10 · S5 18 · S6 30 (las excepciones son el tema; con artículo, porque el género es lo que se aprende) · S7 13 · S8 27 (12 verbos + 15 complementos de ar-1-comp, ya existen) · S9 24 (con 6 -ir: *vivir, escribir, abrir, recibir, compartir, subir*) · S10 15 · S11 9 · S12 8. En total ~180 + ~100 del Combustible; la vuelta 2 suma 4 cajones más (otro escenario, otro cajón).
 - La S7 suma *el país, el lápiz, la luz, la vez*: son los ejemplos de su tabla (§ 2: *país → países*, *-z → -ces*) y necesitan su casilla para tener audio.
 - **Ajustes de Israel al borrador:** la S8 se queda con los 12 verbos de ar-1 y solo 4 complementos nuevos (reusa los de `ar-1-comp`). La S10 baja a ~12 (clima: *hace calor, hace frío, llueve, nieva*). La S7 suma *muchos, pocos, todos*, que obligan a la concordancia.
 - **Las semanas ligeras (S4, S7) no son teletubi:** el **vocab personal** de cada alumna (*suegra, sobrino, nieta*) va a su Libreta, no cuenta en el cajón y se reparte en el grupo cuando se preguntan entre ellas. La estructura es fácil y lo que dicen es nuevo y suyo.
@@ -73,10 +73,29 @@ Misma regla y mismo formato que el A1 (listas en `hg-cinta.js`, con su `trampa` 
 
 ### La escalera repartida en la semana (decisión, Israel, 13-dic)
 
-Con 2-3 clases por semana, cada clase sube un peldaño. **Clase 1:** lo reconoce escrito y al oído (vocab + gramática + lectura). **Clase 2:** lo arma (el puente; preguntas cortas casadas con un verbo, como la clase de Magda de Periplo). **Clase 3:** lo dice (úsalo, sin ayudas, roleplay). Con 2 clases, la segunda junta armar y decir. Sale de la semana de **Al aire** de Periplo (`agenda/plan-decisiones.md` § Clases de la semana: lun-mar vocab, gramática y lectura → mié puente → jue listening → vie-sáb arena), comprimida de 6 días a 3. Diferencia: en Periplo cada clase se puede tomar sola (es circular); aquí no hace falta, porque el grupo avanza junto.
+Con 3 clases por semana, cada clase sube un peldaño. **Clase 1:** lo reconoce escrito y al oído (vocab + gramática + lectura). **Clase 2:** lo arma (el puente; preguntas cortas casadas con un verbo, como la clase de Magda de Periplo). **Clase 3:** lo dice (úsalo, sin ayudas, roleplay). Sale de la semana de **Al aire** de Periplo (`agenda/plan-decisiones.md` § Clases de la semana: lun-mar vocab, gramática y lectura → mié puente → jue listening → vie-sáb arena), comprimida de 6 días a 3. Diferencia: en Periplo cada clase se puede tomar sola (es circular); aquí no hace falta, porque el grupo avanza junto.
 
 **Twists contra el PCIC:** el **indefinido va antes que el perfecto** (el PCIC está hecho desde España; en México se dice *¿ya comiste?*). **Sin vosotros.** **Fuera, para el B1:** futuro simple, condicional, subjuntivo (y con él el imperativo negativo), el contraste a fondo indefinido / imperfecto al narrar.
-**Por definir:** cómo se arma cada semana de la vuelta 2 (qué escenario le toca a cada gramática).
+
+### La vuelta 2 (aprobada, Israel, 13-dic)
+
+**4 semanas por nivel**, una por cada grupo de gramática de la oración. Cada semana junta varias gramáticas de la cinta (la vuelta 2 ya va mezclada) en un **escenario nuevo**, en el estado que sigue en el viaje (`agenda/ruta.md`). Como solo hay plan de 3 clases, no hay semanas extra. En datos: `vuelta2` del último bloque de cada nivel en `hg-cinta.js` (se ve en el hub).
+
+| | A1 · repasa | Escenario | Estado |
+|---|---|---|---|
+| V1 | Presente -ar / -er / -ir (S8-S9) | El celular y las redes (*mando, escribo, leo, comparto, subo fotos*) | Guanajuato |
+| V2 | Ser / estar + gerundio (S10) | La casa: ¿dónde está? (*la cocina, el baño; es grande, está en…*) | Querétaro |
+| V3 | Gustar (S11) | Ropa y colores (*me gustan los zapatos rojos*: vuelve a cobrar la concordancia) | Hidalgo |
+| V4 | Ir a (S12) + todo el A1 | El camión y la hora (*¿a qué hora sale?, voy a tomar…*) | Veracruz |
+
+| | A2 · repasa | Escenario | Estado |
+|---|---|---|---|
+| V1 | Los que cambian (S13-S16) | Roomies: las reglas de la casa (*tengo que limpiar, me levanto, ¿puedo usar…?, prefiero*) | Yucatán |
+| V2 | Lo que pasó (S17-S20) | La reseña del hotel (*fue más chico que en la foto, no funcionó…*) | Yucatán, otra ciudad |
+| V3 | Cómo era (S21-S23) | Antes y ahora: el pueblo que cambió (*Tulum antes era un pueblo, ¿has ido…?*) | Quintana Roo |
+| V4 | Imperativo (S24) + todo el A2 | Las direcciones (*la esquina, la cuadra, a la derecha*: vienen de la S24) | Quintana Roo: Cancún |
+
+**Por definir:** el cajón de vocab de cada semana de la vuelta 2 (misma regla y formato que los de la cinta).
 
 ## 0 · Combustible (solo en la app)
 

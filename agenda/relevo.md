@@ -23,11 +23,13 @@
 
 **Los cajones de vocab del A1 y del A2 están aprobados (13-dic)**, en `hg-cinta.js` (se ven en el hub, cada semana con su **Trampa / pista**). Regla: gramática pesada → vocab ligero. Formato de Israel: una casilla = una palabra = un audio, lo nuevo aparte del repaso (con su origen), cada palabra nueva una sola vez en la cinta (se revisó con un script). **Regla nueva:** los verbos ya no esperan listas de Israel; los elige Claude con el benchmark (PCIC + frecuencia), salvo ar-1 y er-1, que ya se juegan. Así entraron los -ir de er-1 y los verbos de S13-S16. Escalera repartida en la semana: clase 1 reconoce · 2 arma · 3 dice.
 
-**Falta:** cómo se arma la vuelta 2 (qué escenario le toca a cada gramática; ya hay uno: las direcciones de la S24); qué juego va en cada peldaño; los 6 guías; pegarles los -ir a los juegos de er-1 (proyecto 7).
+**Solo plan de 3 clases por semana (Israel, 13-dic):** no se ofrece el de 2. Por eso la vuelta 2 dura **4 semanas por nivel** y la escalera siempre es clase 1 reconoce · 2 arma · 3 dice. **La vuelta 2 está aprobada (13-dic)** en `cinta.md` § La vuelta 2 y en `vuelta2` de `hg-cinta.js`, y se ve en el hub. Son 4 semanas por nivel, una por cada grupo de gramática de la oración, con un escenario nuevo. A1: el celular y las redes · la casa: ¿dónde está? · ropa y colores · el camión y la hora (Guanajuato → Querétaro → Hidalgo → Veracruz). A2: roomies · la reseña del hotel · antes y ahora · las direcciones (Yucatán ×2 → Quintana Roo ×2, termina en Cancún).
 
-**Siguiente paso:** con Israel, **la vuelta 2**: un escenario nuevo por cada semana de la oración (A1 S8-S12, A2 S13-S24), con su estado del Bajío / la Península (`ruta.md`). Otra opción, si quiere lore primero: los 6 guías (nombre, de dónde, cómo hablan, ficha de voz).
+**Falta:** los cajones de vocab de las 8 semanas de la vuelta 2; qué juego va en cada peldaño; los 6 guías; las ciudades de la vuelta 2 del A2; pegarles los -ir a los juegos de er-1 (proyecto 7).
 
-**Lee primero:** `agenda/cinta.md` (§ Los niveles y los dos cajones), `agenda/ruta.md`, `hg-cinta.js` (BLOCKS).
+**Siguiente paso:** **los cajones de la vuelta 2** (8 semanas, misma regla y formato que los de la cinta: una casilla = una palabra = un audio, nuevo aparte del repaso, cada palabra nueva una sola vez; se revisa con el script de repetidas). Otra opción, si Israel quiere lore primero: los 6 guías (nombre, de dónde, cómo hablan, ficha de voz).
+
+**Lee primero:** `agenda/cinta.md` (§ Los niveles, los dos cajones y § La vuelta 2), `agenda/ruta.md`, `hg-cinta.js` (BLOCKS).
 
 ---
 

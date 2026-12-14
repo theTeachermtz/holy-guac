@@ -21,7 +21,7 @@
 
 - **1 semana = 1 estado** (la postal de la semana; es la tercera brújula de cada semana).
 - **1 bloque = 1 región = 1 guía**: 6 guías + Brayan. Los del A1 meten más inglés; los del A2, casi todo español (el idioma sigue a la geografía).
-- **La vuelta 2 = los estados que siguen**: el camión nunca regresa, otro escenario es otro estado. **Si la vuelta 2 dura más que los estados que quedan** (con 2 clases son 7-8 semanas por nivel), es **otra ciudad del mismo estado, con el mismo guía**.
+- **La vuelta 2 = los estados que siguen**: 4 semanas por nivel (solo hay plan de 3 clases, Israel, 13-dic). El camión nunca regresa, otro escenario es otro estado. **Si faltan estados**, es **otra ciudad del mismo estado, con el mismo guía**: pasa en el A2, que tiene 4 semanas y solo 2 estados. Escenario de cada semana: `agenda/cinta.md` § La vuelta 2.
 
 | | Bloque | Región | Estados (una semana cada uno) | Guía |
 |---|---|---|---|---|
@@ -33,7 +33,7 @@
 | A2 | Los que cambian (S13-16) | Centro ← oeste | Puebla → Tlaxcala → Ciudad de México → Estado de México | por definir |
 | | Lo que pasó (S17-20) | Centro-sur y Pacífico | Morelos → Michoacán → Colima → Guerrero | por definir |
 | | Cómo era (S21-24) | Sur y sureste → este | Oaxaca → Chiapas → Tabasco → Campeche | por definir |
-| | *vuelta 2 del A2* | Península | Yucatán → Quintana Roo (el viaje termina en Cancún) | (el guía de Cómo era, por definir) |
+| | *vuelta 2 del A2* | Península | Yucatán (2 ciudades) → Quintana Roo (2 ciudades; el viaje termina en Cancún) | (el guía de Cómo era, por definir) |
 
 **Baja California Sur** queda fuera de la línea: la postal de premio (Los Cabos).
 En datos: `viaje` de cada semana y `region` / `guia` / `vuelta2` de cada bloque en `hg-cinta.js` (se ven en el hub).
@@ -43,6 +43,7 @@ En datos: `viaje` de cada semana y `region` / `guia` / `vuelta2` de cada bloque 
 > **Orden acordado (12-dic):** primero el currículo (la cinta y cuánto mide); el lore se le pega encima después. Ya tiene paradas: el serpenteo de arriba se pegó el 13-dic.
 
 - ~~Cuánto mide la cinta~~ y ~~¿guía por región o por estado?~~: resuelto arriba (13-dic), un guía por bloque.
-- Qué escenario de la vuelta 2 le toca a cada estado.
+- ~~Qué escenario de la vuelta 2 le toca a cada estado~~: resuelto (13-dic), `agenda/cinta.md` § La vuelta 2.
+- Las ciudades de la vuelta 2 del A2 (la segunda de Yucatán y la primera de Quintana Roo; la última es Cancún).
 - Quiénes son los guías: nombre, de dónde, qué hacen, cómo hablan, su voz.
 - Las víctimas de Brayan en Holy Guac (¿las mismas vecinas: Doña Cuca, Doña Lencha, Don Goyo, Doña Toña?).

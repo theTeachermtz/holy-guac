@@ -86,7 +86,7 @@
   // BLOCKS: el Combustible (sin nivel) y los 6 bloques de 4 semanas.
   // Cada semana (stops) = una parada: n = número de semana en la cinta,
   // escenario = en qué parte de la vida se usa (de ahí sale su cajón de vocab),
-  // viaje = el estado de la semana (1 semana = 1 estado; 1 bloque = 1 región con su guía; vuelta2 del bloque = los estados que siguen al cerrar el nivel; si la vuelta 2 dura más que los estados, otra ciudad del mismo estado: Israel, 13-dic, agenda/ruta.md),
+  // viaje = el estado de la semana (1 semana = 1 estado; 1 bloque = 1 región con su guía; vuelta2 del último bloque de cada nivel = las 4 semanas que siguen al cerrar el nivel (3 clases por semana, sin plan de 2: Israel, 13-dic), una por grupo de gramática de la oración, cada una en su estado y con otro escenario; si faltan estados, otra ciudad del mismo estado (agenda/ruta.md, agenda/cinta.md § La vuelta 2),
   // peso = 🟢 ligera · 🟡 media · 🔴 pesada. vocab = el cajón cerrado de la semana, UNA palabra o frase por casilla (= un audio de ElevenLabs; nada de "+ esto" ni pares juntos). repaso = lo que la semana reutiliza, escrito completo: [{ de: id del Combustible o de otra semana, w?: solo esas }]. falta = lo que todavía no está (A1 aprobado el 13-dic: si la gramática pesa, el vocab se aligera; el vocab personal de cada alumna va a su Libreta y no cuenta aquí). Las paradas 'listo' ya tienen casillas en STOPS.
   const BLOCKS = [
     { id: 'combustible', level: null, n: 0, emoji: '⛽', tone: '#f6b26b', title: 'Combustible', where: 'Solo en la app, antes de la primera clase', status: 'aprobado',
@@ -112,7 +112,12 @@
       ],
       pending: ['Qué juego va en cada peldaño de cada semana'] },
 
-    { id: 'a1-dia', region: 'Pacífico y occidente', guia: 'por definir', vuelta2: ['Guanajuato','Querétaro','Hidalgo','Veracruz'], level: 'A1', n: 3, emoji: '☀️', tone: '#6fcf97', title: 'Mi día', where: 'Clase + app · semanas 9–12', status: 'aprobado',
+    { id: 'a1-dia', region: 'Pacífico y occidente', guia: 'por definir', vuelta2: [
+        { n: 1, viaje: 'Guanajuato', repasa: 'Presente -ar / -er / -ir (S8-S9)', escenario: 'El celular y las redes (mando, escribo, leo, comparto, subo fotos)' },
+        { n: 2, viaje: 'Querétaro', repasa: 'Ser / estar + gerundio (S10)', escenario: 'La casa: ¿dónde está? (la cocina, el baño; es grande, está en…)' },
+        { n: 3, viaje: 'Hidalgo', repasa: 'Gustar (S11)', escenario: 'Ropa y colores (me gustan los zapatos rojos: vuelve a cobrar la concordancia)' },
+        { n: 4, viaje: 'Veracruz', repasa: 'Ir a (S12) + todo el A1', escenario: 'El camión y la hora (¿a qué hora sale?, voy a tomar…)' }
+      ], level: 'A1', n: 3, emoji: '☀️', tone: '#6fcf97', title: 'Mi día', where: 'Clase + app · semanas 9–12', status: 'aprobado',
       topics: ['-er + -ir, estar + gerundio (con ser / estar); gustar e ir a cierran el A1', 'Detalle y trampas: agenda/cinta.md § 3'],
       stops: [
         { id: 'er-1', n: 9, viaje: 'Sinaloa', title: 'Regulares -er + -ir + y / pero / porque (falta pegarle -ir)', escenario: 'Comida y bebida', peso: '🟡', vocab: ['comer','beber','leer','aprender','comprender','correr','vender','creer','romper','responder','el desayuno','la comida','la leche','el huevo','la fruta','el pollo','la tortilla','los frijoles','vivir','escribir','abrir','recibir','compartir','subir'], falta: 'Los juegos de er-1 todavía no traen los -ir', repaso: [{ de: 'son-2', w: ['café'] }, { de: 'comp-3', w: ['el agua'] }, { de: 'ar-1', w: ['pan','la cena','cocinar','tomar'] }], status: 'listo' },
@@ -142,7 +147,12 @@
       ],
       pending: ['Qué juego va en cada peldaño'] },
 
-    { id: 'a2-era', region: 'Sur y sureste', guia: 'por definir', vuelta2: ['Yucatán','Quintana Roo'], level: 'A2', n: 6, emoji: '🕰️', tone: '#8e7cc3', title: 'Cómo era', where: 'Clase + app · semanas 21–24', status: 'aprobado',
+    { id: 'a2-era', region: 'Sur y sureste', guia: 'por definir', vuelta2: [
+        { n: 1, viaje: 'Yucatán', repasa: 'Los que cambian (S13-S16)', escenario: 'Roomies: las reglas de la casa (tengo que limpiar, me levanto, ¿puedo usar…?, prefiero)' },
+        { n: 2, viaje: 'Yucatán (otra ciudad)', repasa: 'Lo que pasó (S17-S20)', escenario: 'La reseña del hotel (fue más chico que en la foto, no funcionó…)' },
+        { n: 3, viaje: 'Quintana Roo', repasa: 'Cómo era (S21-S23)', escenario: 'Antes y ahora: el pueblo que cambió (Tulum antes era un pueblo, ¿has ido…?)' },
+        { n: 4, viaje: 'Quintana Roo: Cancún', repasa: 'Imperativo (S24) + todo el A2', escenario: 'Las direcciones (la esquina, la cuadra, a la derecha: vienen de la S24)' }
+      ], level: 'A2', n: 6, emoji: '🕰️', tone: '#8e7cc3', title: 'Cómo era', where: 'Clase + app · semanas 21–24', status: 'aprobado',
       topics: ['Fuera, para el B1: futuro, condicional, subjuntivo e imperativo negativo'],
       stops: [
         { id: 'imp-1', n: 21, viaje: 'Oaxaca', title: 'Imperfecto: era, iba, veía (-aba / -ía)', escenario: 'Cuando era niña', peso: '🟡', vocab: ['ver','de niña','de niño','cuando era niña','cuando era niño','el juguete','la muñeca','la pelota','la bicicleta','el patio','el recreo','los dulces'], repaso: [{ de: 'comp-4', w: ['el niño','la niña'] }, { de: 'ar-1', w: ['la escuela'] }, { de: 'jobs', w: ['maestro','maestra'] }, { de: 'comp-1', w: ['abuelo','abuela'] }, { de: 'refl-1', w: ['siempre','a veces','todos los días'] }, { de: 'compa-1', w: ['el pueblo'] }, { de: 'er-1', w: ['vivir'] }], trampa: 'Solo tres irregulares: era, iba, veía. Ver entra aquí (mirar ya lo conocen).', status: 'aprobado' },
