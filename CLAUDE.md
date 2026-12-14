@@ -2,7 +2,7 @@
 
 > **Para la IA que lee esto:** Eres el asistente de Israel, el fundador. Responde siempre en **español** a menos que Israel escriba en inglés. Antes de escribir a cualquier archivo: confirma que el contenido fue aprobado por Israel. Nunca inventes juegos ni mecánicas: la mecánica de un juego se define hablando con Israel.
 
-Holy Guac = curso de **español para angloparlantes** (hoy: alumnas canadienses, nivel básico, clase grupal los sábados). **Repo aparte de Periplo** (el de inglés, `J:\proyecto-periplo`) desde el 12-dic-2026, para que no se mezclen. Anita ya no está en el proyecto.
+Holy Guac = curso de **español para angloparlantes** (hoy: alumnas canadienses, nivel básico, clase grupal los sábados). **Repo aparte de Periplo** (el de inglés, `J:\proyecto-periplo`) desde el 12-dic-2026, para que no se mezclen. Anita vuelve al proyecto (13-dic), en producción.
 
 ---
 

@@ -145,7 +145,7 @@ const BlockView = ({ b }) => (
           <p><b>Estados:</b> {(b.stops || []).map(s => s.viaje).join(' → ')}</p>
           {b.vuelta2 && <div><p><b>Vuelta 2 del {b.level}</b> <span className="text-[#747775]">· 4 semanas, misma gramática en otro escenario, sin ayudas</span></p>
             <ul className="mt-1 space-y-1">{b.vuelta2.map(v => (
-              <li key={v.n}><b>V{v.n} · {v.viaje}:</b> {v.escenario} <span className="text-[#747775]">· repasa {v.repasa}</span></li>
+              <li key={v.n}><details><summary className="cursor-pointer"><b>V{v.n} · {v.viaje}:</b> {v.escenario} <span className="text-[#747775]">· repasa {v.repasa}{v.vocab && ` · ${v.vocab.length} nuevas`}</span></summary>{v.vocab && <VocabBox s={v}/>}</details></li>
             ))}</ul></div>}
         </div>
       </Card>
@@ -171,13 +171,13 @@ const BlockView = ({ b }) => (
 );
 
 /* ---------- El cajón de vocab: una casilla = una palabra = un audio ---------- */
-const ALL_STOPS = CINTA.BLOCKS.flatMap(b => b.stops || []);
+const ALL_STOPS = CINTA.BLOCKS.flatMap(b => [...(b.stops || []), ...(b.vuelta2 || []).map(v => ({ ...v, label: `${b.level} vuelta 2 · V${v.n}` }))]);
 const blockOf = s => CINTA.BLOCKS.find(b => (b.stops || []).includes(s));
 const repasoDe = r => {
   const c = CINTA.COMBUSTIBLE.find(x => x.id === r.de);
   if (c) return { label: `Combustible · ${c.en}`, words: r.w || c.words || [] };
   const st = ALL_STOPS.find(x => x.id === r.de);
-  return st ? { label: `Sem ${st.n} · ${st.escenario}`, words: r.w || st.vocab || [] } : { label: r.de, words: r.w || [] };
+  return st ? { label: `${st.label || 'Sem ' + st.n} · ${st.escenario}`, words: r.w || st.vocab || [] } : { label: r.de, words: r.w || [] };
 };
 const VocabBox = ({ s }) => {
   const rep = (s.repaso || []).map(repasoDe);
