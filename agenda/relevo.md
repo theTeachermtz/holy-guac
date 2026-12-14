@@ -4,6 +4,26 @@
 
 ---
 
+## Anita · Auditoría del plan (lo primero)
+
+**Estado:** Anita entra el 13-dic-2026 como dueña de la planeación y la producción (`CLAUDE.md` § Quién decide). Israel le enseñó el plan y ella ya detectó huecos, sabe en qué documentos suyos están y tiene propuestas para completarlo. Trabaja con Gemini en Antigravity. Todavía no hay nada escrito en el repo.
+
+**La tarea:** auditar el plan de Holy Guac y empatarlo con el plan que Anita ya había hecho. El criterio base para las dos cosas:
+- **PCIC** (Instituto Cervantes, gratis en cvc.cervantes.es): qué tiene que saber una alumna A1/A2, inventario por inventario (gramática, pronunciación y ortografía, funciones, nociones específicas, tácticas). Ojo: está hecho desde España, y aquí se enseña español de México (ver los twists en `agenda/cinta.md`).
+- **ACTFL Can-Do** (NCSSFL-ACTFL, la escala de EE. UU. y Canadá): las frases "I can…" que ve la alumna.
+
+**Cómo:**
+1. Anita pone sus documentos en `agenda/anita/` (mejor en texto o markdown; si son Word o PDF, también sirven).
+2. La IA lee el plan actual (`agenda/cinta.md`, `hg-cinta.js`, `agenda/decisiones.md`) y los documentos de Anita.
+3. Escribe **`agenda/auditoria.md`** con una tabla: **hueco** · qué inventario del PCIC o qué Can-Do lo pide · dónde está en los documentos de Anita · en qué semana o bloque de la cinta entraría · **propuesta** · **decisión de Anita**. Aparte, lo que el plan de Anita tiene y la cinta no (y al revés).
+4. Lo que Anita apruebe pasa a `agenda/cinta.md` y a `hg-cinta.js` (el hub lo muestra solo).
+
+**No toques sin hablar con Israel:** las paradas -ar y -er que ya se juegan (`es/libro.html`), ni los motores de juego. Israel va a hacer una semana completa de juegos tipo la semana 1 para traerse todos los motores de Periplo (§ 7).
+
+**Lee primero:** `CLAUDE.md`, `agenda/decisiones.md` § Referencias, `agenda/cinta.md`, los documentos de `agenda/anita/`.
+
+---
+
 ## 1 · Mudanza y Firebase propio
 
 **Estado:** repo propio (`github.com/theTeachermtz/holy-guac`) y deploy propio en **https://holy-guac.vercel.app**. Nombres separados de Periplo (`hg-*`, 🥑). **Firebase propio listo (12-dic):** proyecto `holy-guac`, config en `hg-config.js` y `scripts/holyguac-voz.mjs`; los 311 mp3 de `es/israel-voz.json` copiados al bucket nuevo (`scripts/mudar-audio.mjs`, una sola vez) y revisados por URL y por `/fbs/`; Firestore bajo `artifacts/hg-app-v1/`; reglas en `firebase/*.rules`, ya publicadas por Israel. Auth: anónimo habilitado; **Google pendiente** (no urge: habilitarlo con correo de soporte y agregar `holy-guac.vercel.app` en Dominios autorizados). Lo único que sigue apuntando a Periplo: el link del Party en `es/libro.html` (proyecto 5).
@@ -23,7 +43,7 @@
 
 **Falta:** qué juego va en cada peldaño; los 6 guías; las ciudades de la vuelta 2 del A2; pegarles los -ir a los juegos de er-1 (proyecto 7).
 
-**Siguiente paso:** lo que diga Israel después de enseñárselo a Anita. Si no hay cambios: **qué juego va en cada peldaño** (empezando por las semanas que siguen a er-1, para que producción tenga qué hacer), o el lore (los 6 guías: nombre, de dónde son, cómo hablan, ficha de voz).
+**Siguiente paso:** la auditoría de Anita (§ Anita, arriba) puede cambiar esto. Después: **qué juego va en cada peldaño** (empezando por las semanas que siguen a er-1, para que producción tenga qué hacer), o el lore (los 6 guías: nombre, de dónde son, cómo hablan, ficha de voz).
 
 **Lee primero:** `agenda/cinta.md`, `hg-cinta.js` (BLOCKS), `docs/juegos.md` (si toca peldaños), `agenda/ruta.md` (si toca lore).
 
@@ -82,6 +102,6 @@
 
 **Estado:** juegos ya portados en `es/` (lista en `docs/juegos.md`); 49 juegos de Periplo como plantilla en `moldes/` (fichas en `moldes/fichas/`). Bancos en `es/hg-bancos.js`; voz con `node scripts/holyguac-voz.mjs` (`es/israel-voz.json`).
 
-**Siguiente paso:** según lo que pida la cinta. Cada juego que se porte se limpia de Periplo (regla en `CLAUDE.md` § Juegos).
+**Siguiente paso:** Israel: una semana completa de juegos tipo la semana 1, para traerse todos los motores de Periplo. Luego Anita produce con esos motores (y crea los suyos para Al aire). Cada juego que se porte se limpia de Periplo (regla en `CLAUDE.md` § Juegos).
 
 **Lee primero:** `CLAUDE.md` § Juegos, `docs/juegos.md`.
