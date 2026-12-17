@@ -6,21 +6,17 @@
 
 ## Anita · Auditoría del plan (lo primero)
 
-**Estado:** Anita entra el 13-dic-2026 como dueña de la planeación y la producción (`CLAUDE.md` § Quién decide). Israel le enseñó el plan y ella ya detectó huecos, sabe en qué documentos suyos están y tiene propuestas para completarlo. Trabaja con Gemini en Antigravity. Todavía no hay nada escrito en el repo.
+**Estado:** auditoría completa escrita en **`agenda/auditoria.md`** (cruce de `agenda/cinta.md` + `hg-cinta.js` contra `Plan de estudios` y `PERIPLO ACTUALIZADO` de Anita en Google Drive, con PCIC A1–A2 y ACTFL Can-Do: 16 huecos detectados y 10 explicaciones clave rescatadas). Decisiones marco aprobadas por Anita: **A1 + A2 en 32 semanas** (16 A1 + 16 A2, revisión de 2 en 2 semanas; en el camino se evalúa si hace falta alargar); **lore México (A1+A2) → Latinoamérica (B1+B2)**; **ortografía integrada** en cada semana; **interrogativas en desbloqueo progresivo**; **`muy` vs. `mucho` en 3 escalones**; **cápsulas de pronunciación en inglés repartidas de S1 a S5**; y **analogía del Carro (llantas vs. motor) + acelerador de la tónica** para verbos del presente. **Semanas 1 y 2 ya están diseñadas y aprobadas** con cuadro detallado, errores comunes, juegos (app + clase) y cultura opcional en `agenda/auditoria.md` § 7.
 
-**La tarea:** auditar el plan de Holy Guac y empatarlo con el plan que Anita ya había hecho. El criterio base para las dos cosas:
-- **PCIC** (Instituto Cervantes, gratis en cvc.cervantes.es): qué tiene que saber una alumna A1/A2, inventario por inventario (gramática, pronunciación y ortografía, funciones, nociones específicas, tácticas). Ojo: está hecho desde España, y aquí se enseña español de México (ver los twists en `agenda/cinta.md`).
-- **ACTFL Can-Do** (NCSSFL-ACTFL, la escala de EE. UU. y Canadá): las frases "I can…" que ve la alumna.
+**Falta:**
+1. Armar y aprobar de 2 en 2 semanas el resto del plan de 32 semanas en `agenda/auditoria.md` (empezando por **Semanas 3 y 4** para cerrar el Bloque 1, luego S5–S16 de A1 y S17–S32 de A2).
+2. Ya cerrado cada bloque (o el nivel), volcar lo aprobado por Anita a `agenda/cinta.md` y a `hg-cinta.js` (el hub lo muestra solo).
 
-**Cómo:**
-1. Anita pone sus documentos en `agenda/anita/` (mejor en texto o markdown; si son Word o PDF, también sirven).
-2. La IA lee el plan actual (`agenda/cinta.md`, `hg-cinta.js`, `agenda/decisiones.md`) y los documentos de Anita.
-3. Escribe **`agenda/auditoria.md`** con una tabla: **hueco** · qué inventario del PCIC o qué Can-Do lo pide · dónde está en los documentos de Anita · en qué semana o bloque de la cinta entraría · **propuesta** · **decisión de Anita**. Aparte, lo que el plan de Anita tiene y la cinta no (y al revés).
-4. Lo que Anita apruebe pasa a `agenda/cinta.md` y a `hg-cinta.js` (el hub lo muestra solo).
+**Siguiente paso:** presentar a Anita el cuadro detallado de **Semana 3 y Semana 4** (mismo formato de S1–S2 en `agenda/auditoria.md` § 7, integrando lo ya previsto en § 8: diptongo/hiato con *Instant Power-Up*, reglas de la tilde, fechas con alerta *primero* vs. cardinales, diacrítica + tilde interrogativa, artículos, posesivos con *The Team Possessive `nuestro`* y cápsulas de sonido S3–S4).
 
 **No toques sin hablar con Israel:** las paradas -ar y -er que ya se juegan (`es/libro.html`), ni los motores de juego. Israel va a hacer una semana completa de juegos tipo la semana 1 para traerse todos los motores de Periplo (§ 7).
 
-**Lee primero:** `CLAUDE.md`, `agenda/decisiones.md` § Referencias, `agenda/cinta.md`, los documentos de `agenda/anita/`.
+**Lee primero:** `CLAUDE.md`, `agenda/auditoria.md` (completo: ahí están las decisiones, cápsulas, joyas de `PERIPLO ACTUALIZADO`, S1–S2 aprobadas y el guion de S3–S4), `agenda/cinta.md`, `docs/juegos.md`.
 
 ---
 
