@@ -6,17 +6,17 @@
 
 ## Anita · Auditoría del plan (lo primero)
 
-**Estado:** auditoría completa escrita en **`agenda/auditoria.md`** (cruce de `agenda/cinta.md` + `hg-cinta.js` contra `Plan de estudios` y `PERIPLO ACTUALIZADO` de Anita en Google Drive, con PCIC A1–A2 y ACTFL Can-Do: 16 huecos detectados y 10 explicaciones clave rescatadas). Decisiones marco aprobadas por Anita: **A1 + A2 en 32 semanas** (16 A1 + 16 A2, revisión de 2 en 2 semanas; en el camino se evalúa si hace falta alargar); **lore México (A1+A2) → Latinoamérica (B1+B2)**; **ortografía integrada** en cada semana; **interrogativas en desbloqueo progresivo**; **`muy` vs. `mucho` en 3 escalones**; **cápsulas de pronunciación en inglés repartidas de S1 a S5**; y **analogía del Carro (llantas vs. motor) + acelerador de la tónica** para verbos del presente. **Semanas 1 y 2 ya están diseñadas y aprobadas** con cuadro detallado, errores comunes, juegos (app + clase) y cultura opcional en `agenda/auditoria.md` § 7.
+**Estado:** auditoría completa y decisiones marco en **`agenda/auditoria.md`** (**A1 + A2 en 32 semanas** = 16 A1 + 16 A2, revisión de 2 en 2 semanas; lore México → LatAm; ortografía integrada; interrogativas en desbloqueo progresivo; `muy` vs. `mucho` en 3 escalones; cápsulas de pronunciación S1–S5; analogía del Carro + acelerador de la tónica). **A1 · Bloque 1 completo diseñado y aprobado (Semanas 1 a 4)** y publicado en dos apartados limpios en GitHub: **`agenda/plan-resumen.md`** (recuadro en términos simples de las lecciones aprobadas) y **`agenda/plan-detallado.md`** (solamente los cuadros a detalle en orden de las lecciones aprobadas). Candado de progresión aprobado por Anita: antes de enseñar pluralización (S7), en S2 `somos / son` solo se juega con `de + país` o nombres propios, y S4 se mantiene **100 % en singular** (`el/la`, `mi/tu/su`, posesión con `de`); `un/una` pasa a S5, `los/las, unos/unas, mis/tus/sus, nuestro/a/os/as` y `¿Quiénes…?` entran juntos en Pluralización (S7), y `al/del` cuando entren lugares/movimiento.
 
 **Falta:**
-1. Armar y aprobar de 2 en 2 semanas el resto del plan de 32 semanas en `agenda/auditoria.md` (empezando por **Semanas 3 y 4** para cerrar el Bloque 1, luego S5–S16 de A1 y S17–S32 de A2).
+1. Armar y aprobar de 2 en 2 semanas el resto del plan de 32 semanas (empezando por **Semanas 5 y 6** —arranque del Bloque 2—, luego S7–S16 de A1 y S17–S32 de A2), sumando cada par aprobado tanto a `agenda/plan-resumen.md` como a `agenda/plan-detallado.md`.
 2. Ya cerrado cada bloque (o el nivel), volcar lo aprobado por Anita a `agenda/cinta.md` y a `hg-cinta.js` (el hub lo muestra solo).
 
-**Siguiente paso:** presentar a Anita el cuadro detallado de **Semana 3 y Semana 4** (mismo formato de S1–S2 en `agenda/auditoria.md` § 7, integrando lo ya previsto en § 8: diptongo/hiato con *Instant Power-Up*, reglas de la tilde, fechas con alerta *primero* vs. cardinales, diacrítica + tilde interrogativa, artículos, posesivos con *The Team Possessive `nuestro`* y cápsulas de sonido S3–S4).
+**Siguiente paso:** presentar a Anita el cuadro detallado de **Semana 5 y Semana 6** (mismo formato de `agenda/plan-detallado.md`, integrando lo previsto en `agenda/auditoria.md` § 8: en S5 regla del género `L-O-N-E-R-S` / `-ción,-dad,-z`, `un/una` en singular + *Soy una profesora muy paciente*, adjetivos singulares *Chameleon vs. Free Pass* + *First name it, then paint it*, escalón 1 `muy / un poco` y cápsula S5 *Soft D & Unaspirated T/P*; en S6 las excepciones de género en singular con *The Agua Mystery*, `-ma`, `-o` femeninas y heterónimos).
 
 **No toques sin hablar con Israel:** las paradas -ar y -er que ya se juegan (`es/libro.html`), ni los motores de juego. Israel va a hacer una semana completa de juegos tipo la semana 1 para traerse todos los motores de Periplo (§ 7).
 
-**Lee primero:** `CLAUDE.md`, `agenda/auditoria.md` (completo: ahí están las decisiones, cápsulas, joyas de `PERIPLO ACTUALIZADO`, S1–S2 aprobadas y el guion de S3–S4), `agenda/cinta.md`, `docs/juegos.md`.
+**Lee primero:** `CLAUDE.md`, `agenda/auditoria.md` (decisiones, cápsulas, joyas y § 8 de S5–S6), `agenda/plan-resumen.md`, `agenda/plan-detallado.md`, `agenda/cinta.md`, `docs/juegos.md`.
 
 ---
 
