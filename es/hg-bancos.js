@@ -519,4 +519,116 @@
       { phrase: '[Está hablando inglés]',                spanish: "You're speaking English. (usted)",   emoji: '🗣️' }
     ]
   };
+
+  // ── En clase (presencial, sábado 19-dic-2026, Israel) ──────────────────────────────────────────
+  // ¿Te la sabes? de clase 2: repaso de lo que ya jugaron (22 verbos -ar/-er, conjugación, estar + -ando)
+  // + las palabras WH (las del pizarrón del 12-dic + ¿Cómo? y ¿Por qué?, que pide la historia navideña).
+  B['hg-clase-2'] = {
+    game: 'telasabes-clase', title: 'Holy Guac · repaso + WH',
+    rounds: [
+      { name: 'Verbs', emoji: '🏃🏽', items: [
+        T('es',    'hablar',     'to speak',      'to speak 🗣️'),
+        T('clue',  'comer',      'to eat',        '🍽️'),
+        T('es',    'necesitar',  'to need',       'to need'),
+        T('clue',  'escuchar',   'to listen',     '🎧'),
+        T('es',    'aprender',   'to learn',      'to learn'),
+        T('story', 'vender',     'to sell',       'You have a bakery 🥖. People give you money and you give them bread. What verb is it?'),
+        T('clue',  'caminar',    'to walk',       '🚶🏽'),
+        T('es',    'responder',  'to answer',     'to answer')
+      ] },
+      { name: 'Who does it?', emoji: '👥', items: [
+        T('conj', 'Comemos pan.',            'We eat bread.',              'We eat pan.'),
+        T('conj', 'Escuchas música.',        'You listen to music.',       'You listen to música.', { hint: '(tú)' }),
+        T('conj', 'Mi mamá lee mucho.',      'My mom reads a lot.',        'My mom reads mucho.'),
+        T('conj', 'Trabajan en casa.',       'They work at home.',         'They work en casa.'),
+        T('conj', 'Necesito café.',          'I need coffee.',             'I need café.'),
+        T('conj', 'Ustedes hablan español.', 'You speak Spanish.',         'You speak español.', { hint: '(ustedes)' })
+      ] },
+      { name: 'Right now · estar + -ando', emoji: '⏳', items: [
+        T('conj', 'Estoy comiendo.',             "I'm eating.",               "I'm eating."),
+        T('conj', 'Estamos trabajando.',         "We're working.",            "We're working."),
+        T('conj', 'Está leyendo.',               "She's reading.",            "She's reading."),
+        T('conj', 'Están mirando la tele.',      "They're watching TV.",      "They're watching la tele."),
+        T('conj', 'Estás escuchando música.',    "You're listening to music.", "You're listening to música.", { hint: '(tú)' }),
+        T('gap',  'bebiendo',                    "I'm drinking coffee.",      'Estoy ____ café. (beber)')
+      ] },
+      { name: 'WH words', emoji: '❓', items: [
+        T('es',  '¿Dónde?',      'Where?',       'Where? 📍'),
+        T('es',  '¿Cuándo?',     'When?',        'When? 📅'),
+        T('es',  '¿A qué hora?', 'What time?',   'What time? 🕖'),
+        T('es',  '¿Con quién?',  'With whom?',   'With who? 👯'),
+        T('es',  '¿Cómo?',       'How?',         'How? 🤷🏽'),
+        T('es',  '¿Por qué?',    'Why?',         'Why? 🤔'),
+        T('gap', '¿Dónde?',      'Where do you work? — At home.',      '¿____ trabajas? — En casa. 🏠'),
+        T('gap', '¿A qué hora?', 'What time do you eat? — At 7.',      '¿____ comes? — A las 7. 🕖'),
+        T('gap', '¿Con quién?',  'Who do you travel with? — With my friends.', '¿____ viajas? — Con mis amigos. 👯'),
+        T('gap', '¿Cómo?',       'How do you pay? — With card.',       '¿____ pagas? — Con tarjeta. 💳')
+      ] },
+      { name: 'Ask the question', emoji: '🙋🏽', items: [
+        T('conj', '¿Dónde trabajas?',          'Where do you work?',          'Where do you work?',        { hint: '(tú)' }),
+        T('conj', '¿Qué comes?',               'What do you eat?',            'What do you eat?',          { hint: '(tú)' }),
+        T('conj', '¿Quién habla inglés?',      'Who speaks English?',         'Who speaks English?'),
+        T('conj', '¿Con quién viajas?',        'Who do you travel with?',     'Who do you travel with?',   { hint: '(tú)' }),
+        T('conj', '¿Por qué estudias español?', 'Why do you study Spanish?',  'Why do you study Spanish?', { hint: '(tú)' })
+      ] }
+    ]
+  };
+
+  // Historia de clase (es/historia-clase.html?id=hg-navidad): Israel proyecta y la lee en voz alta; el párrafo
+  // se queda arriba y abajo van sus preguntas WH en español. ⭐ = respuesta corta (A1, sale tal cual del texto)
+  // · ⭐⭐ = oración completa (A2). Solo los 22 verbos -ar/-er + estar; lo navideño nuevo va con su emoji.
+  //   historia-clase: { game: 'historia-clase', title, paragraphs: [{ emoji, es: [], en: [], qs: [{ q, en, short, full }] }], talk: [{ q, en }] }
+  B['hg-navidad'] = {
+    game: 'historia-clase', title: 'La Navidad de Israel', titleEn: "Israel's Christmas",
+    paragraphs: [
+      { emoji: '🎄✈️',
+        es: ['Es diciembre.', 'Israel viaja a Monterrey para la Navidad.', 'Viaja a Monterrey porque su mamá está ahí.'],
+        en: ["It's December.", 'Israel travels to Monterrey for Christmas.', 'He travels to Monterrey because his mom is there.'],
+        qs: [
+          { q: '¿Adónde viaja Israel?',  en: 'Where does Israel travel to?', short: 'A Monterrey.',      full: 'Israel viaja a Monterrey.' },
+          { q: '¿Cuándo viaja?',         en: 'When does he travel?',         short: 'En diciembre.',     full: 'Viaja en diciembre, para la Navidad.' },
+          { q: '¿Por qué viaja a Monterrey?', en: 'Why does he travel to Monterrey?', short: 'Por su mamá.', full: 'Porque su mamá está ahí.' }
+        ] },
+      { emoji: '🫔🛒',
+        es: ['El 24 de diciembre, su mamá cocina tamales.', 'Israel compra pan y café.', 'Paga con tarjeta.'],
+        en: ['On December 24th, his mom cooks tamales.', 'Israel buys bread and coffee.', 'He pays with card.'],
+        qs: [
+          { q: '¿Qué cocina su mamá?',  en: 'What does his mom cook?',  short: 'Tamales.',             full: 'Su mamá cocina tamales.' },
+          { q: '¿Cuándo cocina?',       en: 'When does she cook?',      short: 'El 24 de diciembre.',  full: 'Cocina el 24 de diciembre.' },
+          { q: '¿Qué compra Israel?',   en: 'What does Israel buy?',    short: 'Pan y café.',          full: 'Israel compra pan y café.' },
+          { q: '¿Cómo paga?',           en: 'How does he pay?',         short: 'Con tarjeta.',         full: 'Paga con tarjeta.' }
+        ] },
+      { emoji: '🍽️🍹',
+        es: ['A las 7, la familia come tamales.', 'Todos beben ponche.', 'El ponche es de frutas. ¡Mmm!'],
+        en: ['At 7, the family eats tamales.', 'Everyone drinks ponche.', 'Ponche is made of fruit. Mmm!'],
+        qs: [
+          { q: '¿A qué hora come la familia?', en: 'What time does the family eat?', short: 'A las 7.',  full: 'La familia come a las 7.' },
+          { q: '¿Qué come la familia?',        en: 'What does the family eat?',      short: 'Tamales.',  full: 'La familia come tamales.' },
+          { q: '¿Qué beben?',                  en: 'What do they drink?',            short: 'Ponche.',   full: 'Todos beben ponche.' }
+        ] },
+      { emoji: '🎶📺',
+        es: ['Después, escuchan música y hablan mucho.', 'Pero su papá no habla:', 'está mirando el fútbol en la tele.'],
+        en: ['After that, they listen to music and talk a lot.', "But his dad doesn't talk:", "he's watching soccer on TV."],
+        qs: [
+          { q: '¿Qué escuchan?',                en: 'What do they listen to?',     short: 'Música.',         full: 'Escuchan música.' },
+          { q: '¿Quién no habla?',              en: "Who doesn't talk?",           short: 'Su papá.',        full: 'Su papá no habla.' },
+          { q: '¿Por qué no habla su papá?',    en: "Why doesn't his dad talk?",   short: 'Por el fútbol.',  full: 'Porque está mirando el fútbol en la tele.' }
+        ] },
+      { emoji: '🪅🍬',
+        es: ['A las 12, los niños rompen la piñata.', '¡Israel corre por los dulces!', '¡Feliz Navidad!'],
+        en: ['At 12, the kids break the piñata.', 'Israel runs for the candy!', 'Merry Christmas!'],
+        qs: [
+          { q: '¿Quiénes rompen la piñata?',  en: 'Who breaks the piñata?',  short: 'Los niños.',  full: 'Los niños rompen la piñata.' },
+          { q: '¿A qué hora?',                en: 'What time?',              short: 'A las 12.',   full: 'Rompen la piñata a las 12.' },
+          { q: '¿Quién corre por los dulces?', en: 'Who runs for the candy?', short: 'Israel. 😂', full: 'Israel corre por los dulces.' }
+        ] }
+    ],
+    talk: [
+      { q: '¿Y tú? ¿Adónde viajas en Navidad?',   en: 'And you? Where do you travel for Christmas?' },
+      { q: '¿Qué comes en Navidad?',              en: 'What do you eat at Christmas?' },
+      { q: '¿Qué bebes?',                         en: 'What do you drink?' },
+      { q: '¿Con quién estás en Navidad?',        en: 'Who are you with at Christmas?' },
+      { q: '¿A qué hora comen?',                  en: 'What time do you (all) eat?' }
+    ]
+  };
 })();

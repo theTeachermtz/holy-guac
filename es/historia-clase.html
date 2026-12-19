@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Story time · en clase | Holy Guac</title>
+    <!-- Holy Guac (es/): historia de clase. Israel proyecta y la lee en voz alta, párrafo por párrafo; el párrafo
+         se queda arriba y abajo salen sus preguntas WH en español, una a la vez. ⭐ = respuesta corta (A1, sale
+         tal cual del texto) · ⭐⭐ = oración completa (A2). Al final, preguntas para platicar (¿Y tú?).
+         Banco en es/hg-bancos.js (game: 'historia-clase'). Teclas: → / ← avanzar · 1 / 2 respuestas · E inglés. -->
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📖</text></svg>">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <script src="hg-bancos.js"></script>
+    <link rel="stylesheet" href="../hg.css">
+    <style>
+        :root { --ink:#33303B; --ink2:#8A8295; --card:#fff; --edge:#EAD9BE; --red:#E0523A; --green:#1E9E5E; --gold:#E29400; --blue:#1F73C9; }
+        * { box-sizing: border-box; }
+        html, body { margin: 0; min-height: 100%; }
+        body { font-family: Nunito, sans-serif; color: var(--ink); background: radial-gradient(120% 80% at 50% -10%, #FFF4DD 0%, #FCEAC9 55%, #F6DEB4 100%) fixed;
+               overflow: auto !important; -webkit-tap-highlight-color: transparent; }
+        button { font-family: Fredoka, sans-serif; cursor: pointer; border: 0; }
+        .top { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 12px;
+               padding: calc(env(safe-area-inset-top, 0px) + 10px) 18px 10px; background: rgba(255,255,255,.9); border-bottom: 1px solid rgba(50,40,30,.07); }
+        .logo { width: 38px; height: 38px; border-radius: 12px; background: #2F9E5B; color: #fff; display: grid; place-items: center; font: 700 22px Fredoka; }
+        .ttl { flex: 1; line-height: 1.1; } .ttl b { font: 700 19px Fredoka; display: block; } .ttl span { font-size: 13px; color: var(--ink2); }
+        .pill { font: 600 15px Fredoka; padding: 8px 14px; border-radius: 999px; background: #F3EADB; color: var(--ink); }
+        .pill.on { background: var(--blue); color: #fff; }
+        .wrap { max-width: 1100px; margin: 0 auto; padding: 22px 20px 120px; }
+        .card { background: var(--card); border-radius: 26px; box-shadow: 0 4px 0 var(--edge), 0 12px 22px rgba(150,110,50,.12); padding: 26px 30px; }
+        .story { display: flex; gap: 22px; align-items: flex-start; }
+        .story .em { font-size: 64px; line-height: 1; }
+        .story p { font: 700 clamp(24px, 3.2vw, 38px)/1.35 Nunito; margin: 0 0 6px; }
+        .story p.en { font: 600 clamp(16px, 1.9vw, 22px)/1.35 Nunito; color: var(--ink2); margin: 0 0 4px; }
+        .q { margin-top: 22px; text-align: center; }
+        .q .wh { font: 700 clamp(34px, 5vw, 60px)/1.15 Fredoka; margin: 6px 0; }
+        .q .en { font: 600 20px Nunito; color: var(--ink2); }
+        .lbl { font: 600 13px Fredoka; letter-spacing: .13em; text-transform: uppercase; color: var(--ink2); }
+        .ans { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; margin-top: 18px; }
+        .ansbtn { font: 700 20px Fredoka; padding: 14px 22px; border-radius: 18px; color: #fff; box-shadow: 0 5px 0 rgba(0,0,0,.18); min-width: 220px; }
+        .ansbtn:active { transform: translateY(4px); box-shadow: 0 1px 0 rgba(0,0,0,.18); }
+        .a1 { background: var(--green); } .a2 { background: var(--gold); }
+        .reveal { font: 700 clamp(26px, 3.6vw, 42px)/1.2 Nunito; margin-top: 8px; }
+        .nav { position: fixed; left: 0; right: 0; bottom: 0; display: flex; justify-content: center; gap: 14px; align-items: center;
+               padding: 12px 16px calc(env(safe-area-inset-bottom, 0px) + 12px); background: rgba(255,255,255,.92); border-top: 1px solid rgba(50,40,30,.07); }
+        .navbtn { font: 700 20px Fredoka; padding: 14px 26px; border-radius: 18px; background: #F3EADB; color: var(--ink); }
+        .navbtn.go { background: var(--red); color: #fff; box-shadow: 0 5px 0 #B23A25; }
+        .navbtn:disabled { opacity: .35; }
+        .dots { display: flex; gap: 6px; } .dot { width: 10px; height: 10px; border-radius: 50%; background: #E4D7C2; } .dot.on { background: var(--red); }
+        .hero { text-align: center; padding-top: 6vh; }
+        .hero h1 { font: 700 clamp(40px, 6vw, 72px)/1.05 Fredoka; margin: 10px 0 4px; }
+        .rows { text-align: left; max-width: 640px; margin: 26px auto; display: grid; gap: 12px; }
+        .row { display: flex; gap: 14px; align-items: center; font: 600 20px Nunito; }
+        .row i { font-style: normal; font-size: 30px; width: 40px; text-align: center; }
+        .talk li { font: 700 clamp(24px, 3.2vw, 36px)/1.3 Nunito; margin: 10px 0; }
+        .talk li span { display: block; font: 600 18px Nunito; color: var(--ink2); }
+        .pop { animation: pop .3s ease both; } @keyframes pop { 0%{transform:scale(.9);opacity:0} 100%{transform:scale(1);opacity:1} }
+    </style>
+</head>
+<body>
+<div class="top">
+    <a class="logo" href="libro.html" title="Back to the book" style="text-decoration:none">P</a>
+    <div class="ttl"><b id="t1">Story time</b><span id="t2">Holy Guac · en clase</span></div>
+    <button class="pill" id="enBtn" title="E">🌐 English</button>
+</div>
+<div class="wrap" id="main"></div>
+<div class="nav" id="nav" style="display:none">
+    <button class="navbtn" id="back">← Back</button>
+    <div class="dots" id="dots"></div>
+    <button class="navbtn go" id="next">Next →</button>
+</div>
+<script>
+(function () {
+    const id = new URLSearchParams(location.search).get('id') || 'hg-navidad';
+    const B = (window.HG_BANCOS || {})[id];
+    const main = document.getElementById('main');
+    if (!B || B.game !== 'historia-clase') { main.innerHTML = '<div class="card">No story with id <b>' + id + '</b>.</div>'; return; }
+    document.getElementById('t1').textContent = B.title;
+    document.getElementById('t2').textContent = (B.titleEn || '') + ' · Holy Guac en clase';
+
+    // Pasos: por párrafo, primero el párrafo solo (Israel lo lee) y luego cada pregunta debajo. Al final, ¿Y tú?
+    const steps = [];
+    B.paragraphs.forEach((p, pi) => { steps.push({ pi }); p.qs.forEach((q, qi) => steps.push({ pi, qi })); });
+    if (B.talk && B.talk.length) steps.push({ talk: true });
+
+    let i = -1, en = false, shown = 0;   // i = -1 → bienvenida · shown: 0 nada, 1 corta, 2 completa
+    const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+    function welcome() {
+        return '<div class="hero pop"><div style="font-size:80px">🎄📖</div><h1>' + esc(B.title) + '</h1>' +
+            '<div class="lbl">' + esc(B.titleEn || '') + '</div>' +
+            '<div class="rows">' +
+            '<div class="row"><i>👂</i>Listen to the story. Read it with me.</div>' +
+            '<div class="row"><i>❓</i>Answer the question in Spanish: ¿Qué? ¿Dónde? ¿Cuándo? ¿Cómo? ¿Por qué?</div>' +
+            '<div class="row"><i>⭐</i>Short answer is OK. ⭐⭐ Full sentence = extra points!</div>' +
+            '</div><button class="navbtn go" id="start" style="font-size:24px;padding:16px 40px">Start ▶</button></div>';
+    }
+    function para(p) {
+        return '<div class="card story pop"><div class="em">' + p.emoji + '</div><div>' +
+            p.es.map((l, k) => '<p>' + esc(l) + '</p>' + (en ? '<p class="en">' + esc(p.en[k] || '') + '</p>' : '')).join('') +
+            '</div></div>';
+    }
+    function render() {
+        const nav = document.getElementById('nav');
+        if (i < 0) { main.innerHTML = welcome(); nav.style.display = 'none'; document.getElementById('start').onclick = () => go(1); return; }
+        nav.style.display = 'flex';
+        const s = steps[i];
+        let h = '';
+        if (s.talk) {
+            h = '<div class="card pop"><div class="lbl">🗣️ ¿Y tú? · Talk with your partner</div><ul class="talk">' +
+                B.talk.map(t => '<li>' + esc(t.q) + (en ? '<span>' + esc(t.en) + '</span>' : '') + '</li>').join('') + '</ul></div>';
+        } else {
+            const p = B.paragraphs[s.pi];
+            h = '<div class="lbl" style="margin-bottom:8px">Part ' + (s.pi + 1) + ' of ' + B.paragraphs.length + '</div>' + para(p);
+            if (s.qi != null) {
+                const q = p.qs[s.qi];
+                h += '<div class="card q pop"><div class="lbl">Question ' + (s.qi + 1) + ' of ' + p.qs.length + '</div>' +
+                    '<div class="wh">' + esc(q.q) + '</div>' + (en ? '<div class="en">' + esc(q.en) + '</div>' : '') +
+                    '<div class="ans">' +
+                    (shown >= 1 ? '<div class="reveal" style="color:var(--green)">⭐ ' + esc(q.short) + '</div>' : '<button class="ansbtn a1" id="s1">⭐ Short answer</button>') +
+                    '</div><div class="ans">' +
+                    (shown >= 2 ? '<div class="reveal" style="color:var(--gold)">⭐⭐ ' + esc(q.full) + '</div>' : '<button class="ansbtn a2" id="s2">⭐⭐ Full sentence</button>') +
+                    '</div></div>';
+            } else {
+                h += '<p class="lbl" style="text-align:center;margin-top:22px">👂 Read it together · then Next → for the questions</p>';
+            }
+        }
+        main.innerHTML = h;
+        const s1 = document.getElementById('s1'), s2 = document.getElementById('s2');
+        if (s1) s1.onclick = () => reveal(1);
+        if (s2) s2.onclick = () => reveal(2);
+        document.getElementById('back').disabled = i <= 0;
+        document.getElementById('next').textContent = i >= steps.length - 1 ? '🏁 The end' : 'Next →';
+        // puntos: uno por párrafo (+ ¿Y tú?)
+        const cur = s.talk ? B.paragraphs.length : s.pi;
+        document.getElementById('dots').innerHTML = Array.from({ length: B.paragraphs.length + (B.talk ? 1 : 0) }, (_, k) => '<div class="dot' + (k <= cur ? ' on' : '') + '"></div>').join('');
+        window.scrollTo(0, 0);
+    }
+    function reveal(n) { shown = Math.max(shown, n); render(); }
+    function go(d) { const n = i + d; if (n < -1 || n >= steps.length) return; i = n; shown = 0; render(); }
+
+    document.getElementById('back').onclick = () => go(-1);
+    document.getElementById('next').onclick = () => { if (i >= steps.length - 1) { i = -1; render(); } else go(1); };
+    const enBtn = document.getElementById('enBtn');
+    enBtn.onclick = () => { en = !en; enBtn.classList.toggle('on', en); render(); };
+    document.addEventListener('keydown', e => {
+        if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); i < 0 ? go(1) : (i >= steps.length - 1 ? null : go(1)); }
+        else if (e.key === 'ArrowLeft') go(-1);
+        else if (e.key === '1') reveal(1);
+        else if (e.key === '2') reveal(2);
+        else if (e.key === 'e' || e.key === 'E') enBtn.click();
+    });
+    render();
+})();
+</script>
+</body>
+</html>
