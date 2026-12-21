@@ -135,8 +135,9 @@
 | **Semana 3** *(Tilde y fechas)* | `¿Cuándo…?` · `¿Cuántos / cuántas…?` | **`¿Cuánto/a/os/as?`** es la única que concuerda en género y número (*¿Cuántos años…? / ¿Cuántas sílabas…?*). |
 | **Semana 4** *(Diacrítica y familia en singular)* | **Cierre ortográfico** (sin palabra nueva) | **Regla global de tilde interrogativa:** toda palabra de pregunta lleva tilde siempre (*qué, cuál, quién, cómo, cuándo, dónde, cuánto*). |
 | **Semana 5** *(Género y adjetivos en singular)* | Nuevo uso de `¿Cómo es…?` + elección con `o` | `¿Cómo es…?` para pedir descripción (*What is he/she/it like?*), frente a *¿Cómo te llamas?* (S1), y preguntas cerradas con `o` (*¿Es fácil o difícil?*). |
-| **Bloque 2 · Pluralización (S7)** | `¿Quiénes…?` | `¿Quién? → ¿Quiénes?` tiene plural y se desbloquea junto con las reglas de pluralización y `somos / son` + sustantivos plurales. |
-| **Bloque de oración A1** | `¿Dónde…?` · `¿Por qué…?` (vs. `porque`) · `¿Adónde…?` · `¿A qué hora…?` · `¿Qué tan seguido…?` | Contraste `¿Por qué?` (*why*) vs. `porque` (*because*) + **cuadro resumen completo en la Libreta**. |
+| **Semana 7** *(Pluralización y concordancia)* | `¿Quiénes…?` | `¿Quién? → ¿Quiénes?` tiene plural obligatorio y se desbloquea junto con las reglas de pluralización y `somos / son` + sustantivos plurales. |
+| **Semana 8** *(Demostrativos y `hay`)* | `¿Dónde…?` (con `hay`) + `¿Qué es esto / eso?` | `¿Dónde hay un baño / un banco?` abre ubicación de supervivencia y deja lista la mitad del contraste futuro con *¿Dónde está el…?* (Bloque 3), junto con `¿Qué hay en…?` y `¿Cuántos … hay?`. |
+| **Bloques 3–4 · La oración A1** | `¿Dónde está…?` · `¿Por qué…?` (vs. `porque`) · `¿Adónde…?` · `¿A qué hora…?` · `¿Qué tan seguido…?` | Contraste `¿Por qué?` (*why*) vs. `porque` (*because*) + **cuadro resumen completo en la Libreta**. |
 
 ---
 
@@ -147,11 +148,11 @@ Para consultar sin ruido únicamente las lecciones ya aprobadas por Anita, viven
 1. **[`agenda/plan-resumen.md`](./plan-resumen.md)** — **Recuadro en términos simples** de las lecciones aprobadas.
 2. **[`agenda/plan-detallado.md`](./plan-detallado.md)** — **Solamente los cuadros a detalle, en orden**, de las lecciones aprobadas.
 
-**Estado actual:** ✅ **A1 · Bloque 1 (*Cómo suena*) completo (Semanas 1 a 4)** y ✅ **arranque de A1 · Bloque 2 (*Componentes de la palabra*): Semanas 5 y 6 aprobadas**, manteniendo el candado 100 % en singular hasta la Semana 7 (Pluralización).
+**Estado actual:** ✅ **A1 · Bloque 1 (*Cómo suena*, Semanas 1 a 4)** y ✅ **A1 · Bloque 2 (*Componentes de la palabra*, Semanas 5 a 8)** completos y aprobados (8 de 32 semanas listas = primera mitad de A1 cerrada).
 
 ---
 
-## 8. Qué sigue (Semana 7 y Semana 8 — cierre del Bloque 2: *Componentes de la palabra*)
+## 8. Qué sigue (Semana 9 y Semana 10 — arranque de A1 · Bloque 3: *La oración en presente*)
 
-- **Semana 7 (Zacatecas · Pluralización y concordancia):** Reglas ortográficas y fonéticas del plural (`-s`, `-es`, `-z → -ces` como *luz → luces, actriz → actrices, lápiz → lápices*, caída y aparición de tilde como *inglés → ingleses, joven → jóvenes*, sustantivos que ya acaban en `-s` como *el/los lunes, el/los paraguas*, y *No Oxford Comma* antes de `y`) + desbloqueo en bloque del plural de todo lo visto (`los / las`, `unos / unas`, `mis / tus / sus`, ***"The Team Possessive" `nuestro/a/os/as`***, **`¿Quiénes…?`**, `somos / son` con profesiones, nacionalidades y adjetivos en plural, colectivos en singular como *la gente / la familia* y arranque del Escalón 2 con `mucho/a/os/as, poco/a/os/as, todo/a/os/as` + sustantivo).
-- **Semana 8 (Durango · Demostrativos y `hay` existencial — cierre del bloque nominal antes de conjugar en S9):** Demostrativos con concordancia de género y número (`este/esta/estos/estas`, `ese/esa/esos/esas`, `aquel/aquella/aquellos/aquellas` ligados a distancia `aquí / ahí / allá`, más contraste ortográfico con `esta/este` sin tilde) + **`hay` existencial** (`hay / no hay / ¿qué hay? / ¿cuántos hay?`) con indefinidos, cuantificadores y números (integrando los Huecos #1 y #2 de la auditoría antes de abrir el Bloque 3 con los verbos regulares `-ar` en S9).
+- **Semana 9 (Sinaloa · Presente de verbos regulares `-ar` — alineada con `ar-1`):** Presentación de la **Analogía del Carro** (raíz fija + llantas `-o, -as, -a, -amos, -an` según quién maneja; pista fonética de que todas las formas son graves), negación y preguntas en presente, **cierre del Escalón 2 de `mucho`** (`verbo + mucho` invariable, con trampa contra *\*Trabajo muy*), expresiones básicas de frecuencia / rangos (`de lunes a viernes` sin artículo) y escenario *El trabajo y la escuela* conservando la compatibilidad con los bancos de `ar-1` que ya se juegan.
+- **Semana 10 (Nayarit · Presente de verbos regulares `-er` y `-ir` + conectores — alineada con `er-1`):** Cambio de vocal en las llantas (`a → e`: `-o, -es, -e, -emos, -en`) y la única diferencia de `-ir` sin vosotros (`nosotros: -imos`), conectores **`pero`** y **`porque`** en contraste ortográfico y de sentido con **`¿Por qué…?`** (*why* separado y con tilde vs. *because* junto y sin tilde), y escenario *Comida y bebida* compatible con `er-1` (+ los verbos `-ir`).
