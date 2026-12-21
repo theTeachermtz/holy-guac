@@ -137,7 +137,7 @@
 | **Semana 5** *(Género y adjetivos en singular)* | Nuevo uso de `¿Cómo es…?` + elección con `o` | `¿Cómo es…?` para pedir descripción (*What is he/she/it like?*), frente a *¿Cómo te llamas?* (S1), y preguntas cerradas con `o` (*¿Es fácil o difícil?*). |
 | **Semana 7** *(Pluralización y concordancia)* | `¿Quiénes…?` | `¿Quién? → ¿Quiénes?` tiene plural obligatorio y se desbloquea junto con las reglas de pluralización y `somos / son` + sustantivos plurales. |
 | **Semana 8** *(Demostrativos y `hay`)* | `¿Dónde…?` (con `hay`) + `¿Qué es esto / eso?` | `¿Dónde hay un baño / un banco?` abre ubicación de supervivencia y deja lista la mitad del contraste futuro con *¿Dónde está el…?* (Bloque 3), junto con `¿Qué hay en…?` y `¿Cuántos … hay?`. |
-| **Bloques 3–4 · La oración A1** | `¿Dónde está…?` · `¿Por qué…?` (vs. `porque`) · `¿Adónde…?` · `¿A qué hora…?` · `¿Qué tan seguido…?` | Contraste `¿Por qué?` (*why*) vs. `porque` (*because*) + **cuadro resumen completo en la Libreta**. |
+| **Bloques 3–4 · La oración A1** | `¿A qué hora…?` · `¿Qué tan seguido…?` · `¿Por qué…?` (vs. `porque`) · `¿Dónde está…?` · `¿A dónde…?` *(y `¿Adónde…?`)* | Contraste `¿Por qué?` (*why*) vs. `porque` (*because*), espejo espacial `¿De dónde? / ¿Dónde? / ¿A dónde?` + **cuadro resumen completo en la Libreta**. |
 
 ---
 
@@ -148,11 +148,16 @@ Para consultar sin ruido únicamente las lecciones ya aprobadas por Anita, viven
 1. **[`agenda/plan-resumen.md`](./plan-resumen.md)** — **Recuadro en términos simples** de las lecciones aprobadas.
 2. **[`agenda/plan-detallado.md`](./plan-detallado.md)** — **Solamente los cuadros a detalle, en orden**, de las lecciones aprobadas.
 
-**Estado actual:** ✅ **A1 · Bloque 1 (*Cómo suena*, Semanas 1 a 4)** y ✅ **A1 · Bloque 2 (*Componentes de la palabra*, Semanas 5 a 8)** completos y aprobados (8 de 32 semanas listas = primera mitad de A1 cerrada).
+**Estado actual:** ✅ **A1 · Bloque 1 (*Cómo suena*, Semanas 1 a 4)**, ✅ **A1 · Bloque 2 (*Componentes de la palabra*, Semanas 5 a 8)** y ✅ **primera mitad de A1 · Bloque 3 (*La oración en presente*, Semanas 9 y 10)** aprobados (**10 de 32 semanas listas**).
 
 ---
 
-## 8. Qué sigue (Semana 9 y Semana 10 — arranque de A1 · Bloque 3: *La oración en presente*)
+## 8. Qué sigue (Semana 11 y Semana 12 — cierre de A1 · Bloque 3 + mapa de Bloque 4)
 
-- **Semana 9 (Sinaloa · Presente de verbos regulares `-ar` — alineada con `ar-1`):** Presentación de la **Analogía del Carro** (raíz fija + llantas `-o, -as, -a, -amos, -an` según quién maneja; pista fonética de que todas las formas son graves), negación y preguntas en presente, **cierre del Escalón 2 de `mucho`** (`verbo + mucho` invariable, con trampa contra *\*Trabajo muy*), expresiones básicas de frecuencia / rangos (`de lunes a viernes` sin artículo) y escenario *El trabajo y la escuela* conservando la compatibilidad con los bancos de `ar-1` que ya se juegan.
-- **Semana 10 (Nayarit · Presente de verbos regulares `-er` y `-ir` + conectores — alineada con `er-1`):** Cambio de vocal en las llantas (`a → e`: `-o, -es, -e, -emos, -en`) y la única diferencia de `-ir` sin vosotros (`nosotros: -imos`), conectores **`pero`** y **`porque`** en contraste ortográfico y de sentido con **`¿Por qué…?`** (*why* separado y con tilde vs. *because* junto y sin tilde), y escenario *Comida y bebida* compatible con `er-1` (+ los verbos `-ir`).
+- **Semana 11 (Jalisco · Verbo `tener` — posesión, familia, edad y rasgos físicos básicos):** Presentación de `tener` (`tengo, tienes, tiene, tenemos, tienen` — conectando `tengo … años` del Combustible), ***The Filter Strategy*** de Anita (preguntar y negar posesión general **sin `un / una`**: *¿Tienes carro? / ¿Tienes hermanos? / No tengo carro*), descripción física básica (*tiene el pelo largo, tiene los ojos cafés*) y contraste inicial con `ser` *(los estados físicos `tener mucho frío / hambre` quedan en A2 con el Escalón 3)*.
+- **Semana 12 (Aguascalientes · Verbo `estar` — ubicación y estados + contraste `ser / estar / hay / tener`):** `estoy, estás, está, estamos, están` (tilde obligatoria en *estás, está, están* frente al demostrativo grave *esta* de S8), preposiciones de lugar, **`¿Dónde está…?`** frente a `¿Dónde hay…?` (S8), y tríada `ser` vs. `estar` vs. `tener` rompiendo el mito *"permanente vs. temporal"* (*Es bonita* vs. *Está bonita hoy*; *una persona + adj. fem.*).
+- **Mapa acordado con Anita (20-dic) para A1 · Bloque 4 (Semanas 13 a 16 — cierre de A1):**
+  - **S13 (Guanajuato):** `estar + gerundio` (`-ando / -iendo`, *leyendo*) + el clima (*hace calor, hace frío, llueve, nieva*).
+  - **S14 (Querétaro):** `gustar` (`me gusta / me gustan` + sustantivo plural o **infinitivo**) + `también / tampoco` (*A mí también / A mí tampoco*).
+  - **S15 (Hidalgo):** **La Regla de los 2 Verbos en presente (directos, SIN `a`):** `querer` + `necesitar` (de S9) + **infinitivo** (*Quiero viajar · Necesito pagar / Necesito **hacer** una reservación*, estrenando `hacer` en infinitivo sin conjugar aún `yo hago`), vacunando contra *\*Quiero viajo* y *\*Quiero a viajar*.
+  - **S16 (Veracruz):** **`ir` + `ir a + infinitivo`** (planes y vacaciones: *Voy a viajar*) en contraste con los 2 verbos sin `a` de S15 + **`¿A dónde…?`** (*¿A dónde vas? · ¿A dónde vas a viajar?*, cerrando la tríada `¿De dónde? / ¿Dónde? / ¿A dónde?` y el cuadro resumen completo de interrogativas en la Libreta).
