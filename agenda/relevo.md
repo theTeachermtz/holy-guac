@@ -10,7 +10,7 @@
 
 **Falta:**
 1. Armar y aprobar de 2 en 2 semanas las **16 semanas del nivel A2** (**Semanas 17 a 32**), empezando por **Semana 17 y Semana 18** (primera mitad de **A2 · Bloque 1: *Los que cambian***), sumando cada par aprobado a `agenda/plan-resumen.md` y `agenda/plan-detallado.md`.
-2. Definir con Anita cuándo pasar el nuevo plan aprobado a la pantalla del Hub del maestro (`agenda/cinta.md` y `hg-cinta.js`, sin tocar los juegos de `-ar` y `-er` que Israel ya usa): si actualizar ya la mitad de A1 (S1–S16) o esperar a terminar las 32 semanas para actualizar A1 + A2 de un jalón.
+2. **Decisión de Anita (21-dic):** primero terminar de diseñar y aprobar las **16 semanas de A2** en `agenda/plan-resumen.md` y `agenda/plan-detallado.md`, y **hasta el final pasar las 32 semanas completas de un solo jalón** a la pantalla del Hub del maestro (`agenda/cinta.md` y `hg-cinta.js`, cuidando no romper las paradas `ar-1` y `er-1` que Israel ya usa).
 
 **Siguiente paso:** presentar a Anita el cuadro detallado de **Semana 17 (Puebla)** y **Semana 18 (Tlaxcala)** — arranque de **A2 · Bloque 1: *Los que cambian***, siguiendo `agenda/auditoria.md` § 8 (S17: mecanismo de la bota `e → ie` con el acelerador de la sílaba tónica, compras/tiendas y centenas `100–1,000`; S18: bota `o → ue`, `jugar u → ue` y `e → i` con nota `yo sigo`, salud/cuerpo y `me duele / me duelen`).
 
