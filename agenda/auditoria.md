@@ -148,14 +148,13 @@ Para consultar sin ruido únicamente las lecciones ya aprobadas por Anita, viven
 1. **[`agenda/plan-resumen.md`](./plan-resumen.md)** — **Recuadro en términos simples** de las lecciones aprobadas.
 2. **[`agenda/plan-detallado.md`](./plan-detallado.md)** — **Solamente los cuadros a detalle, en orden**, de las lecciones aprobadas.
 
-**Estado actual:** ✅ **A1 · Bloque 1 (*Cómo suena*, Semanas 1 a 4)**, ✅ **A1 · Bloque 2 (*Componentes de la palabra*, Semanas 5 a 8)** y ✅ **A1 · Bloque 3 (*La oración en presente*, Semanas 9 a 12)** aprobados (**12 de 32 semanas listas**).
+**Estado actual:** ✅ **A1 · Bloque 1 (*Cómo suena*, Semanas 1 a 4)**, ✅ **A1 · Bloque 2 (*Componentes de la palabra*, Semanas 5 a 8)**, ✅ **A1 · Bloque 3 (*La oración en presente*, Semanas 9 a 12)** y ✅ **primera mitad de A1 · Bloque 4 (*Mi día, gustos y planes*, Semanas 13 y 14)** aprobados (**14 de 32 semanas listas**).
 
 ---
 
-## 8. Qué sigue (A1 · Bloque 4: Semanas 13 a 16 — cierre de A1)
+## 8. Qué sigue (Semana 15 y Semana 16 — cierre de A1 · Bloque 4: *Mi día, gustos y planes*)
 
-- **Mapa acordado con Anita (20-dic) para A1 · Bloque 4 (Semanas 13 a 16 — cierre de A1):**
-  - **S13 (Guanajuato):** `estar + gerundio` (`-ando / -iendo`, *leyendo*) + el clima (*hace calor, hace frío, llueve, nieva*) — entra directo con *"un cambio a la vez"* porque `estar` completo ya quedó dominado en S12.
-  - **S14 (Querétaro):** `gustar` (`me gusta / me gustan` + sustantivo plural o **infinitivo**) + `también / tampoco` (*A mí también / A mí tampoco*).
-  - **S15 (Hidalgo):** **La Regla de los 2 Verbos en presente (directos, SIN `a`):** `querer` + `necesitar` (de S9) + **infinitivo** (*Quiero viajar · Necesito pagar / Necesito **hacer** una reservación*, estrenando `hacer` en infinitivo sin conjugar aún `yo hago`), vacunando contra *\*Quiero viajo* y *\*Quiero a viajar*.
-  - **S16 (Veracruz):** **`ir` + `ir a + infinitivo`** (planes y vacaciones: *Voy a viajar*) en contraste con los 2 verbos sin `a` de S15 + **`¿A dónde…?`** (*¿A dónde vas? · ¿A dónde vas a viajar?*, cerrando la tríada `¿De dónde? / ¿Dónde? / ¿A dónde?` y el cuadro resumen completo de interrogativas en la Libreta).
+- **Cierre acordado con Anita para A1 · Bloque 4 (*Mi día, gustos y planes*, Semanas 15 y 16 — cierre de todo el nivel A1):**
+  - ✅ *S13 (Guanajuato) y S14 (Querétaro) aprobadas el 21-dic* (`estar + gerundio` + clima y estaciones; `gustar` + sustantivo/infinitivo + `A mí también / tampoco`, tendiendo el puente `¿Qué estás haciendo? → ¿Qué te gusta hacer?`).
+  - **S15 (Hidalgo):** **La Regla de los 2 Verbos en presente (directos, SIN `a`):** `querer` + `necesitar` (de S9) + **infinitivo** (*Quiero viajar · Necesito pagar / Necesito **hacer** una reservación*, usando `hacer` en infinitivo sin conjugar aún `yo hago`), vacunando contra *\*Quiero viajo* y *\*Quiero a viajar*.
+  - **S16 (Veracruz):** **`ir` + `ir a + infinitivo`** (planes y vacaciones: *Voy a viajar*, más contracción **`a + el = al`**) en contraste con los 2 verbos sin `a` de S15 + **`¿A dónde…?`** (*¿A dónde vas? · ¿A dónde vas a viajar?*, cerrando la tríada `¿De dónde? / ¿Dónde? / ¿A dónde?` y el cuadro resumen completo de interrogativas en la Libreta).
