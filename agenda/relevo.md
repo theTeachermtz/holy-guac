@@ -14,6 +14,10 @@
 
 **Siguiente paso:** presentar a Anita el cuadro detallado de **Semana 17 (Puebla)** y **Semana 18 (Tlaxcala)** — arranque de **A2 · Bloque 1: *Los que cambian***, siguiendo `agenda/auditoria.md` § 8 (S17: mecanismo de la bota `e → ie` con el acelerador de la sílaba tónica, compras/tiendas y centenas `100–1,000`; S18: bota `o → ue`, `jugar u → ue` y `e → i` con nota `yo sigo`, salud/cuerpo y `me duele / me duelen`).
 
+**Dos sugerencias de Claude sobre el A1 (23-dic).** Son de Claude, que leyó las 16 semanas; Israel no las ha revisado personalmente. El A1 está completo y tapó los huecos importantes. Sin prisa, y decide Anita:
+1. **La S12 se ve muy cargada** (*estar*, *hay / está*, preposiciones, *ser / estar / tener* y 28 casillas), y de la S5 a la S12 todas traen de 26 a 30 casillas, sin una semana ligera. ¿Se podría pasar algo de la S12 a otra semana?
+2. **¿Dónde cabría una semana de repaso en el A1?** Las 16 traen tema nuevo; el repaso va dentro de cada semana.
+
 **No toques sin hablar con Israel:** las paradas -ar y -er que ya se juegan (`es/libro.html`), ni los motores de juego. Israel va a hacer una semana completa de juegos tipo la semana 1 para traerse todos los motores de Periplo (§ 7).
 
 **Lee primero:** `CLAUDE.md`, `agenda/auditoria.md` (decisiones, cápsulas, joyas y § 8), `agenda/plan-resumen.md`, `agenda/plan-detallado.md`, `agenda/cinta.md`, `docs/juegos.md`.
