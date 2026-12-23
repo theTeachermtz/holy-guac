@@ -23,8 +23,6 @@ Un chat largo gasta mucho más (cada mensaje relee todo el historial) y los cré
 
 **Mapa:** `agenda/relevo.md` (qué sigue, una sección por proyecto) · `agenda/decisiones.md` (qué se hereda de Periplo, qué cambia, los 7 proyectos) · `agenda/cinta.md` (cómo avanza el curso) · `agenda/ruta.md` (el lore: el viaje al revés por México) · `docs/juegos.md` (los juegos que ya hay en `es/`) · `docs/renderer.md` (encabezado, safe area, teclado) · `moldes/` (los juegos de inglés para portar).
 
-**Recados:** al empezar un chat, después del `git pull`, revisa `agenda/recados.md`. Si hay puntos ⏳ para la persona con la que hablas, o respuestas nuevas a un recado suyo, avísale antes de arrancar. Ahí mismo dice cómo contestar.
-
 ## En qué es distinto de Periplo
 
 | | Periplo (inglés) | Holy Guac (español) |
